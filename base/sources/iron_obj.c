@@ -1369,25 +1369,29 @@ static void obj_write_inda_worker(void *vctx, int tid, int nthreads) {
 
 // ---- UDIM tile splitting helper ----
 
-static inline int obj_get_tile(const float *uv, int32_t i1, int32_t i2, int32_t i3, int tu) {
+#define OBJ_UDIM_MAX_TILES 10
+
+static inline int obj_get_tile(const float *uv, int32_t i1, int32_t i2, int32_t i3, int tu, int tv) {
 	int u = (int)((uv[(size_t)i1 * 2] + uv[(size_t)i2 * 2] + uv[(size_t)i3 * 2]) / 3);
 	int v = (int)((uv[(size_t)i1 * 2 + 1] + uv[(size_t)i2 * 2 + 1] + uv[(size_t)i3 * 2 + 1]) / 3);
+	u     = u < 0 ? 0 : u >= tu ? tu - 1 : u;
+	v     = v < 0 ? 0 : v >= tv ? tv - 1 : v;
 	return u + v * tu;
 }
 
 static void obj_process_udim(raw_mesh_t *part, const int32_t *uv_flat, uint32_t total_corners) {
 	int tu = 1, tv = 1;
 	for (uint32_t i = 0; i < uv_temp.len / 2; ++i) {
-		while (uv_temp.data[i * 2] > tu)
+		while (uv_temp.data[i * 2] > tu && tu < OBJ_UDIM_MAX_TILES)
 			tu++;
-		while (uv_temp.data[i * 2 + 1] > tv)
+		while (uv_temp.data[i * 2 + 1] > tv && tv < OBJ_UDIM_MAX_TILES)
 			tv++;
 	}
 	uint32_t  ntris = total_corners / 3;
 	int      *ttile = malloc((size_t)ntris * sizeof(int));
 	uint32_t *num   = calloc((size_t)tu * tv, sizeof(uint32_t));
 	for (uint32_t i = 0; i < ntris; ++i) {
-		int tile = obj_get_tile(uv_temp.data, uv_flat[i * 3], uv_flat[i * 3 + 1], uv_flat[i * 3 + 2], tu);
+		int tile = obj_get_tile(uv_temp.data, uv_flat[i * 3], uv_flat[i * 3 + 1], uv_flat[i * 3 + 2], tu, tv);
 		ttile[i] = tile;
 		num[tile] += 3;
 	}
