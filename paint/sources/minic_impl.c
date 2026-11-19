@@ -957,33 +957,6 @@ static void script_layer_set_coverage(slot_layer_t *l, bool tiles, i32 *ids, i32
 	g_context->ddirty  = 2;
 }
 
-// Persistent paint ids (mesh_object_t.paint_id), all covers every object and keeps ids for later
-void script_layer_set_objects(slot_layer_t *l, i32_array_t *ids, bool all) {
-	script_layer_set_coverage(l, false, ids != NULL ? ids->buffer : NULL, ids != NULL ? ids->length : 0, all);
-}
-
-// Udim tile ids (1001..), all covers every tile and keeps ids for later
-void script_layer_set_tiles(slot_layer_t *l, i32_array_t *ids, bool all) {
-	script_layer_set_coverage(l, true, ids != NULL ? ids->buffer : NULL, ids != NULL ? ids->length : 0, all);
-}
-
-// Coverage as stored on the layer (slot_layer_t.meta), the lists are copies (empty when none), editing them changes nothing
-bool script_layer_all_objects(slot_layer_t *l) {
-	return !script_layer_valid(l) || slot_layer_all_objects(l);
-}
-
-i32_array_t *script_layer_objects(slot_layer_t *l) {
-	return script_layer_valid(l) ? i32_array_create_from_array(slot_layer_objects(l)) : NULL; // NULL for an invalid layer
-}
-
-bool script_layer_all_tiles(slot_layer_t *l) {
-	return !script_layer_valid(l) || slot_layer_all_tiles(l);
-}
-
-i32_array_t *script_layer_tiles(slot_layer_t *l) {
-	return script_layer_valid(l) ? i32_array_create_from_array(slot_layer_tiles(l)) : NULL; // NULL for an invalid layer
-}
-
 // Single object, NULL covers all objects
 void script_layer_set_object(slot_layer_t *l, object_t *object) {
 	if (object == NULL) {
@@ -2333,6 +2306,25 @@ typedef struct script_click {
 	i32 button;
 } script_click_t;
 
+static script_click_t *script_click_create(i32 x, i32 y, i32 button) {
+	script_click_t *c = malloc(sizeof(script_click_t));
+	c->x              = x;
+	c->y              = y;
+	c->button         = button;
+	return c;
+}
+
+// Moves the mouse and the ui hover position, so hover, tooltips and drags follow
+static void script_mouse_apply_move(script_click_t *c) {
+	iron_internal_mouse_trigger_move(c->x, c->y);
+	ui_mouse_move(g_ui, c->x, c->y, 0, 0);
+}
+
+static void script_mouse_apply_down(script_click_t *c) {
+	script_mouse_apply_move(c);
+	iron_internal_mouse_trigger_press(c->button, c->x, c->y);
+}
+
 static void script_mouse_click_up(void *data) {
 	script_click_t *c = data;
 	iron_internal_mouse_trigger_release(c->button, c->x, c->y);
@@ -2341,9 +2333,7 @@ static void script_mouse_click_up(void *data) {
 
 static void script_mouse_click_down(void *data) {
 	script_click_t *c = data;
-	iron_internal_mouse_trigger_move(c->x, c->y);
-	ui_mouse_move(g_ui, c->x, c->y, 0, 0);
-	iron_internal_mouse_trigger_press(c->button, c->x, c->y);
+	script_mouse_apply_down(c);
 	sys_notify_on_next_frame(script_mouse_click_up, c);
 }
 
@@ -2352,11 +2342,7 @@ void script_mouse_click(i32 x, i32 y, i32 button) {
 	if (button < 0 || button > 4) {
 		return;
 	}
-	script_click_t *c = malloc(sizeof(script_click_t));
-	c->x              = x;
-	c->y              = y;
-	c->button         = button;
-	sys_notify_on_next_frame(script_mouse_click_down, c);
+	sys_notify_on_next_frame(script_mouse_click_down, script_click_create(x, y, button));
 }
 
 static void script_key_press_up(void *data) {

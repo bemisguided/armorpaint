@@ -93,6 +93,9 @@ typedef struct make_image_node_state {
 	u64                capture2_hash;
 	bool               direct2;
 	char              *direct2_id;
+#ifdef ARMORPAINT_TEST_NATIVES
+	i32                result_count;  // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
+#endif
 } make_image_node_state_t;
 
 // An image node of a material, found by make_image_node_collect
@@ -1310,6 +1313,9 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 	i32                status       = -1;
 	if (result != NULL) {
 		status = t->process(s->pending_pixels, size, s->pending_params, result);
+#ifdef ARMORPAINT_TEST_NATIVES
+		s->result_count = status;
+#endif
 		make_image_node_plane_free(s->pending_pixels, s->pending_bytes); // The capture is not needed during the upload
 		free(s->pending_params);
 		s->pending_pixels = NULL;
@@ -1875,6 +1881,41 @@ f64 make_image_node_gpu_stat(ui_node_t *node, i32 which) {
 	}
 	return which == 0 ? (f64)s->gpu_renders : which == 1 ? s->gpu_render_ms : which == 2 ? s->gpu_pass_ms : -1.0;
 }
+
+#ifdef ARMORPAINT_TEST_NATIVES
+// Test driver hooks (minic_test_natives.c)
+bool make_image_node_is_pending(ui_node_t *node) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	return s != NULL && (s->pending || s->needs_capture || make_image_node_force_all);
+}
+
+gpu_texture_t *make_image_node_result(ui_node_t *node) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	if (s != NULL && s->type != NULL && s->type->pass_through_capture) {
+		// The result of a pass-through node (Tile UV) is its capture
+		if (s->direct && s->direct_id != NULL) {
+			return g_context->node_previews != NULL ? any_map_get(g_context->node_previews, s->direct_id) : NULL; // The baked result it reads
+		}
+		return s->capture_valid && g_context->node_previews != NULL ? any_map_get(g_context->node_previews, id) : NULL;
+	}
+	if (s == NULL || !s->has_baked || g_context->node_previews == NULL) {
+		return NULL;
+	}
+	return any_map_get(g_context->node_previews, id);
+}
+
+i32 make_image_node_result_count(ui_node_t *node) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	return s != NULL && s->has_baked ? s->result_count : -1;
+}
+
+void make_image_node_bake_now(ui_node_t *node) {
+	make_image_node_regenerate();
+}
+#endif
 
 // Regenerate image nodes: captures and bakes every image node of the project on the next update, also the ones whose
 // signature did not change (an Image Texture whose file was reloaded)
