@@ -71,6 +71,13 @@ int main(void) {
 	uint8_t bad_offset[] = {0x10, 'a', 0x09, 0x00};
 	decode_corrupt("match offset before start", bad_offset, sizeof(bad_offset), 64);
 
+	// missing input buffer
+	check(lz4_decode(NULL, 64) == NULL, "null input buffer");
+
+	// valid stream, output size 0: the first literal does not fit
+	uint8_t one_literal[] = {0x10, 'a'};
+	decode_corrupt("output size zero", one_literal, sizeof(one_literal), 0);
+
 	printf("%d failure(s)\n", failures);
 	return failures != 0;
 }
