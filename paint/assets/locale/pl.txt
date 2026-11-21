@@ -48,6 +48,7 @@ Atlas
 Atlasy
 Atrybut
 Automatyczny
+
 Średnia
 Oś
 B
@@ -65,6 +66,7 @@ Wygięta normalna
 Ścięcie
 Odchylenie
 Bity
+
 Czarna maska
 Plik wykonywalny Blendera
 Ścieżka do pliku wykonywalnego Blendera nie ustawiona
@@ -530,6 +532,8 @@ Orientacja 3D
 Środek do geometrii
 Ortograficzny
 Wyjście
+
+
 Nakładka
 PBR
 Spakuj zasoby
@@ -679,6 +683,7 @@ Ustaw źródło
 Ustaw jako mapę ID koloru
 Ustaw jako Envmapę
 Ustaw jako maskę
+
 Ustawianie źródła
 Ustawienia
 Shader
@@ -842,6 +847,7 @@ Profil fali
 Tekstura fali
 Typ fali
 Co nowego
+
 Biała maska
 Bielenie
 Szerokość

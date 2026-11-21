@@ -48,6 +48,7 @@ Atlas
 Atlas
 Atributo
 Automático
+
 Média
 Eixo
 B
@@ -65,6 +66,7 @@ Normal Dobrada
 Chanfro
 Viés
 Bits
+
 Máscara Preta
 Executável do Blender
 Caminho do executável do Blender não definido
@@ -530,6 +532,8 @@ Orientação 3D
 Origem para Geometria
 Ortográfica
 Saída
+
+
 Sobrepor
 PBR
 Empacotar Ativos
@@ -679,6 +683,7 @@ Definir Origem
 Definir como Mapa de ID de Cor
 Definir como Mapa de Ambiente
 Definir como Máscara
+
 Definindo Origem
 Configuração
 Shader
@@ -842,6 +847,7 @@ Perfil da Onda
 Textura de Ondas
 Tipo de Onda
 O que há de Novo
+
 Máscara Branca
 Branqueamento
 Largura

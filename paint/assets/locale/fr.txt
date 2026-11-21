@@ -48,6 +48,7 @@ Atlas
 Atlas
 Attributs
 Auto
+
 Moyenne
 Axe
 B
@@ -65,6 +66,7 @@ Bent Normal
 Biseau
 Biais
 Bits
+
 Masque noir
 Exécutable Blender
 Chemin vers l'exécutable Blender non défini
@@ -530,6 +532,8 @@ Orientation 3D
 Origine vers la géométrie
 Orthographique
 Sortie
+
+
 Superposer
 PBR
 Embarquer les assets
@@ -679,6 +683,7 @@ Définir la source
 Définir comme carte d'ID couleur
 Définir comme carte d'environnement
 Définir comme masque
+
 Définition de la source
 Configuration
 Shader
@@ -842,6 +847,7 @@ Profil d'onde
 Texture d'onde
 Type d'onde
 Quoi de neuf ?
+
 Masque blanc
 Voile blanc
 Largeur
