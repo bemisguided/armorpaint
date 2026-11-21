@@ -429,7 +429,42 @@ typedef struct import_arm_layer_job {
 	bool                 check_alpha;
 	bool                 is_sculpt;
 	bool                 has_alpha;
+	bool                 failed;
+	char                *layer_name;
+	char                *what;
 } import_arm_layer_job_t;
+
+#define IMPORT_ARM_MAX_LAYER_RES 16384
+
+// Returns 0 when the layer size is not valid
+static u32 import_arm_layer_bytes(i32 res, u32 bytes_per_channel) {
+	if (res <= 0 || res > IMPORT_ARM_MAX_LAYER_RES) {
+		return 0;
+	}
+	u64 size = (u64)res * res * 4 * bytes_per_channel;
+	return size > 0xffffffffu ? 0 : (u32)size;
+}
+
+// A missing blob or an invalid size leaves the texture empty
+static void import_arm_add_layer_job(import_arm_layer_job_t *jobs, i32 *count, u32 *max_size, buffer_t *compressed, gpu_texture_t *target, i32 res, u32 size,
+                                     gpu_texture_format_t format, bool check_alpha, bool is_sculpt, char *layer_name, char *what) {
+	if (compressed == NULL || size == 0) {
+		console_error(string("Could not read the %s texture of layer %s.", what, layer_name));
+		return;
+	}
+	jobs[(*count)++] = (import_arm_layer_job_t){.compressed  = compressed,
+	                                            .target      = target,
+	                                            .res         = res,
+	                                            .size        = size,
+	                                            .format      = format,
+	                                            .check_alpha = check_alpha,
+	                                            .is_sculpt   = is_sculpt,
+	                                            .layer_name  = layer_name,
+	                                            .what        = what};
+	if (size > *max_size) {
+		*max_size = size;
+	}
+}
 
 typedef struct import_arm_layer_slot {
 	uint8_t         *pixels;
@@ -462,8 +497,8 @@ static void import_arm_layer_worker(void *arg) {
 			break;
 		}
 		import_arm_layer_job_t *job = &d->jobs[j];
-		lz4_decode_to(job->compressed, s->pixels, job->size);
-		if (job->check_alpha) {
+		job->failed                 = !lz4_decode_to(job->compressed, s->pixels, job->size);
+		if (job->check_alpha && !job->failed) {
 			buffer_t b     = {.buffer = s->pixels, .length = job->size, .capacity = job->size};
 			job->has_alpha = import_arm_has_alpha(&b, job->format);
 		}
@@ -473,6 +508,10 @@ static void import_arm_layer_worker(void *arg) {
 }
 
 static void import_arm_upload_layer_job(import_arm_layer_job_t *job, uint8_t *pixels) {
+	if (job->failed) {
+		console_error(string("Could not read the %s texture of layer %s.", job->what, job->layer_name));
+		return;
+	}
 	buffer_t       b    = {.buffer = pixels, .length = job->size, .capacity = job->size};
 	gpu_texture_t *temp = gpu_create_texture_from_bytes_raw(&b, job->res, job->res, job->format);
 	draw_begin(job->target, false, 0);
@@ -501,8 +540,8 @@ static void import_arm_load_layer_textures(import_arm_layer_job_t *jobs, i32 cou
 	if (slot_count <= 1) {
 		uint8_t *pixels = malloc(alloc_size);
 		for (i32 j = 0; j < count; ++j) {
-			lz4_decode_to(jobs[j].compressed, pixels, jobs[j].size);
-			if (jobs[j].check_alpha) {
+			jobs[j].failed = !lz4_decode_to(jobs[j].compressed, pixels, jobs[j].size);
+			if (jobs[j].check_alpha && !jobs[j].failed) {
 				buffer_t b        = {.buffer = pixels, .length = jobs[j].size, .capacity = jobs[j].size};
 				jobs[j].has_alpha = import_arm_has_alpha(&b, jobs[j].format);
 			}
@@ -1411,22 +1450,18 @@ void import_arm_run_project(char *path) {
 		any_array_push(g_project->_->layers, l);
 		if (!is_group) {
 			if (is_mask) {
-				u32 sz                  = (u32)ld->res * ld->res * 4;
-				layer_jobs[job_count++] = (import_arm_layer_job_t){
-				    .compressed = ld->texpaint, .target = l->texpaint, .res = ld->res, .size = sz, .format = GPU_TEXTURE_FORMAT_RGBA32};
-				if (sz > max_size)
-					max_size = sz;
+				u32 sz = import_arm_layer_bytes(ld->res, 1);
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, GPU_TEXTURE_FORMAT_RGBA32, false, false,
+				                         l->name, "mask");
 			}
 			else { // Layer
-				u32 sz                  = (u32)ld->res * ld->res * 4 * bytes_per_pixel;
-				layer_jobs[job_count++] = (import_arm_layer_job_t){
-				    .compressed = ld->texpaint, .target = l->texpaint, .res = ld->res, .size = sz, .format = format, .check_alpha = i == 0};
-				layer_jobs[job_count++] =
-				    (import_arm_layer_job_t){.compressed = ld->texpaint_nor, .target = l->texpaint_nor, .res = ld->res, .size = sz, .format = format};
-				layer_jobs[job_count++] =
-				    (import_arm_layer_job_t){.compressed = ld->texpaint_pack, .target = l->texpaint_pack, .res = ld->res, .size = sz, .format = format};
-				if (sz > max_size)
-					max_size = sz;
+				u32 sz = import_arm_layer_bytes(ld->res, bytes_per_pixel);
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, false, l->name,
+				                         "base color");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, sz, format, false, false, l->name,
+				                         "normal");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, sz, format, false, false, l->name,
+				                         "packed");
 
 				if (ld->texpaint_sculpt != NULL) {
 					render_target_t *t = render_target_create();
@@ -1436,15 +1471,9 @@ void import_arm_run_project(char *path) {
 					t->format          = "RGBA128";
 					l->texpaint_sculpt = render_path_create_render_target(t)->_image;
 
-					u32 ssz                 = (u32)ld->res * ld->res * 4 * 4;
-					layer_jobs[job_count++] = (import_arm_layer_job_t){.compressed = ld->texpaint_sculpt,
-					                                                   .target     = l->texpaint_sculpt,
-					                                                   .res        = ld->res,
-					                                                   .size       = ssz,
-					                                                   .format     = GPU_TEXTURE_FORMAT_RGBA128,
-					                                                   .is_sculpt  = true};
-					if (ssz > max_size)
-						max_size = ssz;
+					u32 ssz = import_arm_layer_bytes(ld->res, 4);
+					import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_sculpt, l->texpaint_sculpt, ld->res, ssz,
+					                         GPU_TEXTURE_FORMAT_RGBA128, false, true, l->name, "sculpt");
 				}
 			}
 
