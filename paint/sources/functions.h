@@ -823,6 +823,7 @@ i32                    script_material_link_get(i32 index, i32 field);
 i32                    script_console_trace_count();
 char                  *script_console_trace(i32 index);
 void                   script_show_node_editor(bool only, f32 zoom, f32 pan_x, f32 pan_y);
+void                   script_show_viewport();
 i32                    script_node_item_hidden(ui_node_t *node, i32 kind, i32 index);
 f32                    script_node_rows(ui_node_t *node);
 bool                   script_view2d_shown();
