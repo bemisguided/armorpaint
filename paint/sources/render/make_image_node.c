@@ -93,6 +93,7 @@ typedef struct make_image_node_state {
 	u64                capture2_hash;
 	bool               direct2;
 	char              *direct2_id;
+	void              *summary;       // What the type's summarize made of the last bake (type->summary_size bytes), NULL for a type without
 } make_image_node_state_t;
 
 // An image node of a material, found by make_image_node_collect
@@ -212,6 +213,7 @@ static void make_image_node_free_state(make_image_node_state_t *s) {
 	make_image_node_clear_pending(s);
 	free(s->direct_id);
 	free(s->direct2_id);
+	free(s->summary);
 	if (s->upstream != NULL) {
 		make_image_node_clear_upstream(s);
 		array_free(s->upstream);
@@ -1309,6 +1311,14 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 	f32               *result       = make_image_node_plane_alloc(result_bytes);
 	i32                status       = -1;
 	if (result != NULL) {
+		if (t->summarize != NULL && t->summary_size > 0) {
+			if (s->summary == NULL) {
+				s->summary = calloc(1, (size_t)t->summary_size);
+			}
+			if (s->summary != NULL) {
+				t->summarize(s->pending_pixels, size, s->pending_params, s->summary);
+			}
+		}
 		status = t->process(s->pending_pixels, size, s->pending_params, result);
 		make_image_node_plane_free(s->pending_pixels, s->pending_bytes); // The capture is not needed during the upload
 		free(s->pending_params);
@@ -1874,6 +1884,13 @@ f64 make_image_node_gpu_stat(ui_node_t *node, i32 which) {
 		return -1.0;
 	}
 	return which == 0 ? (f64)s->gpu_renders : which == 1 ? s->gpu_render_ms : which == 2 ? s->gpu_pass_ms : -1.0;
+}
+
+// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none
+void *make_image_node_summary(ui_node_t *node) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	return s != NULL && s->has_baked ? s->summary : NULL;
 }
 
 // Regenerate image nodes: captures and bakes every image node of the project on the next update, also the ones whose

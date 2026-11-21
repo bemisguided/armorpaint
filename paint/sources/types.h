@@ -1220,6 +1220,11 @@ typedef struct image_node_type {
 	// false: the result is read at the nearest texel (ids, labels, anything that must not blend). true: cubic on the mesh
 	// (bilinear in a capture), for smooth results (blurs, edges) that would show texel steps and slope jumps when magnified.
 	bool smooth_sample;
+	// Optional: a small summary of the captured input that the node keeps with its baked result (a histogram for the
+	// Levels strip). summarize runs on the captured pixels (same format as process gets) right before process and fills
+	// summary_size bytes (zeroed on the first bake); make_image_node_summary returns it while the node is baked.
+	i32 summary_size;
+	void (*summarize)(u8 *pixels, i32 size, void *params, void *summary);
 	// Turns the captured pixels (the captures one after the other, see capture_format) into size * size * 4 floats (RGBA).
 	// Returns -1 when memory runs out, else 0 or a count of the type's own (Flood Fill: islands).
 	i32 (*process)(u8 *pixels, i32 size, void *params, f32 *result);
