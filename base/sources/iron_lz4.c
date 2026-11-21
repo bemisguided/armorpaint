@@ -535,6 +535,9 @@ int32_t lz4_decode_blocks(const uint8_t *src, uint32_t ilen, uint8_t *dst, uint3
 }
 
 buffer_t *lz4_decode(buffer_t *b, uint32_t olen) {
+	if (b == NULL) {
+		return NULL;
+	}
 	u8_array_t *obuf = (u8_array_t *)malloc(sizeof(u8_array_t));
 	obuf->buffer     = (uint8_t *)malloc(olen > 0 ? olen : 1);
 	obuf->length     = olen;
