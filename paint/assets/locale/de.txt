@@ -66,7 +66,6 @@ Gekrümmte Normalen
 Abschrägung
 Bias
 Bits
-
 Schwarze Maske
 Blender Programm
 Blender Programmpfad nicht gesetzt
@@ -366,6 +365,9 @@ Textur importieren
 Importieren...
 Mesh wird importiert
 Eingang
+
+
+
 Einkommend
 Aufblasen
 Info: Asset bereits importiert
@@ -374,6 +376,7 @@ Als Skript untersuchen
 Aktualisiere das Material bei Node-Änderung sofort
 Intensität
 Oberfläche
+
 Interpolieren
 Ungültiges Exportverzeichnis
 Ungültiger Skriptpfad
@@ -532,8 +535,6 @@ Orientierung 3D
 Ursprung zur Geometrie
 Orthografisch
 Ausgang
-
-
 Überlagern
 PBR
 Assets zusammenpacken
@@ -847,7 +848,6 @@ Wellenprofil
 Wellen Textur
 Wellentyp
 Neuigkeiten
-
 Weiße Maske
 Whiteout
 Breite

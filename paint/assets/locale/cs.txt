@@ -66,7 +66,6 @@ Ohnutá normála
 Zkosení
 Odchylka
 Bity
-
 Černá maska
 Spustitelný soubor Blenderu
 Cesta ke spustitelnému souboru Blenderu není nastavena
@@ -366,6 +365,9 @@ Importovat soubor textury
 Importovat...
 Importování sítě
 Vstup
+
+
+
 Příchozí
 Nafouknout
 Info: Asset již importován
@@ -374,6 +376,7 @@ Prozkoumat jako skript
 Okamžitě aktualizovat náhled materiálu při změně uzlu
 Intenzita
 Rozhraní
+
 Interpolovat
 Neplatný exportní adresář
 Neplatná cesta ke skriptu
@@ -532,8 +535,6 @@ Orientace 3D
 Počátek na geometrii
 Ortografie
 Výstup
-
-
 Překrytí
 PBR
 Zabalit assety
@@ -847,7 +848,6 @@ Profil vlny
 Vlnová textura
 Typ vlny
 Co je nového
-
 Bílá maska
 Vy bílení
 Šířka
