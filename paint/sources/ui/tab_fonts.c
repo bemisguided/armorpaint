@@ -35,7 +35,7 @@ static bool tab_fonts_is_user_font(void *font) {
 	return !string_equals(((slot_font_t *)font)->file, "");
 }
 
-void tab_fonts_delete_selected() {
+static void tab_fonts_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_FONT, &tab_fonts_delete_one, &tab_fonts_is_user_font, 0, false);
 }
 

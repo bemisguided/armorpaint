@@ -25,7 +25,7 @@ static void tab_sounds_delete_one(void *sound) {
 	tab_sounds_delete_sound(sound);
 }
 
-void tab_sounds_delete_selected() {
+static void tab_sounds_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_SOUND, &tab_sounds_delete_one, NULL, 0, false);
 }
 

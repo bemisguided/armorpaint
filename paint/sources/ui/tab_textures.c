@@ -185,7 +185,7 @@ static void tab_textures_delete_one(void *asset) {
 	tab_textures_delete_texture(asset);
 }
 
-void tab_textures_delete_selected() {
+static void tab_textures_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_TEXTURE, &tab_textures_delete_one, NULL, 0, false);
 }
 
