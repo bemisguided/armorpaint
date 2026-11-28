@@ -9,7 +9,12 @@ void tab_sounds_delete_sound_on_next_frame(slot_sound_t *sound) {
 	if (ui_view2d_sound_playing == sound->sound) {
 		ui_view2d_stop_sound();
 	}
-	context_select_sound(i == g_project->_->sounds->length - 1 ? i - 1 : i + 1);
+	if (g_project->_->sounds->length > 1) {
+		context_select_sound(i == g_project->_->sounds->length - 1 ? i - 1 : i + 1);
+	}
+	else {
+		g_context->sound = NULL;
+	}
 	data_delete_sound(g_project->_->sounds->buffer[i]->file);
 	array_splice(g_project->_->sounds, i, 1);
 }
