@@ -328,7 +328,10 @@ static i32 history_asset_index(history_step_t *step) {
 	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) { // The undo of a delete puts a new slot in the list
 		index = step->asset_index;
 		if (!string_equals(meta_item_name(category, index), step->asset_expected_name)) { // Moved in the tray, names are unique
-			for (index = meta_count(category) - 1; index >= 0 && !string_equals(meta_item_name(category, index), step->asset_expected_name); --index) {
+			for (index = meta_count(category) - 1; index >= 0; --index) {
+				if (string_equals(meta_item_name(category, index), step->asset_expected_name)) {
+					break;
+				}
 			}
 		}
 	}
