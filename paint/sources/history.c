@@ -101,6 +101,7 @@ static void history_step_free(history_step_t *step) {
 		slot_layer_unload(step->merge_layers->buffer[i]);
 	}
 	meta_free(step->meta); // Only set while the step holds the metadata: an Edit Details step, or a deleted material or brush
+	free(step->asset_item_name);
 	free(step);
 }
 
@@ -329,12 +330,19 @@ void history_swap_swatch(history_step_t *step) {
 // as it was when the step was made, and undoing a delete puts a new item at the old index. Textures, fonts and sounds are found by pointer:
 // their deletes are not undo steps, so an item that left the list is gone for good and the indices after it moved.
 // Either way the item must still have the expected name, so a list changed outside the history never gets the step applied to another item.
+// The item of an asset step: found by pointer (a drag reorder is no undo step), a material or brush put back by the undo of a delete is
+// a new slot at its old index. The name check keeps a step from ever writing to another item.
 static i32 history_asset_index(history_step_t *step) {
 	i32 category = step->asset_category;
-	i32 index    = category == MC_MATERIAL || category == MC_BRUSH ? step->asset_index : meta_item_index(category, step->asset_ref);
+	i32 index    = meta_item_index(category, step->asset_ref);
+	if (index < 0 && (category == MC_MATERIAL || category == MC_BRUSH)) {
+		index = step->asset_index;
+	}
 	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_item_name)) {
 		return -1;
 	}
+	step->asset_ref   = meta_item(category, index);
+	step->asset_index = index;
 	return index;
 }
 
@@ -346,10 +354,11 @@ void history_swap_asset_name(history_step_t *step) {
 	}
 	ui_node_canvas_t *canvas =
 	    step->asset_category == MC_MATERIAL ? g_project->_->materials->buffer[index]->canvas : g_project->_->brushes->buffer[index]->canvas;
-	char *t                = canvas->name;
-	canvas->name           = step->asset_name;
-	step->asset_name       = t;
-	step->asset_item_name  = canvas->name;
+	char *t          = canvas->name;
+	canvas->name     = step->asset_name;
+	step->asset_name = t;
+	free(step->asset_item_name);
+	step->asset_item_name  = string_copy(canvas->name);
 	ui_nodes_hwnd->redraws = 2;
 	base_redraw_ui();
 }

@@ -76,6 +76,8 @@ void meta_set_i32(meta_t *m, i32 key, i32 v) {
 		return;
 	}
 	if (m->i32_keys == NULL || m->i32_values == NULL || m->i32_keys->length != m->i32_values->length) { // Missing or broken pair, start over
+		array_delete(m->i32_keys);
+		array_delete(m->i32_values);
 		m->i32_keys   = i32_array_create(0);
 		m->i32_values = i32_array_create(0);
 	}
@@ -100,6 +102,16 @@ void meta_remove(meta_t *m, i32 key) {
 	i32_array_splice(m->i32_values, i, 1);
 }
 
+// Lower case copy in the tmp buffer, for case-insensitive tag compares
+char *meta_lower_tmp(char *s) {
+	size_t len = strlen(s);
+	char  *r   = string_tmp_alloc((int)len + 1);
+	for (size_t i = 0; i < len; ++i) {
+		r[i] = (char)tolower((unsigned char)s[i]);
+	}
+	return r;
+}
+
 static char *meta_trim(char *s) {
 	if (s == NULL) {
 		return "";
@@ -118,9 +130,9 @@ static char *meta_trim(char *s) {
 }
 
 static i32 meta_tag_index(meta_t *m, char *tag) {
-	char *t = string_to_lower_tmp(meta_trim(tag));
+	char *t = meta_lower_tmp(meta_trim(tag));
 	for (i32 i = 0; m != NULL && m->tags != NULL && i < m->tags->length; ++i) {
-		if (string_equals(string_to_lower_tmp(m->tags->buffer[i]), t)) {
+		if (string_equals(meta_lower_tmp(m->tags->buffer[i]), t)) {
 			return i;
 		}
 	}
@@ -429,16 +441,20 @@ bool asset_rename(i32 category, i32 index, char *name) {
 		char            *prev = string_copy(m->canvas->name);
 		if (asset_material_rename(m, name)) {
 			history_rename_asset(MC_MATERIAL, index, prev);
+			free(prev);
 			return true;
 		}
+		free(prev);
 	}
 	else if (category == MC_BRUSH && index >= 0 && index < g_project->_->brushes->length) {
 		slot_brush_t *b    = g_project->_->brushes->buffer[index];
 		char         *prev = string_copy(b->canvas->name);
 		if (asset_brush_rename(b, name)) {
 			history_rename_asset(MC_BRUSH, index, prev);
+			free(prev);
 			return true;
 		}
+		free(prev);
 	}
 	return false;
 }

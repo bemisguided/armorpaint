@@ -251,7 +251,7 @@ static void ui_asset_details_tags_update() {
 		meta_t *m = ui_asset_details_peek(i);
 		for (i32 j = 0; m != NULL && m->tags != NULL && j < m->tags->length; ++j) {
 			char *t = m->tags->buffer[j];
-			char *l = string_to_lower_tmp(t);
+			char *l = meta_lower_tmp(t);
 			i32   k = string_array_index_of(lower, l);
 			if (k < 0) {
 				char *copy = malloc(strlen(t) + 1);
@@ -344,7 +344,9 @@ static void ui_asset_details_draw_tags() {
 		}
 	}
 	if (edit != NULL) {
-		ui_asset_details_set_tag(string_copy(edit), add); // Copied, the tag list is rebuilt
+		char *tag = string_copy(edit); // Copied, the tag list is rebuilt
+		ui_asset_details_set_tag(tag, add);
+		free(tag);
 	}
 
 	f32_array_t *row = f32_array_create_from_raw_tmp(

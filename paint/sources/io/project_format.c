@@ -17,8 +17,6 @@
 // An empty list is written as an empty array. Entry maps always list every meta_t field in order (armpack sizes an array of
 // maps from its first element), NULL arrays encode as null.
 
-static meta_t_array_t *project_format_saved_metas = NULL; // List project_t.metas points to since the last save
-
 // One metas entry, fields in declaration order
 static void project_format_encode_meta(meta_t *m) {
 	armpack_encode_map(5);
@@ -52,7 +50,8 @@ i32 project_format_encode_size(project_t *raw) {
 		for (i32 j = 0; m->tags != NULL && j < m->tags->length; ++j) {
 			size += 8 + string_length(m->tags->buffer[j]);
 		}
-		size += 8 * (m->i32_keys != NULL ? m->i32_keys->length : 0);
+		size += 8 * (m->i32_keys != NULL ? m->i32_keys->length : 0); // Each array writes its own length
+		size += 8 * (m->i32_values != NULL ? m->i32_values->length : 0);
 	}
 	return size;
 }
@@ -68,17 +67,23 @@ void project_format_add_entry(meta_t_array_t *metas, meta_t *m, i32 category, i3
 	any_array_push(metas, m);
 }
 
-// Before util_encode_project: the metas list of the live items, one entry per item that has metadata
+// Before util_encode_project: the metas list of the live items, one entry per item that has metadata.
+// The entries are the live metas, project_format_save_done() drops the list after the encode.
 void project_format_save_prep(project_t *raw) {
-	array_delete(project_format_saved_metas);
-	project_format_saved_metas = any_array_create(0);
+	meta_t_array_t *metas = any_array_create(0);
 	for (i32 category = 0; category < MC_COUNT; ++category) {
 		i32 first = category == MC_FONT ? 1 : 0; // The default font is not saved, saved font i is runtime font i + 1
 		for (i32 i = first; i < meta_count(category); ++i) {
-			project_format_add_entry(project_format_saved_metas, meta_peek(category, i), category, i - first);
+			project_format_add_entry(metas, meta_peek(category, i), category, i - first);
 		}
 	}
-	raw->metas = project_format_saved_metas;
+	raw->metas = metas;
+}
+
+// After util_encode_project: the list points at live metas, which a later delete frees, so it never stays on the project
+void project_format_save_done(project_t *raw) {
+	array_delete(raw->metas);
+	raw->metas = NULL;
 }
 
 // Load, metadata of item index of a category as saved (font index is the font_assets one), a copy the caller owns,
