@@ -52,7 +52,7 @@ static void tab_brushes_set_active(void *brush) {
 }
 
 void tab_brushes_duplicate_selected(void *_) {
-	asset_tray_duplicate_selected(ASSET_TRAY_BRUSHES, &tab_brushes_duplicate, &tab_brushes_set_active);
+	asset_tray_duplicate_selected(META_CATEGORY_BRUSH, &tab_brushes_duplicate, &tab_brushes_set_active);
 }
 
 void tab_brushes_delete_brush(slot_brush_t *b) {
@@ -68,9 +68,8 @@ static void tab_brushes_delete_one(void *brush) {
 	tab_brushes_delete_brush(brush);
 }
 
-// At least one brush always stays, one undo step for all
 void tab_brushes_delete_selected() {
-	asset_tray_delete_selected(ASSET_TRAY_BRUSHES, &tab_brushes_delete_one, NULL, 1, true);
+	asset_tray_delete_selected(META_CATEGORY_BRUSH, &tab_brushes_delete_one, NULL, 1, true);
 }
 
 void tab_brushes_draw_context_menu() {
@@ -79,7 +78,7 @@ void tab_brushes_draw_context_menu() {
 
 	if (ui_menu_button(tr("Export"), "", ICON_EXPORT)) {
 		context_select_brush(i);
-		box_export_show_brush(asset_selection_get(ASSET_TRAY_BRUSHES));
+		box_export_show_brush(asset_selection_get(META_CATEGORY_BRUSH));
 	}
 
 	if (ui_menu_button(tr("Duplicate"), "ctrl+d", ICON_DUPLICATE)) {
@@ -137,7 +136,7 @@ void tab_brushes_draw(i32 *htab) {
 			return;
 		}
 
-		asset_tray_begin(ASSET_TRAY_BRUSHES, NULL, NULL);
+		asset_tray_begin(META_CATEGORY_BRUSH, NULL, NULL);
 
 		bool drag_pos_set = false;
 		f32  uix          = 0.0;
@@ -173,9 +172,9 @@ void tab_brushes_draw(i32 *htab) {
 
 				slot_brush_t *brush = g_project->_->brushes->buffer[i];
 				i32           w     = 50 * a;
-				uix           = g_ui->_x;
-				uiy           = g_ui->_y;
-				asset_tray_plate_draw(ASSET_TRAY_BRUSHES, brush, uix, uiy, -1, -1, w + 2, w + 2);
+				uix                 = g_ui->_x;
+				uiy                 = g_ui->_y;
+				asset_tray_plate_draw(META_CATEGORY_BRUSH, brush, uix, uiy, -1, -1, w + 2, w + 2);
 				asset_selection_marquee_cell(brush, uix, uiy, imgw_val, imgw_val);
 				i32 tile = UI_SCALE() > 1 ? 100 : 50;
 
@@ -187,7 +186,7 @@ void tab_brushes_draw(i32 *htab) {
 				ui_state_t state         = g_project->_->brushes->buffer[i]->preview_ready
 				                               ? ui_image(img, 0xffffffff, imgw)
 				                               : ui_sub_image(resource_get("icons.k"), -1, imgw, tile * 5, tile, tile, tile);
-				asset_tray_ring_draw(ASSET_TRAY_BRUSHES, brush, uix, uiy, -1, -1, w + 2, w + 2);
+				asset_tray_ring_draw(META_CATEGORY_BRUSH, brush, uix, uiy, -1, -1, w + 2, w + 2);
 				g_ui->image_scroll_align = true;
 
 				if (state == UI_STATE_HOVERED && base_drag_brush != NULL) {
@@ -197,7 +196,7 @@ void tab_brushes_draw(i32 *htab) {
 
 				if (state == UI_STATE_STARTED) {
 					bool          can_drag;
-					slot_brush_t *primary = asset_tray_press(ASSET_TRAY_BRUSHES, brush, NULL, &can_drag);
+					slot_brush_t *primary = asset_tray_press(META_CATEGORY_BRUSH, brush, NULL, &can_drag);
 					if (g_context->brush != primary) {
 						context_set_brush(primary);
 					}
@@ -212,7 +211,7 @@ void tab_brushes_draw(i32 *htab) {
 					}
 				}
 				if (g_ui->is_hovered && g_ui->input_released_r) {
-					asset_selection_context(ASSET_TRAY_BRUSHES, brush);
+					asset_selection_context(META_CATEGORY_BRUSH, brush);
 					context_select_brush(i);
 
 					_tab_brushes_draw_i = i;
@@ -253,7 +252,7 @@ void tab_brushes_draw(i32 *htab) {
 			ui_fill(imgw_val + 1, -2, 2, imgw_val + 4, g_theme->HIGHLIGHT_COL);
 		}
 
-		asset_tray_end(ASSET_TRAY_BRUSHES);
+		asset_tray_end(META_CATEGORY_BRUSH);
 
 		if (!drag_pos_set) {
 			tab_brushes_drag_pos = -1;
@@ -291,6 +290,6 @@ void tab_brushes_accept_brush_drop(slot_brush_t *brush) {
 		return;
 	}
 
-	any_array_t *moving = asset_selection_drag_items(ASSET_TRAY_BRUSHES, brush, true);
+	any_array_t *moving = asset_selection_drag_items(META_CATEGORY_BRUSH, brush, true);
 	asset_selection_reorder(g_project->_->brushes, moving, tab_brushes_drag_pos, NULL);
 }
