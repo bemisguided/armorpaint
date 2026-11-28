@@ -1,16 +1,7 @@
+
 #include "../global.h"
 
-// Metadata (meta_t): user tags and typed app keys (meta_key_t) of an item of a category (meta_category_t).
-// Keys are parallel key / value arrays per kind (bool, i32, i32 array), bools are stored as 0 / 1. NULL arrays are empty.
-// The metadata lives on the runtime item (slot_layer_t, asset_t, slot_font_t, slot_sound_t, slot_material_t, slot_brush_t) so it
-// follows deletes, reorders and duplicates; a NULL meta pointer means empty. Layers keep their coverage here (see util_layer_coverage.c).
-// All helpers accept NULL.
-// Ownership: a live item owns its meta and frees it when it leaves its list (a duplicate gets a meta_copy, never a shared pointer;
-// layers free theirs with the layer).
-// A history step owns a private meta of its own or none: material and brush slots hand their meta over to the step when they are
-// removed and take it back when the step puts the slot back, edits swap the two pointers (meta_swap), history_step_free frees what is left.
-// Saved as the entries of project_t.metas by io/project_format.c, decoded entries point into the file blob, so copy them (meta_copy)
-// and never free them.
+static any_imap_t *meta_objects = NULL; // Object uid to meta_t, mesh_object_t is an engine type
 
 meta_t *meta_create() {
 	return calloc(1, sizeof(meta_t));
@@ -20,7 +11,6 @@ static i32_array_t *meta_copy_i32(i32_array_t *a) {
 	return a != NULL && a->length > 0 ? i32_array_create_from_array(a) : NULL;
 }
 
-// Deep copy of the tags and keys, category and index are left at 0. NULL gives an empty meta.
 meta_t *meta_copy(meta_t *m) {
 	meta_t *c = meta_create();
 	if (m == NULL) {
@@ -47,7 +37,7 @@ meta_t *meta_copy(meta_t *m) {
 	return c;
 }
 
-// Frees a meta made by meta_create or meta_copy, never one decoded from a file
+// Never for a meta decoded from a file, it points into the file blob
 void meta_free(meta_t *m) {
 	if (m == NULL) {
 		return;
@@ -74,6 +64,46 @@ bool meta_is_empty(meta_t *m) {
 	                     (m->i32_array_keys == NULL || m->i32_array_keys->length == 0));
 }
 
+meta_t *meta_copy_or_null(meta_t *m) {
+	return meta_is_empty(m) ? NULL : meta_copy(m);
+}
+
+meta_t *meta_object(mesh_object_t *o) {
+	return meta_objects != NULL ? any_imap_get(meta_objects, o->base->uid) : NULL;
+}
+
+// Takes ownership of m, frees the metadata the object had
+void meta_object_set(mesh_object_t *o, meta_t *m) {
+	meta_t *old = meta_object(o);
+	if (old == m) {
+		return;
+	}
+	meta_free(old);
+	if (m == NULL) {
+		if (old != NULL) {
+			imap_delete(meta_objects, o->base->uid);
+		}
+		return;
+	}
+	if (meta_objects == NULL) {
+		meta_objects = any_imap_create();
+	}
+	any_imap_set(meta_objects, o->base->uid, m);
+}
+
+void meta_objects_reset() {
+	if (meta_objects == NULL) {
+		return;
+	}
+	for (i32 i = 0; i < meta_objects->values->length; ++i) {
+		meta_free(meta_objects->values->buffer[i]);
+	}
+	array_delete(meta_objects->keys);
+	array_delete(meta_objects->values);
+	free(meta_objects);
+	meta_objects = NULL;
+}
+
 // Index of key in keys, only counting entries that have a value
 static i32 meta_index(i32_array_t *keys, i32 values_length, i32 key) {
 	for (i32 i = 0; keys != NULL && i < keys->length && i < values_length; ++i) {
@@ -86,6 +116,8 @@ static i32 meta_index(i32_array_t *keys, i32 values_length, i32 key) {
 
 static void meta_set_entry(i32_array_t **keys, i32_array_t **values, i32 key, i32 v) {
 	if (*keys == NULL || *values == NULL || (*keys)->length != (*values)->length) { // Missing or broken pair, start over
+		array_delete(*keys);
+		array_delete(*values);
 		*keys   = i32_array_create(0);
 		*values = i32_array_create(0);
 	}
@@ -182,6 +214,15 @@ void meta_remove(meta_t *m, i32 key) {
 	meta_remove_i32_array(m, key);
 }
 
+char *meta_lower_tmp(char *s) {
+	size_t len = strlen(s);
+	char  *r   = string_tmp_alloc((int)len + 1);
+	for (size_t i = 0; i < len; ++i) {
+		r[i] = (char)tolower((unsigned char)s[i]);
+	}
+	return r;
+}
+
 static char *meta_trim(char *s) {
 	if (s == NULL) {
 		return "";
@@ -200,9 +241,9 @@ static char *meta_trim(char *s) {
 }
 
 static i32 meta_tag_index(meta_t *m, char *tag) {
-	char *t = string_to_lower_tmp(meta_trim(tag));
+	char *t = meta_lower_tmp(meta_trim(tag));
 	for (i32 i = 0; m != NULL && m->tags != NULL && i < m->tags->length; ++i) {
-		if (string_equals(string_to_lower_tmp(m->tags->buffer[i]), t)) {
+		if (string_equals(meta_lower_tmp(m->tags->buffer[i]), t)) {
 			return i;
 		}
 	}
@@ -230,57 +271,45 @@ void meta_remove_tag(meta_t *m, char *tag) {
 		return;
 	}
 	free(m->tags->buffer[i]);
-	for (i32 j = i; j + 1 < m->tags->length; ++j) {
-		m->tags->buffer[j] = m->tags->buffer[j + 1];
-	}
-	m->tags->length--;
+	array_splice(m->tags, i, 1);
 }
 
-// Items of a category
-i32 meta_count(i32 category) {
-	switch (category) {
-	case MC_TEXTURE:
-		return g_project->_->assets->length;
-	case MC_FONT:
-		return g_project->_->fonts->length;
-	case MC_SOUND:
-		return g_project->_->sounds->length;
-	case MC_MATERIAL:
-		return g_project->_->materials->length;
-	case MC_BRUSH:
-		return g_project->_->brushes->length;
-	}
-	return 0;
+i32 meta_count(meta_category_t category) {
+	any_array_t *items = meta_category_items(category);
+	return items != NULL ? items->length : 0;
 }
 
-// Where the item keeps its metadata pointer, NULL when out of range
-static meta_t **meta_slot(i32 category, i32 index) {
+static meta_t **meta_slot(meta_category_t category, i32 index) {
 	if (index < 0 || index >= meta_count(category)) {
 		return NULL;
 	}
 	switch (category) {
-	case MC_TEXTURE:
+	case META_CATEGORY_TEXTURE:
 		return &g_project->_->assets->buffer[index]->meta;
-	case MC_FONT: // The built-in default font (index 0) is not saved, so it takes no metadata
-		return index > 0 ? &g_project->_->fonts->buffer[index]->meta : NULL;
-	case MC_SOUND:
-		return &g_project->_->sounds->buffer[index]->meta;
-	case MC_MATERIAL:
+	case META_CATEGORY_MATERIAL:
 		return &g_project->_->materials->buffer[index]->meta;
-	case MC_BRUSH:
+	case META_CATEGORY_BRUSH:
 		return &g_project->_->brushes->buffer[index]->meta;
+	case META_CATEGORY_FONT:
+		return &g_project->_->fonts->buffer[index]->meta;
+	case META_CATEGORY_SOUND:
+		return &g_project->_->sounds->buffer[index]->meta;
+	case META_CATEGORY_LAYER:
+		return &g_project->_->layers->buffer[index]->meta;
+	default:
+		return NULL;
 	}
-	return NULL;
 }
 
-// Metadata of a runtime item, NULL when it has none or the index is out of range
-meta_t *meta_peek(i32 category, i32 index) {
+meta_t *meta_peek(meta_category_t category, i32 index) {
+	if (category == META_CATEGORY_OBJECT) {
+		return index >= 0 && index < meta_count(category) ? meta_object(g_project->_->paint_objects->buffer[index]) : NULL;
+	}
 	meta_t **slot = meta_slot(category, index);
 	return slot != NULL ? *slot : NULL;
 }
 
-// Metadata of a runtime item, created when missing, NULL when the index is out of range
-meta_t *meta_get(i32 category, i32 index) {
+meta_t *meta_get(meta_category_t category, i32 index) {
 	meta_t **slot = meta_slot(category, index);
 	if (slot == NULL) {
 		return NULL;
@@ -291,8 +320,7 @@ meta_t *meta_get(i32 category, i32 index) {
 	return *slot;
 }
 
-// Exchanges the metadata of a runtime item with *other (either may be NULL), no copy
-void meta_swap(i32 category, i32 index, meta_t **other) {
+void meta_swap(meta_category_t category, i32 index, meta_t **other) {
 	meta_t **slot = meta_slot(category, index);
 	if (slot != NULL) {
 		meta_t *t = *slot;
@@ -301,67 +329,20 @@ void meta_swap(i32 category, i32 index, meta_t **other) {
 	}
 }
 
-// Name of an item, "" when out of range
-char *meta_item_name(i32 category, i32 index) {
-	if (index < 0 || index >= meta_count(category)) {
-		return "";
-	}
-	char *name = NULL;
-	switch (category) {
-	case MC_TEXTURE:
-		name = g_project->_->assets->buffer[index]->name;
-		break;
-	case MC_FONT:
-		name = g_project->_->fonts->buffer[index]->name;
-		break;
-	case MC_SOUND:
-		name = g_project->_->sounds->buffer[index]->name;
-		break;
-	case MC_MATERIAL:
-		name = g_project->_->materials->buffer[index]->canvas != NULL ? g_project->_->materials->buffer[index]->canvas->name : NULL;
-		break;
-	case MC_BRUSH:
-		name = g_project->_->brushes->buffer[index]->canvas != NULL ? g_project->_->brushes->buffer[index]->canvas->name : NULL;
-		break;
-	}
-	return name != NULL ? name : "";
+void *meta_item(meta_category_t category, i32 index) {
+	return index >= 0 && index < meta_count(category) ? meta_category_items(category)->buffer[index] : NULL;
 }
 
-// The item (asset_t, slot_font_t, slot_sound_t, slot_material_t, slot_brush_t) at index of a category, NULL when out of range
-void *meta_item(i32 category, i32 index) {
-	if (index < 0 || index >= meta_count(category)) {
-		return NULL;
-	}
-	switch (category) {
-	case MC_TEXTURE:
-		return g_project->_->assets->buffer[index];
-	case MC_FONT:
-		return g_project->_->fonts->buffer[index];
-	case MC_SOUND:
-		return g_project->_->sounds->buffer[index];
-	case MC_MATERIAL:
-		return g_project->_->materials->buffer[index];
-	case MC_BRUSH:
-		return g_project->_->brushes->buffer[index];
-	}
-	return NULL;
+i32 meta_item_index(meta_category_t category, void *item) {
+	any_array_t *items = meta_category_items(category);
+	return item != NULL && items != NULL ? array_index_of(items, item) : -1;
 }
 
-// Index of an item in the live list of a category, -1 when it is not there any more (deleted)
-i32 meta_item_index(i32 category, void *item) {
-	if (item == NULL) {
-		return -1;
-	}
-	i32 count = meta_count(category);
-	for (i32 i = 0; i < count; ++i) {
-		if (meta_item(category, i) == item) {
-			return i;
-		}
-	}
-	return -1;
+char *meta_item_name(meta_category_t category, i32 index) {
+	void *item = meta_item(category, index);
+	return item != NULL ? meta_category_item_name(category, item) : "";
 }
 
-// Built-in bake types in display order (after None)
 static i32 asset_bake_types[] = {BTP_AO,         BTP_CURVATURE, BTP_THICKNESS, BTP_HEIGHT,       BTP_NORMAL,    BTP_NORMAL_OBJECT, BTP_BENT_NORMAL,
                                  BTP_DERIVATIVE, BTP_POSITION,  BTP_TEXCOORD,  BTP_MATERIAL_ID,  BTP_OBJECT_ID, BTP_VERTEX_COLOR,  BTP_LIGHTMAP};
 
@@ -476,55 +457,4 @@ void meta_clear_bake(meta_t *m) {
 	meta_remove(m, META_ENCODING);
 	meta_remove(m, META_OBJECT);
 	meta_remove(m, META_TILE);
-}
-
-// Renames a material, the name gets the .001 style suffix when taken. An empty or whitespace-only name is rejected and the old name stays.
-// Returns true when the name changed.
-bool asset_material_rename(slot_material_t *m, char *name) {
-	char *n = meta_trim(name);
-	if (m == NULL || string_equals(n, "")) {
-		return false;
-	}
-	n = slot_material_unique_name(m->canvas, n);
-	if (string_equals(m->canvas->name, n)) {
-		return false;
-	}
-	m->canvas->name = string_copy(n);
-	return true;
-}
-
-// Renames a brush, same rules as asset_material_rename
-bool asset_brush_rename(slot_brush_t *b, char *name) {
-	char *n = meta_trim(name);
-	if (b == NULL || string_equals(n, "")) {
-		return false;
-	}
-	n = slot_brush_unique_name(b->canvas, n);
-	if (string_equals(b->canvas->name, n)) {
-		return false;
-	}
-	b->canvas->name = string_copy(n);
-	return true;
-}
-
-// Renames the material or brush at index of a category (MC_MATERIAL, MC_BRUSH) and pushes one undo step.
-// No step when the name did not change. Returns true when the name changed.
-bool asset_rename(i32 category, i32 index, char *name) {
-	if (category == MC_MATERIAL && index >= 0 && index < g_project->_->materials->length) {
-		slot_material_t *m    = g_project->_->materials->buffer[index];
-		char            *prev = string_copy(m->canvas->name);
-		if (asset_material_rename(m, name)) {
-			history_rename_asset(MC_MATERIAL, index, prev);
-			return true;
-		}
-	}
-	else if (category == MC_BRUSH && index >= 0 && index < g_project->_->brushes->length) {
-		slot_brush_t *b    = g_project->_->brushes->buffer[index];
-		char         *prev = string_copy(b->canvas->name);
-		if (asset_brush_rename(b, name)) {
-			history_rename_asset(MC_BRUSH, index, prev);
-			return true;
-		}
-	}
-	return false;
 }

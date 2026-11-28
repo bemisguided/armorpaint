@@ -15,7 +15,7 @@
 // Upstream "23" name based udim projects (objects X.1001, ...) get udim_tiles / mesh_tiles from the names, see project_format_migrate_udim_names.
 // History steps are not saved.
 // Metadata (meta_t, see util_meta.c): one list of sparse entries, one per item that has metadata. category says which list
-// the item is in, index its position there when the project was saved: layers (MC_LAYER) by their position in layer_datas,
+// the item is in, index its position there when the project was saved: layers (META_CATEGORY_LAYER) by their position in layer_datas,
 // groups, masks and filters counted; textures in assets, fonts in font_assets (the default font is not saved, so runtime font
 // index + 1), sounds in sound_assets, materials in material_nodes and brushes in brush_nodes. Save rebuilds the list from the live
 // items, load copies each entry onto its item and ignores entries of unknown categories or out of range indices. Unknown key ids
@@ -28,7 +28,6 @@
 static i16_array_t     project_format_no_tiles    = {0};  // Mesh with no tile data, every vertex is in 1001
 static any_array_t    *project_format_saved_tiles = NULL; // Copies of the tile arrays project_t.mesh_tiles points to since the last save
 static i32_array_t     project_format_no_values   = {0};  // i32 array value of a key that has none
-static meta_t_array_t *project_format_saved_metas = NULL; // List project_t.metas points to since the last save
 
 // One metas entry, fields in declaration order
 static void project_format_encode_meta(meta_t *m) {
@@ -63,7 +62,6 @@ static void project_format_encode_meta(meta_t *m) {
 	}
 }
 
-// util_encode_project, after mesh_groups
 void project_format_encode_project(project_t *raw) {
 	armpack_encode_string("metas");
 	armpack_encode_array(raw->metas != NULL ? raw->metas->length : 0);
@@ -94,11 +92,14 @@ i32 project_format_encode_size(project_t *raw) {
 	i32 size = 64;
 	for (i32 i = 0; raw->metas != NULL && i < raw->metas->length; ++i) {
 		meta_t *m = raw->metas->buffer[i];
-		size += 256; // Map, keys and array headers
+		size += 256;
 		for (i32 j = 0; m->tags != NULL && j < m->tags->length; ++j) {
 			size += 8 + string_length(m->tags->buffer[j]);
 		}
-		size += 8 * ((m->bool_keys != NULL ? m->bool_keys->length : 0) + (m->i32_keys != NULL ? m->i32_keys->length : 0));
+		// Each array writes its own length
+		size += 8 * ((m->bool_keys != NULL ? m->bool_keys->length : 0) + (m->bool_values != NULL ? m->bool_values->length : 0));
+		size += 8 * ((m->i32_keys != NULL ? m->i32_keys->length : 0) + (m->i32_values != NULL ? m->i32_values->length : 0));
+		size += 8 * (m->i32_array_keys != NULL ? m->i32_array_keys->length : 0);
 		for (i32 j = 0; m->i32_array_values != NULL && j < m->i32_array_values->length; ++j) {
 			i32_array_t *values = m->i32_array_values->buffer[j];
 			size += 16 + 4 * (values != NULL ? values->length : 0);
@@ -130,7 +131,7 @@ static void project_format_reset_tiles(project_t *raw, i32 mesh_count) {
 
 // Adds the metadata of an item to a metas list being saved, nothing when it has none. The entry is the item's own meta with
 // category and index set (the encoder only reads it).
-void project_format_add_entry(meta_t_array_t *metas, meta_t *m, i32 category, i32 index) {
+void project_format_add_entry(meta_t_array_t *metas, meta_t *m, meta_category_t category, i32 index) {
 	if (meta_is_empty(m)) {
 		return;
 	}
@@ -139,20 +140,21 @@ void project_format_add_entry(meta_t_array_t *metas, meta_t *m, i32 category, i3
 	any_array_push(metas, m);
 }
 
-// The metas list of the live items: layers, then the asset categories
+// The entries are the live metas: project_format_save_done drops the list right after the encode
 static void project_format_build_metas(project_t *raw) {
-	array_delete(project_format_saved_metas);
-	project_format_saved_metas = any_array_create(0);
-	for (i32 i = 0; i < raw->_->layers->length; ++i) {
-		project_format_add_entry(project_format_saved_metas, raw->_->layers->buffer[i]->meta, MC_LAYER, i);
-	}
-	for (i32 category = MC_TEXTURE; category < MC_LAYER; ++category) {
-		i32 first = category == MC_FONT ? 1 : 0; // The default font is not saved, saved font i is runtime font i + 1
+	meta_t_array_t *metas = any_array_create(0);
+	for (i32 category = 0; category < META_CATEGORY_COUNT; ++category) {
+		i32 first = category == META_CATEGORY_FONT ? 1 : 0; // The built-in font is not saved
 		for (i32 i = first; i < meta_count(category); ++i) {
-			project_format_add_entry(project_format_saved_metas, meta_peek(category, i), category, i - first);
+			project_format_add_entry(metas, meta_peek(category, i), category, i - first);
 		}
 	}
-	raw->metas = project_format_saved_metas;
+	raw->metas = metas;
+}
+
+void project_format_save_done(project_t *raw) {
+	array_delete(raw->metas);
+	raw->metas = NULL;
 }
 
 // Before util_encode_project, mesh_datas are written one per paint object in the same order, layer_datas in layer order
@@ -237,7 +239,7 @@ void project_format_load_layer_metas(project_t *raw) {
 	slot_layer_t_array_t *layers = raw->_->layers;
 	for (i32 i = 0; raw->metas != NULL && i < raw->metas->length; ++i) {
 		meta_t *m = raw->metas->buffer[i];
-		if (m->category == MC_LAYER && m->index >= 0 && m->index < layers->length && !meta_is_empty(m)) {
+		if (m->category == META_CATEGORY_LAYER && m->index >= 0 && m->index < layers->length && !meta_is_empty(m)) {
 			slot_layer_t *l = layers->buffer[m->index];
 			meta_free(l->meta);
 			l->meta = meta_copy(m);
@@ -245,9 +247,15 @@ void project_format_load_layer_metas(project_t *raw) {
 	}
 }
 
+void project_format_load_objects(project_t *raw) {
+	for (i32 i = 0; i < raw->_->paint_objects->length; ++i) {
+		meta_object_set(raw->_->paint_objects->buffer[i], project_format_load_meta(raw, META_CATEGORY_OBJECT, i));
+	}
+}
+
 // Load, metadata of item index of a category as saved (font index is the font_assets one), a copy the caller owns,
 // NULL when the item has none (decoded entries live in the file blob)
-meta_t *project_format_load_meta(project_t *raw, i32 category, i32 index) {
+meta_t *project_format_load_meta(project_t *raw, meta_category_t category, i32 index) {
 	for (i32 i = 0; raw->metas != NULL && i < raw->metas->length; ++i) {
 		meta_t *m = raw->metas->buffer[i];
 		if (m->category == category && m->index == index && !meta_is_empty(m)) {
@@ -383,7 +391,7 @@ static void project_format_convert_object_mask(any_map_t *old, project_t *projec
 		return;
 	}
 	meta_t *m   = meta_create();
-	m->category = MC_LAYER;
+	m->category = META_CATEGORY_LAYER;
 	m->index    = i;
 	meta_set_bool(m, META_ALL_OBJECTS, false);
 	meta_set_i32_array(m, META_OBJECTS, ids->buffer, ids->length);
