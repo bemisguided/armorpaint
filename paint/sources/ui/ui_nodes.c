@@ -776,7 +776,7 @@ void ui_nodes_draw_menubar() {
 					index = i;
 				}
 			}
-			if (asset_rename(ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? MC_MATERIAL : MC_BRUSH, index, name)) {
+			if (asset_rename(ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? META_CATEGORY_MATERIAL : META_CATEGORY_BRUSH, index, name)) {
 				base_redraw_ui();
 			}
 		}
@@ -1249,20 +1249,18 @@ void ui_nodes_render_popup() {
 	}
 }
 
-// Dropped nodes are laid out in a row from the drop point and selected
 static void ui_nodes_place_dropped(ui_node_t *n, i32 position, i32_array_t *selected) {
 	n->x += position * ((n->width != 0 ? n->width : 140.0) + 20.0);
 	i32_array_push(selected, n->id);
 }
 
-// The release that ends the drop lands on the first new node and must not be taken as a click selecting only that node
+// The release that ends the drop lands on the first new node, it must not select that node alone
 static void ui_nodes_select_dropped(i32_array_t *selected) {
 	ui_nodes_t *nodes        = ui_nodes_get_nodes();
 	nodes->nodes_selected_id = selected;
 	nodes->dragged           = true;
 }
 
-// One image texture node per asset index
 void ui_nodes_accept_asset_drops(i32_array_t *indices) {
 	if (ui_nodes_canvas_type == CANVAS_TYPE_MESH && g_context->paint_object == NULL) {
 		return;
@@ -1304,7 +1302,6 @@ void ui_nodes_accept_layer_drop(i32 index) {
         1);
 }
 
-// One material node per material index
 void ui_nodes_accept_material_drops(i32_array_t *indices) {
 	if (ui_nodes_canvas_type == CANVAS_TYPE_MESH) {
 		return;

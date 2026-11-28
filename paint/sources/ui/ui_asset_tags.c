@@ -4,9 +4,9 @@
 // Tags of assets (meta_t tags), shared by the Textures, Materials, Brushes, Fonts and Sounds trays:
 // the tag filter combo of a tray. The tags of an item are edited in the Details dialog (ui_asset_details.c).
 
-static char *ui_asset_tags_selected[MC_COUNT]; // Selected filter tag per category, NULL = All
+static char *ui_asset_tags_selected[META_CATEGORY_COUNT]; // Selected filter tag per category, NULL = All
 
-static char *ui_asset_tags_selected_lower[MC_COUNT]; // The selected filter tag in lower case (owned), compared by ui_asset_tags_visible
+static char *ui_asset_tags_selected_lower[META_CATEGORY_COUNT]; // The selected filter tag in lower case (owned), compared by ui_asset_tags_visible
 
 // Selects the filter tag of a category, NULL = All
 static void ui_asset_tags_select(i32 category, char *tag) {
@@ -52,10 +52,10 @@ u64 ui_asset_tags_hash(meta_t *m, u64 h) {
 // Sorted unique (case-insensitive, first spelling) tags in use in a category. Cached per category: rebuilt only when the hash of the
 // metadata of its items changes (checked once per frame), so a tray with many items costs nothing while no tag is edited.
 // The cache owns copies of the strings. Never delete the result.
-static string_array_t *ui_asset_tags_cache[MC_COUNT];
-static u64             ui_asset_tags_cache_hash[MC_COUNT];
-static i32             ui_asset_tags_cache_frame[MC_COUNT];
-static bool            ui_asset_tags_cache_valid[MC_COUNT];
+static string_array_t *ui_asset_tags_cache[META_CATEGORY_COUNT];
+static u64             ui_asset_tags_cache_hash[META_CATEGORY_COUNT];
+static i32             ui_asset_tags_cache_frame[META_CATEGORY_COUNT];
+static bool            ui_asset_tags_cache_valid[META_CATEGORY_COUNT];
 
 static string_array_t *ui_asset_tags_in_use(i32 category) {
 	if (ui_asset_tags_cache_valid[category] && ui_asset_tags_cache_frame[category] == g_context->frame) {

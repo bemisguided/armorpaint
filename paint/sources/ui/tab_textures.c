@@ -12,14 +12,14 @@ void tab_textures_draw_set_as_envmap(void *_) {
 }
 
 void tab_textures_draw_to_layer(void *_) {
-	layers_create_image_layers(asset_selection_get(ASSET_TRAY_TEXTURES));
+	layers_create_image_layers(asset_selection_get(META_CATEGORY_TEXTURE));
 }
 
 void tab_textures_draw_to_mask(void *_) {
 	layers_create_image_mask(_tab_textures_draw_asset);
 }
 
-static any_array_t    *_tab_textures_export_assets  = NULL; // Selected when Export was picked
+static any_array_t    *_tab_textures_export_assets  = NULL;
 static any_array_t    *_tab_textures_export_targets = NULL;
 static string_array_t *_tab_textures_export_files   = NULL;
 
@@ -64,9 +64,9 @@ void tab_textures_draw_export_on_next_frame(void *_) {
 	sys_notify_on_next_frame(&tab_textures_draw_export_on_next_frame2, NULL);
 }
 
-// One file for a single texture, named from the file browser; each texture under its own name for several
 void tab_textures_draw_export(char *path) {
-	any_array_t *assets        = any_array_create_from_raw((void *[]){}, 0);
+	any_array_t    *assets     = any_array_create_from_raw((void *[]){}, 0);
+	string_array_t *taken      = string_array_create(0);
 	_tab_textures_export_files = string_array_create(0);
 	for (i32 i = 0; i < _tab_textures_export_assets->length; ++i) {
 		asset_t       *asset = _tab_textures_export_assets->buffer[i];
@@ -94,10 +94,14 @@ void tab_textures_draw_export(char *path) {
 			if (dot > 0) {
 				name = substring(name, 0, dot);
 			}
-			asset_selection_unique_path(path, name, hdr ? "exr" : "png", _tab_textures_export_files);
+			string_array_push(_tab_textures_export_files, asset_selection_unique_path(path, name, hdr ? "exr" : "png", taken));
 		}
 		any_array_push(assets, asset);
 	}
+	for (i32 i = 0; i < taken->length; ++i) {
+		free(taken->buffer[i]);
+	}
+	array_delete(taken);
 	_tab_textures_export_assets = assets;
 	sys_notify_on_next_frame(&tab_textures_draw_export_on_next_frame, NULL);
 }
@@ -182,12 +186,12 @@ static void tab_textures_delete_one(void *asset) {
 }
 
 void tab_textures_delete_selected() {
-	asset_tray_delete_selected(ASSET_TRAY_TEXTURES, &tab_textures_delete_one, NULL, 0, false);
+	asset_tray_delete_selected(META_CATEGORY_TEXTURE, &tab_textures_delete_one, NULL, 0, false);
 }
 
 void tab_textures_draw_context_menu() {
 	if (ui_menu_button(tr("Export"), "", ICON_EXPORT)) {
-		_tab_textures_export_assets = asset_selection_get(ASSET_TRAY_TEXTURES);
+		_tab_textures_export_assets = asset_selection_get(META_CATEGORY_TEXTURE);
 		bool hdr                    = tab_textures_is_hdr(_tab_textures_draw_img);
 		ui_files_show(hdr ? "exr" : "png,jpg", true, false, &tab_textures_draw_export);
 	}
@@ -213,7 +217,7 @@ void tab_textures_draw_context_menu() {
 		}
 	}
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(MC_TEXTURE, _tab_textures_draw_i);
+		ui_asset_details_show(META_CATEGORY_TEXTURE, _tab_textures_draw_i);
 	}
 	if (ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_textures_delete_selected();
@@ -373,7 +377,7 @@ void tab_textures_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		ui_row(ui_asset_tray_row(MC_TEXTURE, 3, -100, -200, !string_equals(tab_textures_search, "")));
+		ui_row(ui_asset_tray_row(META_CATEGORY_TEXTURE, 3, -100, -200, !string_equals(tab_textures_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			ui_files_show(string_array_join(path_texture_formats(), ","), false, true, &tab_textures_draw_import);
@@ -395,7 +399,7 @@ void tab_textures_draw(i32 *htab) {
 		if (g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
 			ui_start_text_edit(&tab_textures_search, UI_ALIGN_LEFT);
 		}
-		ui_asset_tags_filter(MC_TEXTURE);
+		ui_asset_tags_filter(META_CATEGORY_TEXTURE);
 		if (!string_equals(tab_textures_search, "") && (ui_button(tr("X"), UI_ALIGN_CENTER, "") || g_ui->is_escape_down)) {
 			tab_textures_search = "";
 		}
@@ -414,8 +418,8 @@ void tab_textures_draw(i32 *htab) {
 			}
 
 			// Indices of the assets passing the search filter
-			i32_array_t *filtered = asset_tray_filter(ASSET_TRAY_TEXTURES, search, true);
-			asset_tray_begin(ASSET_TRAY_TEXTURES, search, filtered);
+			i32_array_t *filtered = asset_tray_filter(META_CATEGORY_TEXTURE, search, true);
+			asset_tray_begin(META_CATEGORY_TEXTURE, search, filtered);
 
 			bool drag_pos_set = false;
 			f32  uix          = 0.0;
@@ -464,19 +468,19 @@ void tab_textures_draw(i32 *htab) {
 					}
 
 					i32 w = 50 * a;
-					asset_tray_plate_draw(ASSET_TRAY_TEXTURES, asset, uix, uiy, 1, 1, w + 2, w + 2);
+					asset_tray_plate_draw(META_CATEGORY_TEXTURE, asset, uix, uiy, 1, 1, w + 2, w + 2);
 					ui_state_t _state = ui_sub_image(img, 0xffffffff, slotw, 0, 0, sw, sw);
-					asset_tray_ring_draw(ASSET_TRAY_TEXTURES, asset, uix, uiy, 1, 1, w + 2, w + 2);
+					asset_tray_ring_draw(META_CATEGORY_TEXTURE, asset, uix, uiy, 1, 1, w + 2, w + 2);
 
 					// Reordering
-					if (_state == UI_STATE_HOVERED && base_drag_asset != NULL && string_equals(search, "") && !ui_asset_tags_active(MC_TEXTURE)) {
+					if (_state == UI_STATE_HOVERED && base_drag_asset != NULL && string_equals(search, "") && !ui_asset_tags_active(META_CATEGORY_TEXTURE)) {
 						tab_textures_drag_pos = (mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
 						drag_pos_set          = true;
 					}
 
 					if (_state == UI_STATE_STARTED && g_ui->input_y > g_ui->_window_y) {
 						bool can_drag;
-						g_context->texture = asset_tray_press(ASSET_TRAY_TEXTURES, asset, filtered, &can_drag);
+						g_context->texture = asset_tray_press(META_CATEGORY_TEXTURE, asset, filtered, &can_drag);
 						if (can_drag) {
 							bool double_click = asset_tray_drag_begin(uix, uiy);
 							base_drag_asset   = asset;
@@ -504,7 +508,7 @@ void tab_textures_draw(i32 *htab) {
 					}
 
 					if (g_ui->is_hovered && g_ui->input_released_r) {
-						asset_selection_context(ASSET_TRAY_TEXTURES, asset);
+						asset_selection_context(META_CATEGORY_TEXTURE, asset);
 						g_context->texture = asset;
 
 						_tab_textures_draw_img       = img;
@@ -534,7 +538,7 @@ void tab_textures_draw(i32 *htab) {
 				ui_fill(imgw_val + 1, -2, 2, imgw_val + 4, g_theme->HIGHLIGHT_COL);
 			}
 
-			asset_tray_end(ASSET_TRAY_TEXTURES);
+			asset_tray_end(META_CATEGORY_TEXTURE);
 
 			if (!drag_pos_set) {
 				tab_textures_drag_pos = -1;
@@ -616,11 +620,10 @@ static void tab_textures_on_asset_moved(i32 asset_pos, i32 new_pos) {
 	}
 }
 
-// Moves the dragged texture, or the selection holding it, to the drop marker
 void tab_textures_accept_asset_drop(asset_t *asset) {
 	if (tab_textures_drag_pos == -1) {
 		return;
 	}
-	any_array_t *moving = asset_selection_drag_items(ASSET_TRAY_TEXTURES, asset, true);
+	any_array_t *moving = asset_selection_drag_items(META_CATEGORY_TEXTURE, asset, true);
 	asset_selection_reorder(g_project->_->assets, moving, tab_textures_drag_pos, &tab_textures_on_asset_moved);
 }

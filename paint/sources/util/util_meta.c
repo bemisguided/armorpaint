@@ -169,15 +169,15 @@ void meta_remove_tag(meta_t *m, char *tag) {
 // Items of a category
 i32 meta_count(i32 category) {
 	switch (category) {
-	case MC_TEXTURE:
+	case META_CATEGORY_TEXTURE:
 		return g_project->_->assets->length;
-	case MC_FONT:
+	case META_CATEGORY_FONT:
 		return g_project->_->fonts->length;
-	case MC_SOUND:
+	case META_CATEGORY_SOUND:
 		return g_project->_->sounds->length;
-	case MC_MATERIAL:
+	case META_CATEGORY_MATERIAL:
 		return g_project->_->materials->length;
-	case MC_BRUSH:
+	case META_CATEGORY_BRUSH:
 		return g_project->_->brushes->length;
 	}
 	return 0;
@@ -189,15 +189,15 @@ static meta_t **meta_slot(i32 category, i32 index) {
 		return NULL;
 	}
 	switch (category) {
-	case MC_TEXTURE:
+	case META_CATEGORY_TEXTURE:
 		return &g_project->_->assets->buffer[index]->meta;
-	case MC_FONT: // The built-in default font (index 0) is not saved, so it takes no metadata
+	case META_CATEGORY_FONT: // The built-in default font (index 0) is not saved, so it takes no metadata
 		return index > 0 ? &g_project->_->fonts->buffer[index]->meta : NULL;
-	case MC_SOUND:
+	case META_CATEGORY_SOUND:
 		return &g_project->_->sounds->buffer[index]->meta;
-	case MC_MATERIAL:
+	case META_CATEGORY_MATERIAL:
 		return &g_project->_->materials->buffer[index]->meta;
-	case MC_BRUSH:
+	case META_CATEGORY_BRUSH:
 		return &g_project->_->brushes->buffer[index]->meta;
 	}
 	return NULL;
@@ -238,19 +238,19 @@ char *meta_item_name(i32 category, i32 index) {
 	}
 	char *name = NULL;
 	switch (category) {
-	case MC_TEXTURE:
+	case META_CATEGORY_TEXTURE:
 		name = g_project->_->assets->buffer[index]->name;
 		break;
-	case MC_FONT:
+	case META_CATEGORY_FONT:
 		name = g_project->_->fonts->buffer[index]->name;
 		break;
-	case MC_SOUND:
+	case META_CATEGORY_SOUND:
 		name = g_project->_->sounds->buffer[index]->name;
 		break;
-	case MC_MATERIAL:
+	case META_CATEGORY_MATERIAL:
 		name = g_project->_->materials->buffer[index]->canvas != NULL ? g_project->_->materials->buffer[index]->canvas->name : NULL;
 		break;
-	case MC_BRUSH:
+	case META_CATEGORY_BRUSH:
 		name = g_project->_->brushes->buffer[index]->canvas != NULL ? g_project->_->brushes->buffer[index]->canvas->name : NULL;
 		break;
 	}
@@ -263,15 +263,15 @@ void *meta_item(i32 category, i32 index) {
 		return NULL;
 	}
 	switch (category) {
-	case MC_TEXTURE:
+	case META_CATEGORY_TEXTURE:
 		return g_project->_->assets->buffer[index];
-	case MC_FONT:
+	case META_CATEGORY_FONT:
 		return g_project->_->fonts->buffer[index];
-	case MC_SOUND:
+	case META_CATEGORY_SOUND:
 		return g_project->_->sounds->buffer[index];
-	case MC_MATERIAL:
+	case META_CATEGORY_MATERIAL:
 		return g_project->_->materials->buffer[index];
-	case MC_BRUSH:
+	case META_CATEGORY_BRUSH:
 		return g_project->_->brushes->buffer[index];
 	}
 	return NULL;
@@ -433,24 +433,24 @@ bool asset_brush_rename(slot_brush_t *b, char *name) {
 	return true;
 }
 
-// Renames the material or brush at index of a category (MC_MATERIAL, MC_BRUSH) and pushes one undo step.
+// Renames the material or brush at index of a category (META_CATEGORY_MATERIAL, META_CATEGORY_BRUSH) and pushes one undo step.
 // No step when the name did not change. Returns true when the name changed.
 bool asset_rename(i32 category, i32 index, char *name) {
-	if (category == MC_MATERIAL && index >= 0 && index < g_project->_->materials->length) {
+	if (category == META_CATEGORY_MATERIAL && index >= 0 && index < g_project->_->materials->length) {
 		slot_material_t *m    = g_project->_->materials->buffer[index];
 		char            *prev = string_copy(m->canvas->name);
 		if (asset_material_rename(m, name)) {
-			history_rename_asset(MC_MATERIAL, index, prev);
+			history_rename_asset(META_CATEGORY_MATERIAL, index, prev);
 			free(prev);
 			return true;
 		}
 		free(prev);
 	}
-	else if (category == MC_BRUSH && index >= 0 && index < g_project->_->brushes->length) {
+	else if (category == META_CATEGORY_BRUSH && index >= 0 && index < g_project->_->brushes->length) {
 		slot_brush_t *b    = g_project->_->brushes->buffer[index];
 		char         *prev = string_copy(b->canvas->name);
 		if (asset_brush_rename(b, name)) {
-			history_rename_asset(MC_BRUSH, index, prev);
+			history_rename_asset(META_CATEGORY_BRUSH, index, prev);
 			free(prev);
 			return true;
 		}

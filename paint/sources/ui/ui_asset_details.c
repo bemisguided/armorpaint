@@ -191,11 +191,11 @@ static void ui_asset_details_combo_commit() {
 }
 
 static bool ui_asset_details_has_name() {
-	return ui_asset_details_category == MC_MATERIAL || ui_asset_details_category == MC_BRUSH;
+	return ui_asset_details_category == META_CATEGORY_MATERIAL || ui_asset_details_category == META_CATEGORY_BRUSH;
 }
 
 static char *ui_asset_details_current_name() {
-	if (ui_asset_details_category == MC_MATERIAL) {
+	if (ui_asset_details_category == META_CATEGORY_MATERIAL) {
 		return g_project->_->materials->buffer[ui_asset_details_index(0)]->canvas->name;
 	}
 	return g_project->_->brushes->buffer[ui_asset_details_index(0)]->canvas->name;
@@ -449,7 +449,7 @@ static void ui_asset_details_draw_bake() {
 // Past that the window scrolls, so every tag stays reachable.
 static i32 ui_asset_details_height() {
 	i32 mh = 320;
-	if (ui_asset_details_category == MC_TEXTURE) {
+	if (ui_asset_details_category == META_CATEGORY_TEXTURE) {
 		mh = 400;
 	}
 	else if (ui_asset_details_has_name()) {
@@ -489,7 +489,7 @@ static void ui_asset_details_box_draw() {
 		ui_asset_details_draw_name();
 	}
 	ui_asset_details_draw_tags();
-	if (ui_asset_details_category == MC_TEXTURE) {
+	if (ui_asset_details_category == META_CATEGORY_TEXTURE) {
 		ui_asset_details_draw_bake();
 		ui_asset_details_combo_commit();
 	}
@@ -511,20 +511,20 @@ static void ui_asset_details_on_hide() {
 	}
 }
 
-static asset_tray_t ui_asset_details_tray(i32 category) {
+static meta_category_t ui_asset_details_tray(i32 category) {
 	switch (category) {
-	case MC_TEXTURE:
-		return ASSET_TRAY_TEXTURES;
-	case MC_MATERIAL:
-		return ASSET_TRAY_MATERIALS;
-	case MC_BRUSH:
-		return ASSET_TRAY_BRUSHES;
-	case MC_FONT:
-		return ASSET_TRAY_FONTS;
-	case MC_SOUND:
-		return ASSET_TRAY_SOUNDS;
+	case META_CATEGORY_TEXTURE:
+		return META_CATEGORY_TEXTURE;
+	case META_CATEGORY_MATERIAL:
+		return META_CATEGORY_MATERIAL;
+	case META_CATEGORY_BRUSH:
+		return META_CATEGORY_BRUSH;
+	case META_CATEGORY_FONT:
+		return META_CATEGORY_FONT;
+	case META_CATEGORY_SOUND:
+		return META_CATEGORY_SOUND;
 	}
-	return ASSET_TRAY_NONE;
+	return META_CATEGORY_NONE;
 }
 
 // Opens the details dialog of an item of a category (meta_category_t), for the whole selection of its tray when the item is part of it
@@ -533,11 +533,11 @@ void ui_asset_details_show(i32 category, i32 index) {
 	if (item == NULL) {
 		return;
 	}
-	asset_tray_t tray     = ui_asset_details_tray(category);
-	any_array_t *selected = tray != ASSET_TRAY_NONE && asset_selection_contains(tray, item) ? asset_selection_get_tray_order(tray) : NULL;
+	meta_category_t tray     = ui_asset_details_tray(category);
+	any_array_t *selected = tray != META_CATEGORY_NONE && asset_selection_contains(tray, item) ? asset_selection_get_tray_order(tray) : NULL;
 	any_array_t *items    = any_array_create(0);
 	for (i32 i = 0; selected != NULL && i < selected->length; ++i) {
-		if (category != MC_FONT || meta_item_index(category, selected->buffer[i]) > 0) { // Not the built-in default font, it takes no metadata
+		if (category != META_CATEGORY_FONT || meta_item_index(category, selected->buffer[i]) > 0) { // Not the built-in default font, it takes no metadata
 			any_array_push(items, selected->buffer[i]);
 		}
 	}

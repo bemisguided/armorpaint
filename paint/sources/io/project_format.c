@@ -71,8 +71,8 @@ void project_format_add_entry(meta_t_array_t *metas, meta_t *m, i32 category, i3
 // The entries are the live metas, project_format_save_done() drops the list after the encode.
 void project_format_save_prep(project_t *raw) {
 	meta_t_array_t *metas = any_array_create(0);
-	for (i32 category = 0; category < MC_COUNT; ++category) {
-		i32 first = category == MC_FONT ? 1 : 0; // The default font is not saved, saved font i is runtime font i + 1
+	for (i32 category = 0; category < META_CATEGORY_COUNT; ++category) {
+		i32 first = category == META_CATEGORY_FONT ? 1 : 0; // The default font is not saved, saved font i is runtime font i + 1
 		for (i32 i = first; i < meta_count(category); ++i) {
 			project_format_add_entry(metas, meta_peek(category, i), category, i - first);
 		}

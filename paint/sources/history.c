@@ -335,7 +335,7 @@ void history_swap_swatch(history_step_t *step) {
 static i32 history_asset_index(history_step_t *step) {
 	i32 category = step->asset_category;
 	i32 index    = meta_item_index(category, step->asset_ref);
-	if (index < 0 && (category == MC_MATERIAL || category == MC_BRUSH)) {
+	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) {
 		index = step->asset_index;
 	}
 	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_item_name)) {
@@ -353,7 +353,7 @@ void history_swap_asset_name(history_step_t *step) {
 		return;
 	}
 	ui_node_canvas_t *canvas =
-	    step->asset_category == MC_MATERIAL ? g_project->_->materials->buffer[index]->canvas : g_project->_->brushes->buffer[index]->canvas;
+	    step->asset_category == META_CATEGORY_MATERIAL ? g_project->_->materials->buffer[index]->canvas : g_project->_->brushes->buffer[index]->canvas;
 	char *t          = canvas->name;
 	canvas->name     = step->asset_name;
 	step->asset_name = t;
@@ -1310,7 +1310,7 @@ static history_step_t *history_push_asset(history_action_t action, i32 category,
 	return step;
 }
 
-// Pushes the rename of the material (MC_MATERIAL) or brush (MC_BRUSH) at index, made already, prev_name is the name before the rename
+// Pushes the rename of the material (META_CATEGORY_MATERIAL) or brush (META_CATEGORY_BRUSH) at index, made already, prev_name is the name before the rename
 void history_rename_asset(i32 category, i32 index, char *prev_name) {
 	history_step_t *step = history_push_asset(HISTORY_ACTION_RENAME_ASSET, category, index);
 	step->asset_name     = string_copy(prev_name);

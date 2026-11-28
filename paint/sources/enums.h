@@ -2,14 +2,14 @@
 #pragma once
 
 typedef enum {
-	ASSET_TRAY_NONE,
-	ASSET_TRAY_TEXTURES,
-	ASSET_TRAY_MATERIALS,
-	ASSET_TRAY_BRUSHES,
-	ASSET_TRAY_FONTS,
-	ASSET_TRAY_SOUNDS,
-	ASSET_TRAY_COUNT,
-} asset_tray_t;
+	META_CATEGORY_NONE     = -1,
+	META_CATEGORY_TEXTURE  = 0,
+	META_CATEGORY_MATERIAL = 1,
+	META_CATEGORY_BRUSH    = 2,
+	META_CATEGORY_FONT     = 3,
+	META_CATEGORY_SOUND    = 4,
+	META_CATEGORY_COUNT    = 5,
+} meta_category_t;
 
 typedef enum {
 	SHORTCUT_TYPE_STARTED,
@@ -611,16 +611,6 @@ typedef enum {
 	HISTORY_ACTION_EDIT_META,
 } history_action_t;
 
-// Kinds of items that carry metadata (meta_t.category), saved in project files: explicit numbers, never renumber or reuse.
-// The categories follow the project arrays (assets, fonts, sounds, materials, brushes), see util_meta.c
-typedef enum {
-	MC_TEXTURE  = 0,
-	MC_FONT     = 1,
-	MC_SOUND    = 2,
-	MC_MATERIAL = 3,
-	MC_BRUSH    = 4,
-	MC_COUNT    = 5,
-} meta_category_t;
 
 // Keys of meta_t (i32 values), saved in project files: explicit numbers, never renumber or reuse. Unknown ids are kept as they are.
 // Asset bake keys: bake type (bake_type_persistent_t), encoding (asset_encoding_t).
