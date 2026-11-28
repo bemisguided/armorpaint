@@ -10,7 +10,9 @@ static char *ui_asset_tags_selected_lower[MC_COUNT]; // The selected filter tag 
 
 // Selects the filter tag of a category, NULL = All
 static void ui_asset_tags_select(i32 category, char *tag) {
+	char *prev                       = ui_asset_tags_selected[category];
 	ui_asset_tags_selected[category] = tag != NULL ? string_copy(tag) : NULL;
+	free(prev);
 	free(ui_asset_tags_selected_lower[category]);
 	ui_asset_tags_selected_lower[category] = NULL;
 	if (tag != NULL) {
@@ -79,7 +81,7 @@ static string_array_t *ui_asset_tags_in_use(i32 category) {
 	for (i32 i = 0; i < count; ++i) {
 		meta_t *m = meta_peek(category, i);
 		for (i32 j = 0; m != NULL && m->tags != NULL && j < m->tags->length; ++j) {
-			char *l = string_to_lower_tmp(m->tags->buffer[j]);
+			char *l = meta_lower_tmp(m->tags->buffer[j]);
 			if (string_array_index_of(lower, l) >= 0) {
 				continue;
 			}
@@ -136,7 +138,7 @@ bool ui_asset_tags_filter(i32 category) {
 	i32             idx  = 0;
 	if (*sel != NULL) { // The selected tag may be gone, fall back to All
 		for (i32 i = 0; i < tags->length; ++i) {
-			if (string_equals(string_to_lower_tmp(tags->buffer[i]), string_to_lower_tmp(*sel))) {
+			if (ui_asset_tags_equals_lower(tags->buffer[i], ui_asset_tags_selected_lower[category])) {
 				idx = i + 1;
 				break;
 			}
