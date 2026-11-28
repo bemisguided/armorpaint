@@ -16,6 +16,7 @@ void import_font_run_meta(char *path, meta_t *meta) {
 		slot_font_t *f = g_project->_->fonts->buffer[i];
 		if (string_equals(f->file, path)) {
 			console_info(strings_asset_already_imported());
+			meta_free(meta);
 			return;
 		}
 	}
