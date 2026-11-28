@@ -25,7 +25,7 @@ static void tab_sounds_delete_one(void *sound) {
 	tab_sounds_delete_sound(sound);
 }
 
-void tab_sounds_delete_selected() {
+static void tab_sounds_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_SOUND, &tab_sounds_delete_one, NULL, 0, false);
 }
 
@@ -90,7 +90,7 @@ void tab_sounds_draw_context_menu_draw() {
 		ui_files_show(substring(tab_sounds_ext(sound), 1, 4), true, false, &tab_sounds_export);
 	}
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(META_CATEGORY_SOUND, i);
+		box_asset_details_show(META_CATEGORY_SOUND, i);
 	}
 	if (ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_sounds_delete_selected();
@@ -114,7 +114,7 @@ void tab_sounds_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		ui_row(ui_asset_tray_row(META_CATEGORY_SOUND, 2, -100, -200, !string_equals(tab_sounds_search, "")));
+		ui_row(ui_asset_tags_tray_row(META_CATEGORY_SOUND, 2, -100, -200, !string_equals(tab_sounds_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			project_import_asset("wav,ogg", true);
