@@ -31,13 +31,12 @@ void tab_materials_update_material() {
 }
 
 static void *tab_materials_duplicate(void *source) {
-	slot_material_t *from = source;
-	g_context->material   = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
+	g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
 	any_array_push(g_project->_->materials, g_context->material);
-	ui_node_canvas_t *cloned    = util_clone_canvas(from->canvas);
+	ui_node_canvas_t *cloned    = util_clone_canvas(((slot_material_t *)source)->canvas);
 	cloned->name                = string_copy(slot_material_unique_name(cloned, cloned->name));
 	g_context->material->canvas = cloned;
-	g_context->material->meta   = meta_copy_or_null(from->meta);
+	g_context->material->meta   = meta_copy_or_null(((slot_material_t *)source)->meta);
 	tab_materials_update_material();
 	history_duplicate_material();
 	return g_context->material;
@@ -47,7 +46,7 @@ static void tab_materials_set_active(void *material) {
 	context_set_material(material);
 }
 
-void tab_materials_duplicate_selected(void *_) {
+static void tab_materials_duplicate_selected(void *_) {
 	asset_tray_duplicate_selected(META_CATEGORY_MATERIAL, &tab_materials_duplicate, &tab_materials_set_active);
 }
 
@@ -137,7 +136,7 @@ static void tab_materials_delete_one(void *material) {
 	tab_materials_delete_material(material);
 }
 
-void tab_materials_delete_selected() {
+static void tab_materials_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_MATERIAL, &tab_materials_delete_one, NULL, 1, true);
 }
 
@@ -198,7 +197,7 @@ void tab_materials_draw_slots_menu() {
 	}
 
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(META_CATEGORY_MATERIAL, i);
+		box_asset_details_show(META_CATEGORY_MATERIAL, i);
 	}
 
 	if (g_project->_->materials->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
@@ -473,7 +472,7 @@ void tab_materials_draw_edit() {
 void tab_materials_draw_full(i32 *htab) {
 	if (ui_tab(htab, tr("Materials"), false, -1, false)) {
 		ui_begin_sticky();
-		ui_row(ui_asset_tray_row(META_CATEGORY_MATERIAL, 3, -64, 0, false));
+		ui_row(ui_asset_tags_tray_row(META_CATEGORY_MATERIAL, 3, -64, 0, false));
 
 		tab_materials_button_new(tr("New"));
 		tab_materials_button_nodes();

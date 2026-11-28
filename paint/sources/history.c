@@ -318,17 +318,21 @@ void history_swap_swatch(history_step_t *step) {
 	ui_header_handle->redraws = 2;
 }
 
-static ui_node_canvas_t *history_slot_canvas(canvas_type_t type, void *slot) {
-	return type == CANVAS_TYPE_MATERIAL ? ((slot_material_t *)slot)->canvas : ((slot_brush_t *)slot)->canvas;
+static ui_node_canvas_t *history_slot_canvas(meta_category_t category, void *slot) {
+	return category == META_CATEGORY_MATERIAL ? ((slot_material_t *)slot)->canvas : ((slot_brush_t *)slot)->canvas;
 }
 
 static i32 history_asset_index(history_step_t *step) {
 	meta_category_t category = step->asset_category;
 	i32             index    = meta_item_index(category, step->asset_ref);
-	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) { // The undo of a delete puts a new slot at the old index
+	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) { // The undo of a delete puts a new slot in the list
 		index = step->asset_index;
+		if (!string_equals(meta_item_name(category, index), step->asset_expected_name)) { // Moved in the tray, names are unique
+			for (index = meta_count(category) - 1; index >= 0 && !string_equals(meta_item_name(category, index), step->asset_expected_name); --index) {
+			}
+		}
 	}
-	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_expected_name)) {
+	if (index < 0 || !string_equals(meta_item_name(category, index), step->asset_expected_name)) {
 		return -1;
 	}
 	step->asset_ref   = meta_item(category, index);
@@ -340,7 +344,7 @@ static void history_swap_asset_name(history_step_t *step) {
 	if (history_asset_index(step) < 0) {
 		return;
 	}
-	ui_node_canvas_t *canvas = history_slot_canvas(step->canvas_type, step->asset_ref);
+	ui_node_canvas_t *canvas = history_slot_canvas(step->asset_category, step->asset_ref);
 	char             *name   = canvas->name;
 	canvas->name             = step->asset_swap_name;
 	step->asset_swap_name    = name;
@@ -754,6 +758,7 @@ void history_redo() {
 		         step->action == HISTORY_ACTION_NEW_FILL_MASK) {
 			slot_layer_t *parent = step->layer_parent > 0 ? g_project->_->layers->buffer[step->layer_parent - 1] : NULL;
 			slot_layer_t *l      = slot_layer_create("", step->layer_type, parent);
+			l->meta              = meta_copy_or_null(step->layer_meta);
 			array_insert(g_project->_->layers, step->layer, l);
 			if (step->action == HISTORY_ACTION_NEW_BLACK_MASK) {
 				sys_notify_on_next_frame(&history_redo_new_black_mask, l);
@@ -1064,7 +1069,8 @@ void history_paint() {
 }
 
 void history_new_layer() {
-	history_push(HISTORY_ACTION_NEW_LAYER);
+	history_step_t *step = history_push(HISTORY_ACTION_NEW_LAYER);
+	step->layer_meta     = meta_copy_or_null(g_context->layer->meta); // Coverage from the layer filter, the redo creates a fresh layer
 }
 
 void history_new_black_mask() {
@@ -1286,13 +1292,12 @@ void history_object_transform(mesh_object_t *o, vec4_t loc, quat_t rot, vec4_t s
 	step->object_scale = scale;
 }
 
-void history_rename_asset(canvas_type_t type, void *slot, i32 index, char *prev_name) {
+void history_rename_asset(meta_category_t category, void *slot, i32 index, char *prev_name) {
 	history_step_t *step      = history_push(HISTORY_ACTION_RENAME_ASSET);
-	step->canvas_type         = type;
-	step->asset_category      = type == CANVAS_TYPE_MATERIAL ? META_CATEGORY_MATERIAL : META_CATEGORY_BRUSH;
+	step->asset_category      = category;
 	step->asset_ref           = slot;
 	step->asset_index         = index;
-	step->asset_expected_name = string_copy(history_slot_canvas(type, slot)->name);
+	step->asset_expected_name = string_copy(history_slot_canvas(category, slot)->name);
 	step->asset_swap_name     = string_copy(prev_name);
 }
 

@@ -72,9 +72,7 @@ static string_array_t *ui_asset_tags_in_use(meta_category_t category) {
 				pos++;
 			}
 			array_insert((any_array_t *)lower, pos, l);
-			char *copy = malloc(strlen(m->tags->buffer[j]) + 1);
-			strcpy(copy, m->tags->buffer[j]);
-			array_insert((any_array_t *)tags, pos, copy);
+			array_insert((any_array_t *)tags, pos, string_copy(m->tags->buffer[j]));
 		}
 	}
 	array_delete(lower);
@@ -88,7 +86,7 @@ static bool ui_asset_tags_any(meta_category_t category) {
 	return ui_asset_tags_in_use(category)->length > 0;
 }
 
-f32_array_t *ui_asset_tray_row(meta_category_t category, i32 buttons, f32 button_w, f32 search_w, bool clear_search) {
+f32_array_t *ui_asset_tags_tray_row(meta_category_t category, i32 buttons, f32 button_w, f32 search_w, bool clear_search) {
 	bool         tags = ui_asset_tags_any(category);
 	i32          n    = buttons + (search_w != 0 ? 1 : 0) + (tags ? 1 : 0) + (clear_search ? 1 : 0);
 	f32_array_t *row  = f32_array_create_from_raw_tmp(NULL, n);
@@ -108,7 +106,7 @@ f32_array_t *ui_asset_tray_row(meta_category_t category, i32 buttons, f32 button
 	return row;
 }
 
-bool ui_asset_tags_filter(meta_category_t category) {
+void ui_asset_tags_filter(meta_category_t category) {
 	string_array_t *tags = ui_asset_tags_in_use(category);
 	char          **sel  = &ui_asset_tags_selected[category];
 	i32             idx  = 0;
@@ -124,7 +122,7 @@ bool ui_asset_tags_filter(meta_category_t category) {
 		}
 	}
 	if (tags->length == 0) {
-		return false;
+		return;
 	}
 	string_array_t *texts = any_array_create_from_raw_tmp(NULL, tags->length + 1);
 	texts->buffer[0]      = tr("All");
@@ -136,7 +134,6 @@ bool ui_asset_tags_filter(meta_category_t category) {
 		ui_asset_tags_select(category, idx > 0 ? texts->buffer[idx] : NULL);
 		asset_selection_clear();
 	}
-	return true;
 }
 
 bool ui_asset_tags_active(meta_category_t category) {

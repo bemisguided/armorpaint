@@ -36,13 +36,12 @@ void tab_brushes_draw_make_selected_preview(void *_) {
 }
 
 static void *tab_brushes_duplicate(void *source) {
-	slot_brush_t *from = source;
-	g_context->brush   = slot_brush_create(NULL);
+	g_context->brush = slot_brush_create(NULL);
 	any_array_push(g_project->_->brushes, g_context->brush);
-	ui_node_canvas_t *cloned = util_clone_canvas(from->canvas);
+	ui_node_canvas_t *cloned = util_clone_canvas(((slot_brush_t *)source)->canvas);
 	cloned->name             = string_copy(slot_brush_unique_name(cloned, cloned->name));
 	g_context->brush->canvas = cloned;
-	g_context->brush->meta   = meta_copy_or_null(from->meta);
+	g_context->brush->meta   = meta_copy_or_null(((slot_brush_t *)source)->meta);
 	context_set_brush(g_context->brush);
 	util_render_make_brush_preview();
 	history_duplicate_brush();
@@ -53,7 +52,7 @@ static void tab_brushes_set_active(void *brush) {
 	context_set_brush(brush);
 }
 
-void tab_brushes_duplicate_selected(void *_) {
+static void tab_brushes_duplicate_selected(void *_) {
 	asset_tray_duplicate_selected(META_CATEGORY_BRUSH, &tab_brushes_duplicate, &tab_brushes_set_active);
 }
 
@@ -70,7 +69,7 @@ static void tab_brushes_delete_one(void *brush) {
 	tab_brushes_delete_brush(brush);
 }
 
-void tab_brushes_delete_selected() {
+static void tab_brushes_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_BRUSH, &tab_brushes_delete_one, NULL, 1, true);
 }
 
@@ -88,7 +87,7 @@ void tab_brushes_draw_context_menu() {
 	}
 
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(META_CATEGORY_BRUSH, i);
+		box_asset_details_show(META_CATEGORY_BRUSH, i);
 	}
 
 	if (g_project->_->brushes->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
@@ -111,7 +110,7 @@ void tab_brushes_draw(i32 *htab) {
 		}
 
 		ui_begin_sticky();
-		ui_row(ui_asset_tray_row(META_CATEGORY_BRUSH, 3, -64, 0, false));
+		ui_row(ui_asset_tags_tray_row(META_CATEGORY_BRUSH, 3, -64, 0, false));
 		if (ui_icon_button(tr("New"), ICON_PLUS, UI_ALIGN_CENTER)) {
 			g_context->brush = slot_brush_create(NULL);
 			any_array_push(g_project->_->brushes, g_context->brush);
