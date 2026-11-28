@@ -184,46 +184,29 @@ void script_key_up(char *key) {
 	}
 }
 
-static char *script_asset_item_name(asset_tray_t tray, void *item) {
-	switch (tray) {
-	case ASSET_TRAY_TEXTURES:
-		return ((asset_t *)item)->name;
-	case ASSET_TRAY_MATERIALS:
-		return ((slot_material_t *)item)->canvas->name;
-	case ASSET_TRAY_BRUSHES:
-		return ((slot_brush_t *)item)->canvas->name;
-	case ASSET_TRAY_FONTS:
-		return ((slot_font_t *)item)->name;
-	case ASSET_TRAY_SOUNDS:
-		return ((slot_sound_t *)item)->name;
-	default:
-		return "";
-	}
-}
-
-static char *script_asset_names(asset_tray_t tray, any_array_t *items) {
+static char *script_asset_names(meta_category_t tray, any_array_t *items) {
 	char *names = "";
 	for (i32 i = 0; i < items->length; ++i) {
-		names = string("%s%s%s", names, i > 0 ? "," : "", script_asset_item_name(tray, items->buffer[i]));
+		names = string("%s%s%s", names, i > 0 ? "," : "", meta_category_item_name(tray, items->buffer[i]));
 	}
 	return names;
 }
 
-// Tray 1 textures, 2 materials, 3 brushes, 4 fonts, 5 sounds: "active=<name> selected=<a,b,..>" in selection order
+// Tray 0 textures, 1 materials, 2 brushes, 3 fonts, 4 sounds (meta_category_t): "active=<name> selected=<a,b,..>" in selection order
 char *script_asset_selection(i32 tray) {
-	if (tray <= ASSET_TRAY_NONE || tray >= ASSET_TRAY_COUNT) {
+	if (tray < META_CATEGORY_TEXTURE || tray > META_CATEGORY_SOUND) {
 		return "";
 	}
 	void *active = asset_selection_active(tray);
-	return string("active=%s selected=%s", active != NULL ? script_asset_item_name(tray, active) : "", script_asset_names(tray, asset_selection_get(tray)));
+	return string("active=%s selected=%s", active != NULL ? meta_category_item_name(tray, active) : "", script_asset_names(tray, asset_selection_get(tray)));
 }
 
 // Names of the tray items in tray order, comma separated
 char *script_asset_tray(i32 tray) {
-	if (tray <= ASSET_TRAY_NONE || tray >= ASSET_TRAY_COUNT) {
+	if (tray < META_CATEGORY_TEXTURE || tray > META_CATEGORY_SOUND) {
 		return "";
 	}
-	return script_asset_names(tray, asset_selection_tray_items(tray));
+	return script_asset_names(tray, meta_category_items(tray));
 }
 
 // Test only (branch test/all2): Flood Fill and image node state for the scripted test plan

@@ -748,7 +748,7 @@ void ui_nodes_draw_menubar() {
 		ui_set_next_id((ui_id_t)&c->name);
 		ui_text_input(&new_name, "", UI_ALIGN_LEFT, true, false);
 		bool name_changed = ui_item_changed();
-		bool commit       = was_editing && g_ui->text_selected_id != name_id;
+		bool commit       = name_changed || (was_editing && g_ui->text_selected_id != name_id); // A click elsewhere ends the edit between two frames
 		g_ui->_x += g_ui->_w + 3;
 		g_ui->_y = 2 + start_y;
 		g_ui->_w = ew;
@@ -785,23 +785,16 @@ void ui_nodes_draw_menubar() {
 			}
 		}
 		if (commit && ui_nodes_group_stack->length == 0) {
-			// The field wrote c->name on every keystroke, put the old name back and rename through the same path as the Details dialog (unique name, undo)
 			char *name = c->name;
-			c->name    = ui_nodes_canvas_name_prev;
-			i32 index  = -1;
-			for (i32 i = 0; ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && i < g_project->_->materials->length; ++i) {
-				if (g_project->_->materials->buffer[i]->canvas == c) {
-					index = i;
-				}
+			if (string_equals(name, "")) {
+				name = ui_nodes_canvas_name_prev;
 			}
-			for (i32 i = 0; ui_nodes_canvas_type == CANVAS_TYPE_BRUSH && i < g_project->_->brushes->length; ++i) {
-				if (g_project->_->brushes->buffer[i]->canvas == c) {
-					index = i;
-				}
+			name = ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_unique_name(c, name) : slot_brush_unique_name(c, name);
+			if (!string_equals(name, ui_nodes_canvas_name_prev)) {
+				c->name = ui_nodes_canvas_name_prev; // The undo step keeps the canvas with its old name
+				history_edit_nodes(c, ui_nodes_canvas_type, -1);
 			}
-			if (asset_rename(ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? MC_MATERIAL : MC_BRUSH, index, name)) {
-				base_redraw_ui();
-			}
+			c->name = string_copy(name);
 		}
 	}
 
@@ -1294,20 +1287,18 @@ void ui_nodes_render_popup() {
 	}
 }
 
-// Dropped nodes are laid out in a row from the drop point and selected
 static void ui_nodes_place_dropped(ui_node_t *n, i32 position, i32_array_t *selected) {
 	n->x += position * ((n->width != 0 ? n->width : 140.0) + 20.0);
 	i32_array_push(selected, n->id);
 }
 
-// The release that ends the drop lands on the first new node and must not be taken as a click selecting only that node
+// The release that ends the drop lands on the first new node, it must not select that node alone
 static void ui_nodes_select_dropped(i32_array_t *selected) {
 	ui_nodes_t *nodes        = ui_nodes_get_nodes();
 	nodes->nodes_selected_id = selected;
 	nodes->dragged           = true;
 }
 
-// One image texture node per asset index
 void ui_nodes_accept_asset_drops(i32_array_t *indices) {
 	if (ui_nodes_canvas_type == CANVAS_TYPE_MESH && g_context->paint_object == NULL) {
 		return;
@@ -1349,7 +1340,6 @@ void ui_nodes_accept_layer_drop(i32 index) {
 	    1);
 }
 
-// One material node per material index
 void ui_nodes_accept_material_drops(i32_array_t *indices) {
 	if (ui_nodes_canvas_type == CANVAS_TYPE_MESH) {
 		return;
