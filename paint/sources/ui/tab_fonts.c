@@ -44,7 +44,8 @@ void tab_fonts_draw_context_menu_draw() {
 	if (i > 0 && ui_menu_button(tr("Details..."), "", ICON_EDIT)) { // The default font takes no metadata
 		ui_asset_details_show(MC_FONT, i);
 	}
-	if (g_project->_->fonts->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE) && !string_equals(g_project->_->fonts->buffer[i]->file, "")) {
+	// The built-in font is skipped by tab_fonts_can_delete, the rest of the selection is deleted
+	if (g_project->_->fonts->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_fonts_delete_selected();
 	}
 }
@@ -184,6 +185,9 @@ void tab_fonts_draw(i32 *htab) {
 				if (g_ui->is_hovered && g_ui->input_released_r) {
 					asset_selection_context(ASSET_TRAY_FONTS, font);
 					_tab_fonts_draw_i = i;
+					if (g_context->font != font) { // The right-clicked font becomes active, like in the other trays
+						sys_notify_on_next_frame(&tab_fonts_draw_select_font, NULL);
+					}
 					sys_notify_on_next_frame(&tab_fonts_draw_context_menu, NULL);
 				}
 				if (g_ui->is_hovered) {
@@ -227,7 +231,7 @@ void tab_fonts_draw(i32 *htab) {
 
 		bool in_focus = g_ui->input_x > g_ui->_window_x && g_ui->input_x < g_ui->_window_x + g_ui->_window_w && g_ui->input_y > g_ui->_window_y &&
 		                g_ui->input_y < g_ui->_window_y + g_ui->_window_h;
-		if (in_focus && g_ui->is_delete_down && g_project->_->fonts->length > 1 && !string_equals(g_context->font->file, "")) {
+		if (in_focus && g_ui->is_delete_down && g_project->_->fonts->length > 1) {
 			g_ui->is_delete_down = false;
 			tab_fonts_delete_selected();
 		}
