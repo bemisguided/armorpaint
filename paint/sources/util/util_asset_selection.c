@@ -432,8 +432,9 @@ void asset_selection_marquee_end(asset_tray_t tray) {
 	if (!asset_marquee_active) {
 		f32 px = g_ui->input_started_x;
 		f32 py = g_ui->input_started_y;
-		// Up to the bottom of the item rows, widgets drawn after the tray (node params) never start a marquee
-		f32  items_bottom = math_min(g_ui->_window_y + g_ui->_window_h, g_ui->_window_y + g_ui->_y);
+		// Materials and Brushes draw their node params right below the item rows: a press there never starts a marquee
+		f32  items_bottom = tray == ASSET_TRAY_MATERIALS || tray == ASSET_TRAY_BRUSHES ? math_min(g_ui->_window_y + g_ui->_window_h, g_ui->_window_y + g_ui->_y)
+		                                                                               : g_ui->_window_y + g_ui->_window_h;
 		bool inside       = px >= g_ui->_window_x && px < g_ui->_window_x + g_ui->_window_w - UI_SCROLL_W() && py >= g_ui->_window_y + g_ui->window_header_h &&
 		                    py < items_bottom;
 		if (g_ui->input_started && g_ui->enabled && g_ui->input_enabled && !g_ui->is_typing && !base_is_dragging && inside &&
