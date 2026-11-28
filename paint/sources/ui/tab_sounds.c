@@ -244,6 +244,9 @@ void tab_sounds_draw(i32 *htab) {
 				if (g_ui->is_hovered && g_ui->input_released_r) {
 					asset_selection_context(ASSET_TRAY_SOUNDS, sound);
 					_tab_sounds_draw_i = i;
+					if (g_context->sound != sound) { // The right-clicked sound becomes active, like in the other trays
+						sys_notify_on_next_frame(&tab_sounds_draw_select_sound, NULL);
+					}
 					sys_notify_on_next_frame(&tab_sounds_draw_context_menu, NULL);
 				}
 				if (g_ui->is_hovered) {
