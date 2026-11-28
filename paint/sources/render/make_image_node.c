@@ -77,6 +77,7 @@ typedef struct make_image_node_state {
 	bool               cycle_seen;    // The running capture sampled a node that depends on this node, see make_image_node_edge_cyclic
 	bool               cycle_told;    // The Console told about the loop this node is in
 	bool               requested;     // Its result was shown or read (make_image_node_request): it bakes without an output link too
+	bool               skipped;       // The last traverse skipped it (unlinked and not wanted), see make_image_node_wanted
 	gpu_texture_t     *pending_target; // Result by reference: the rendered result waits for the debounce (it replaces the result at the bake)
 	i32                gpu_renders;    // Result by reference: renders of this node since the start (a test hook, make_image_node_gpu_stat)
 	f64                gpu_render_ms;  // Result by reference: time of the last capture that rendered (shader, hash, pass), see make_image_node_gpu_stat
@@ -1707,7 +1708,8 @@ void make_image_node_on_traverse(ui_node_t *node, ui_node_canvas_t *group, ui_no
 	if (linked) {
 		return; // A stroke changes layers, never the image space input (Layer nodes are neutral there)
 	}
-	if (!make_image_node_wanted(s, node, output_linked)) {
+	s->skipped = !make_image_node_wanted(s, node, output_linked);
+	if (s->skipped) {
 		return;
 	}
 	if (make_image_node_unchanged(s)) {
@@ -1791,7 +1793,7 @@ static void make_image_node_request_state(make_image_node_state_t *s) {
 		return;
 	}
 	s->requested = true;
-	if (!make_image_node_unchanged(s)) {
+	if (s->skipped && !make_image_node_unchanged(s)) { // A node that was already wanted is kept fresh by the traverse
 		s->needs_capture = true;
 		make_image_node_schedule();
 	}
