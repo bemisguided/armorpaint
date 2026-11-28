@@ -1,3 +1,4 @@
+
 #include "../global.h"
 
 static meta_category_t asset_selection_tray        = META_CATEGORY_NONE;
@@ -81,23 +82,6 @@ static void asset_selection_push(void *item) {
 	}
 }
 
-any_array_t *asset_selection_tray_items(meta_category_t tray) {
-	switch (tray) {
-	case META_CATEGORY_TEXTURE:
-		return g_project->_->assets;
-	case META_CATEGORY_MATERIAL:
-		return g_project->_->materials;
-	case META_CATEGORY_BRUSH:
-		return g_project->_->brushes;
-	case META_CATEGORY_FONT:
-		return g_project->_->fonts;
-	case META_CATEGORY_SOUND:
-		return g_project->_->sounds;
-	default:
-		return NULL;
-	}
-}
-
 void *asset_selection_active(meta_category_t tray) {
 	switch (tray) {
 	case META_CATEGORY_TEXTURE:
@@ -146,7 +130,7 @@ static void asset_selection_begin(meta_category_t tray, i32_array_t *visible) {
 		return;
 	}
 	void *active = asset_selection_active(tray);
-	i32   index  = active != NULL ? array_index_of(asset_selection_tray_items(tray), active) : -1;
+	i32   index  = active != NULL ? array_index_of(meta_category_items(tray), active) : -1;
 	asset_selection_clear();
 	asset_selection_tray = tray;
 	if (index >= 0 && (visible == NULL || i32_array_index_of(visible, index) >= 0)) {
@@ -185,7 +169,7 @@ void *asset_selection_primary_item() {
 
 any_array_t *asset_selection_get(meta_category_t tray) {
 	any_array_t *result  = any_array_create_from_raw((void *[]){}, 0);
-	any_array_t *items   = asset_selection_tray_items(tray);
+	any_array_t *items   = meta_category_items(tray);
 	asset_set_t  in_tray = asset_set_from(items);
 	if (asset_selection_tray == tray) {
 		for (i32 i = 0; i < asset_selection_items->length; ++i) {
@@ -206,7 +190,7 @@ any_array_t *asset_selection_get(meta_category_t tray) {
 
 any_array_t *asset_selection_get_tray_order(meta_category_t tray) {
 	any_array_t *selected = asset_selection_get(tray);
-	any_array_t *items    = asset_selection_tray_items(tray);
+	any_array_t *items    = meta_category_items(tray);
 	any_array_t *result   = any_array_create_from_raw((void *[]){}, 0);
 	asset_set_t  chosen   = asset_set_from(selected);
 	for (i32 i = 0; i < items->length; ++i) {
@@ -223,7 +207,7 @@ any_array_t *asset_selection_drag_items(meta_category_t tray, void *item, bool t
 		return tray_order ? asset_selection_get_tray_order(tray) : asset_selection_get(tray);
 	}
 	any_array_t *result = any_array_create_from_raw((void *[]){}, 0);
-	if (array_index_of(asset_selection_tray_items(tray), item) >= 0) {
+	if (array_index_of(meta_category_items(tray), item) >= 0) {
 		any_array_push(result, item);
 	}
 	return result;
@@ -233,13 +217,13 @@ i32_array_t *asset_selection_drag_indices(meta_category_t tray, void *item) {
 	any_array_t *moving  = asset_selection_drag_items(tray, item, false);
 	i32_array_t *indices = i32_array_create_from_raw((i32[]){}, 0);
 	for (i32 i = 0; i < moving->length; ++i) {
-		i32_array_push(indices, array_index_of(asset_selection_tray_items(tray), moving->buffer[i]));
+		i32_array_push(indices, array_index_of(meta_category_items(tray), moving->buffer[i]));
 	}
 	return indices;
 }
 
 static void asset_selection_add_range(meta_category_t tray, void *from, void *to, i32_array_t *visible) {
-	any_array_t *items = asset_selection_tray_items(tray);
+	any_array_t *items = meta_category_items(tray);
 	i32          count = visible != NULL ? visible->length : items->length;
 	i32          a     = -1;
 	i32          b     = -1;
@@ -344,7 +328,7 @@ void asset_selection_select_all(meta_category_t tray, i32_array_t *visible) {
 	if (!ui_input_in_rect(g_ui->_window_x, g_ui->_window_y, g_ui->_window_w, g_ui->_window_h)) {
 		return;
 	}
-	any_array_t *items = asset_selection_tray_items(tray);
+	any_array_t *items = meta_category_items(tray);
 	i32          count = visible != NULL ? visible->length : items->length;
 	if (count == 0) {
 		return;
@@ -581,7 +565,7 @@ static void asset_selection_cancel_drag() {
 void asset_selection_validate_drag() {
 	meta_category_t drag_tray;
 	void           *dragged = asset_selection_dragged_item(&drag_tray);
-	if (dragged != NULL && array_index_of(asset_selection_tray_items(drag_tray), dragged) == -1) {
+	if (dragged != NULL && array_index_of(meta_category_items(drag_tray), dragged) == -1) {
 		asset_selection_cancel_drag();
 	}
 }
@@ -605,7 +589,7 @@ void asset_selection_update() {
 		return;
 	}
 
-	any_array_t *items   = asset_selection_tray_items(asset_selection_tray);
+	any_array_t *items   = meta_category_items(asset_selection_tray);
 	asset_set_t  in_tray = asset_set_from(items);
 	for (i32 i = asset_selection_items->length - 1; i >= 0; --i) {
 		if (!asset_set_has(&in_tray, asset_selection_items->buffer[i])) {
