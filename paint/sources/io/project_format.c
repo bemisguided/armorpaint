@@ -28,7 +28,6 @@
 static i16_array_t     project_format_no_tiles    = {0};  // Mesh with no tile data, every vertex is in 1001
 static any_array_t    *project_format_saved_tiles = NULL; // Copies of the tile arrays project_t.mesh_tiles points to since the last save
 static i32_array_t     project_format_no_values   = {0};  // i32 array value of a key that has none
-static meta_t_array_t *project_format_saved_metas = NULL; // List project_t.metas points to since the last save
 
 // One metas entry, fields in declaration order
 static void project_format_encode_meta(meta_t *m) {
@@ -102,7 +101,10 @@ i32 project_format_encode_size(project_t *raw) {
 		for (i32 j = 0; m->tags != NULL && j < m->tags->length; ++j) {
 			size += 8 + string_length(m->tags->buffer[j]);
 		}
-		size += 8 * ((m->bool_keys != NULL ? m->bool_keys->length : 0) + (m->i32_keys != NULL ? m->i32_keys->length : 0));
+		// Each array writes its own length
+		size += 8 * ((m->bool_keys != NULL ? m->bool_keys->length : 0) + (m->bool_values != NULL ? m->bool_values->length : 0));
+		size += 8 * ((m->i32_keys != NULL ? m->i32_keys->length : 0) + (m->i32_values != NULL ? m->i32_values->length : 0));
+		size += 8 * (m->i32_array_keys != NULL ? m->i32_array_keys->length : 0);
 		for (i32 j = 0; m->i32_array_values != NULL && j < m->i32_array_values->length; ++j) {
 			i32_array_t *values = m->i32_array_values->buffer[j];
 			size += 16 + 4 * (values != NULL ? values->length : 0);
@@ -143,20 +145,26 @@ void project_format_add_entry(meta_t_array_t *metas, meta_t *m, i32 category, i3
 	any_array_push(metas, m);
 }
 
-// The metas list of the live items: layers, then the asset categories
+// The metas list of the live items: layers, then the asset categories. The entries are the live metas,
+// project_format_save_done() drops the list after the encode.
 static void project_format_build_metas(project_t *raw) {
-	array_delete(project_format_saved_metas);
-	project_format_saved_metas = any_array_create(0);
+	meta_t_array_t *metas = any_array_create(0);
 	for (i32 i = 0; i < raw->_->layers->length; ++i) {
-		project_format_add_entry(project_format_saved_metas, raw->_->layers->buffer[i]->meta, MC_LAYER, i);
+		project_format_add_entry(metas, raw->_->layers->buffer[i]->meta, MC_LAYER, i);
 	}
 	for (i32 category = MC_TEXTURE; category < MC_LAYER; ++category) {
 		i32 first = category == MC_FONT ? 1 : 0; // The default font is not saved, saved font i is runtime font i + 1
 		for (i32 i = first; i < meta_count(category); ++i) {
-			project_format_add_entry(project_format_saved_metas, meta_peek(category, i), category, i - first);
+			project_format_add_entry(metas, meta_peek(category, i), category, i - first);
 		}
 	}
-	raw->metas = project_format_saved_metas;
+	raw->metas = metas;
+}
+
+// After util_encode_project: the list points at live metas, which a later delete frees, so it never stays on the project
+void project_format_save_done(project_t *raw) {
+	array_delete(raw->metas);
+	raw->metas = NULL;
 }
 
 // Before util_encode_project, mesh_datas are written one per paint object in the same order, layer_datas in layer order

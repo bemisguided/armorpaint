@@ -174,6 +174,7 @@ void asset_tray_delete_selected(asset_tray_t tray, void (*delete_item)(void *), 
 	if (grouped) {
 		history_group_end();
 	}
+	array_delete(selected);
 }
 
 // Copies the selected items with duplicate (it adds the copy to the tray, makes it active and pushes its history step, one undo
@@ -199,4 +200,6 @@ void asset_tray_duplicate_selected(asset_tray_t tray, void *(*duplicate)(void *)
 	if (copies->length > 1) {
 		asset_selection_set(tray, copies, asset_selection_active(tray));
 	}
+	array_delete(sources);
+	array_delete(copies);
 }
