@@ -1,15 +1,18 @@
 
 #pragma once
 
+// Saved in project files: never renumber
 typedef enum {
-	ASSET_TRAY_NONE,
-	ASSET_TRAY_TEXTURES,
-	ASSET_TRAY_MATERIALS,
-	ASSET_TRAY_BRUSHES,
-	ASSET_TRAY_FONTS,
-	ASSET_TRAY_SOUNDS,
-	ASSET_TRAY_COUNT,
-} asset_tray_t;
+	META_CATEGORY_NONE     = -1,
+	META_CATEGORY_TEXTURE  = 0,
+	META_CATEGORY_MATERIAL = 1,
+	META_CATEGORY_BRUSH    = 2,
+	META_CATEGORY_FONT     = 3,
+	META_CATEGORY_SOUND    = 4,
+	META_CATEGORY_LAYER    = 5,
+	META_CATEGORY_OBJECT   = 6,
+	META_CATEGORY_COUNT    = 7,
+} meta_category_t;
 
 typedef enum {
 	SHORTCUT_TYPE_STARTED,
@@ -624,18 +627,6 @@ typedef enum {
 	LAYER_COVERAGE_NO_TILES,
 } layer_coverage_empty_t;
 
-// Kinds of items that carry metadata (meta_t.category), saved in project files: explicit numbers, never renumber or reuse.
-// The asset categories follow the project arrays (assets, fonts, sounds, materials, brushes), see util_meta.c
-typedef enum {
-	MC_TEXTURE  = 0,
-	MC_FONT     = 1,
-	MC_SOUND    = 2,
-	MC_MATERIAL = 3,
-	MC_BRUSH    = 4,
-	MC_LAYER    = 5,
-	MC_COUNT    = 6,
-} meta_category_t;
-
 // Keys of meta_t, saved in project files: explicit numbers, never renumber or reuse. Unknown ids are kept as they are.
 // Asset bake keys, all i32: bake type (bake_type_persistent_t), encoding (asset_encoding_t), object (mesh paint_id), tile (udim id, absent = any).
 // Layer coverage (util_layer_coverage.c): all objects (bool, absent = true), objects (i32 array of paint ids, absent = empty),
@@ -658,7 +649,7 @@ typedef enum {
 	AE_NORMAL = 3,
 } asset_encoding_t;
 
-// Bake types as saved in project files: append-only, explicit numbers, NOT the order of bake_type_t (that one is the UI order).
+// Saved in project files, not the order of bake_type_t
 typedef enum {
 	BTP_NONE          = 0,
 	BTP_AO            = 1,
