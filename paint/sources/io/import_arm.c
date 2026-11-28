@@ -1271,6 +1271,7 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
+	g_project->metas = NULL; // Copied onto the items, a save builds the list again
 
 	// Fill layers and path layers materials
 	for (i32 i = 0; i < g_project->layer_datas->length; ++i) {
