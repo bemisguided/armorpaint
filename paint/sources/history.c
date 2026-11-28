@@ -102,8 +102,9 @@ static void history_step_free(history_step_t *step) {
 		meta_free(step->merge_layers->buffer[i]->meta); // Saved layers are out of the project, their metadata goes with the step
 	}
 	meta_free(step->layer_meta);
-	meta_free(step->meta); // Only set while the step holds the metadata: an Edit Details step, or a deleted material or brush
-	free(step->asset_item_name);
+	meta_free(step->meta);
+	free(step->asset_expected_name);
+	free(step->asset_swap_name);
 	free(step);
 }
 
@@ -234,12 +235,12 @@ void history_swap_layer_props(history_step_t *step) {
 	}
 }
 
-// Material and brush slots removed and put back by undo and redo keep their canvas and metadata (tags, bake keys) in the step
-void history_new_material_slot(history_step_t *step) {
+// A removed material or brush slot leaves its metadata in the step
+static void history_new_material_slot(history_step_t *step) {
 	g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
 	array_insert(g_project->_->materials, step->material, g_context->material);
 	g_context->material->canvas = step->canvas;
-	g_context->material->meta   = step->meta; // The live item owns it again
+	g_context->material->meta   = step->meta;
 	step->meta                  = NULL;
 	ui_nodes_canvas_changed();
 	ui_nodes_hwnd->redraws = 2;
@@ -247,10 +248,10 @@ void history_new_material_slot(history_step_t *step) {
 	tab_materials_update_material();
 }
 
-void history_delete_material_slot(history_step_t *step) {
+static void history_delete_material_slot(history_step_t *step) {
 	g_context->material       = g_project->_->materials->buffer[step->material];
 	step->canvas              = g_context->material->canvas;
-	step->meta                = g_context->material->meta; // The step owns it while the item is gone
+	step->meta                = g_context->material->meta;
 	g_context->material->meta = NULL;
 	slot_material_delete(g_context->material);
 }
@@ -317,20 +318,17 @@ void history_swap_swatch(history_step_t *step) {
 	ui_header_handle->redraws = 2;
 }
 
-// Live index of the item of a Rename or Edit Details step, -1 when it is gone (the step then does nothing).
-// Materials and brushes are found by index: their new, duplicate and delete are undo steps, so whenever this step is undone or redone the list is
-// as it was when the step was made, and undoing a delete puts a new item at the old index. Textures, fonts and sounds are found by pointer:
-// their deletes are not undo steps, so an item that left the list is gone for good and the indices after it moved.
-// Either way the item must still have the expected name, so a list changed outside the history never gets the step applied to another item.
-// The item of an asset step: found by pointer (a drag reorder is no undo step), a material or brush put back by the undo of a delete is
-// a new slot at its old index. The name check keeps a step from ever writing to another item.
+static ui_node_canvas_t *history_slot_canvas(canvas_type_t type, void *slot) {
+	return type == CANVAS_TYPE_MATERIAL ? ((slot_material_t *)slot)->canvas : ((slot_brush_t *)slot)->canvas;
+}
+
 static i32 history_asset_index(history_step_t *step) {
-	i32 category = step->asset_category;
-	i32 index    = meta_item_index(category, step->asset_ref);
-	if (index < 0 && (category == MC_MATERIAL || category == MC_BRUSH)) {
+	meta_category_t category = step->asset_category;
+	i32             index    = meta_item_index(category, step->asset_ref);
+	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) { // The undo of a delete puts a new slot at the old index
 		index = step->asset_index;
 	}
-	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_item_name)) {
+	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_expected_name)) {
 		return -1;
 	}
 	step->asset_ref   = meta_item(category, index);
@@ -338,25 +336,21 @@ static i32 history_asset_index(history_step_t *step) {
 	return index;
 }
 
-// Swaps the name of a renamed material or brush with the one stored in the step, used for both undo and redo
-void history_swap_asset_name(history_step_t *step) {
-	i32 index = history_asset_index(step);
-	if (index < 0) {
+static void history_swap_asset_name(history_step_t *step) {
+	if (history_asset_index(step) < 0) {
 		return;
 	}
-	ui_node_canvas_t *canvas =
-	    step->asset_category == MC_MATERIAL ? g_project->_->materials->buffer[index]->canvas : g_project->_->brushes->buffer[index]->canvas;
-	char *t          = canvas->name;
-	canvas->name     = step->asset_name;
-	step->asset_name = t;
-	free(step->asset_item_name);
-	step->asset_item_name  = string_copy(canvas->name);
-	ui_nodes_hwnd->redraws = 2;
+	ui_node_canvas_t *canvas = history_slot_canvas(step->canvas_type, step->asset_ref);
+	char             *name   = canvas->name;
+	canvas->name             = step->asset_swap_name;
+	step->asset_swap_name    = name;
+	free(step->asset_expected_name);
+	step->asset_expected_name = string_copy(canvas->name);
+	ui_nodes_hwnd->redraws    = 2;
 	base_redraw_ui();
 }
 
-// Swaps the tags and bake keys of an item with the metadata stored in the step, used for both undo and redo
-void history_swap_meta(history_step_t *step) {
+static void history_swap_meta(history_step_t *step) {
 	i32 index = history_asset_index(step);
 	if (index < 0) {
 		return;
@@ -954,7 +948,7 @@ void history_redo() {
 	base_redraw_status();
 }
 
-static i32  history_group_depth  = 0; // Open history_group_begin() calls
+static i32  history_group_depth  = 0;
 static bool history_group_pushed = false;
 
 void history_reset() {
@@ -978,7 +972,6 @@ void history_reset() {
 	history_group_depth        = 0;
 }
 
-// Steps pushed until the matching history_group_end() are undone and redone as one. Nested calls join the outer group
 void history_group_begin() {
 	if (history_group_depth++ == 0) {
 		history_group_pushed = false;
@@ -1302,7 +1295,7 @@ void history_delete_brush() {
 	history_step_t *step   = history_push(HISTORY_ACTION_DELETE_BRUSH);
 	step->canvas_type      = CANVAS_TYPE_BRUSH;
 	step->canvas           = util_clone_canvas(g_context->brush->canvas);
-	step->meta             = g_context->brush->meta; // The brush is removed right after, the step owns its metadata
+	step->meta             = g_context->brush->meta; // The brush is removed right after
 	g_context->brush->meta = NULL;
 }
 
@@ -1326,25 +1319,23 @@ void history_object_transform(mesh_object_t *o, vec4_t loc, quat_t rot, vec4_t s
 	step->object_scale = scale;
 }
 
-static history_step_t *history_push_asset(history_action_t action, i32 category, i32 index) {
-	history_step_t *step  = history_push(action);
-	step->asset_category  = category;
-	step->asset_index     = index;
-	step->asset_ref       = meta_item(category, index);
-	step->asset_item_name = string_copy(meta_item_name(category, index));
-	return step;
+void history_rename_asset(canvas_type_t type, void *slot, i32 index, char *prev_name) {
+	history_step_t *step      = history_push(HISTORY_ACTION_RENAME_ASSET);
+	step->canvas_type         = type;
+	step->asset_category      = type == CANVAS_TYPE_MATERIAL ? META_CATEGORY_MATERIAL : META_CATEGORY_BRUSH;
+	step->asset_ref           = slot;
+	step->asset_index         = index;
+	step->asset_expected_name = string_copy(history_slot_canvas(type, slot)->name);
+	step->asset_swap_name     = string_copy(prev_name);
 }
 
-// Pushes the rename of the material (MC_MATERIAL) or brush (MC_BRUSH) at index, made already, prev_name is the name before the rename
-void history_rename_asset(i32 category, i32 index, char *prev_name) {
-	history_step_t *step = history_push_asset(HISTORY_ACTION_RENAME_ASSET, category, index);
-	step->asset_name     = string_copy(prev_name);
-}
-
-// Pushes an edit of the tags or bake keys of the item at index of a category (meta_category_t), prev is a copy of its metadata before the edit
-void history_edit_meta(i32 category, i32 index, meta_t *prev) {
-	history_step_t *step = history_push_asset(HISTORY_ACTION_EDIT_META, category, index);
-	step->meta           = prev;
+void history_edit_meta(meta_category_t category, i32 index, meta_t *prev) {
+	history_step_t *step      = history_push(HISTORY_ACTION_EDIT_META);
+	step->asset_category      = category;
+	step->asset_ref           = meta_item(category, index);
+	step->asset_index         = index;
+	step->asset_expected_name = string_copy(meta_item_name(category, index));
+	step->meta                = prev;
 }
 
 void history_new_swatch() {
@@ -1390,7 +1381,7 @@ void history_delete_material() {
 	history_step_t *step      = history_push(HISTORY_ACTION_DELETE_MATERIAL);
 	step->canvas_type         = 0;
 	step->canvas              = util_clone_canvas(g_context->material->canvas);
-	step->meta                = g_context->material->meta; // The material is removed right after, the step owns its metadata
+	step->meta                = g_context->material->meta; // The material is removed right after
 	g_context->material->meta = NULL;
 }
 

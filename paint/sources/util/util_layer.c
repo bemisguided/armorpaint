@@ -836,7 +836,6 @@ slot_layer_t *layers_new_text_layer() {
 	return l;
 }
 
-// Fill layer of g_context->material
 static slot_layer_t *layers_add_fill_layer() {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
 	if (l == NULL) {
@@ -877,7 +876,7 @@ void layers_create_fill_layers_on_next_frame(void *_) {
 	slot_material_t         *active    = g_context->material;
 	history_group_begin();
 	for (i32 k = 0; k < materials->length; ++k) {
-		// A new layer goes above the active layer or below the earlier ones at a fixed position, the first material ends on top
+		// New layers go above the active layer, or below the earlier ones at a fixed position: the first material ends on top
 		slot_material_t *m = materials->buffer[_layers_position == -1 ? materials->length - 1 - k : k];
 		if (array_index_of(g_project->_->materials, m) == -1) {
 			continue;
@@ -894,7 +893,6 @@ void layers_create_fill_layers_on_next_frame(void *_) {
 	}
 }
 
-// One fill layer per material, top to bottom in the given order
 void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_type, mat4_t decal_mat, i32 position) {
 	_layers_fill_materials = materials;
 	_layers_uv_type        = uv_type;
@@ -976,7 +974,6 @@ void layers_create_image_layer(asset_t *asset) {
 	g_context->layer_preview_dirty = true;
 }
 
-// One image layer per texture, top to bottom in the given order, one undo step
 void layers_create_image_layers(asset_t_array_t *assets) {
 	history_group_begin();
 	for (i32 i = assets->length - 1; i >= 0; --i) {

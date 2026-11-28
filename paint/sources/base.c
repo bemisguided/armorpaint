@@ -74,8 +74,8 @@ void base_material_dropped_export(void *_) {
 }
 
 void base_material_dropped() {
-	// Material drag and dropped onto viewport or layers tab, the selection holding it when there is one
-	any_array_t *materials = asset_selection_drag_items(ASSET_TRAY_MATERIALS, base_drag_material, false);
+	// Material drag and dropped onto viewport or layers tab
+	any_array_t *materials = asset_selection_drag_items(META_CATEGORY_MATERIAL, base_drag_material, false);
 	if (context_in_3d_view()) {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
 		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
@@ -87,7 +87,7 @@ void base_material_dropped() {
 		layers_create_fill_layers(materials, uv_type, decal_mat, g_context->drag_dest);
 	}
 	else if (context_in_nodes()) {
-		i32_array_t *indices = asset_selection_drag_indices(ASSET_TRAY_MATERIALS, base_drag_material);
+		i32_array_t *indices = asset_selection_drag_indices(META_CATEGORY_MATERIAL, base_drag_material);
 		if (indices->length > 0) {
 			ui_nodes_accept_material_drops(indices);
 		}
@@ -99,7 +99,7 @@ void base_material_dropped() {
 		tab_meshes_accept_material_drop(base_drag_material);
 	}
 	else if (context_in_browser() && iron_is_directory(tab_browser_path)) {
-		// Export materials into the browser directory
+		// Export material into the browser directory
 		_base_dropped_materials = materials;
 		_base_dropped_folder    = string_copy(tab_browser_path);
 		sys_notify_on_next_frame(&base_material_dropped_export, NULL);
@@ -292,7 +292,7 @@ void base_update(void *_) {
 
 			// Create image texture
 			if (context_in_nodes()) {
-				i32_array_t *indices = asset_selection_drag_indices(ASSET_TRAY_TEXTURES, base_drag_asset);
+				i32_array_t *indices = asset_selection_drag_indices(META_CATEGORY_TEXTURE, base_drag_asset);
 				if (indices->length > 0) {
 					ui_nodes_accept_asset_drops(indices);
 				}
@@ -481,7 +481,7 @@ void base_update(void *_) {
 
 	g_context->frame++;
 
-	asset_selection_validate_drag(); // A shortcut of this frame (undo, delete) may have removed the dragged item
+	asset_selection_validate_drag(); // A shortcut of this frame can have removed the dragged item
 	if (base_is_dragging) {
 		iron_mouse_set_cursor(IRON_CURSOR_HAND);
 		gpu_texture_t *img          = base_get_drag_image();
@@ -504,7 +504,6 @@ void base_update(void *_) {
 		                       : draw_scaled_sub_image(img, base_drag_rect->x, base_drag_rect->y, base_drag_rect->w, base_drag_rect->h,
 		                                               mouse_x + base_drag_off_x, mouse_y + base_drag_off_y + inv, size, h - inv * 2);
 
-		// Number of dragged items
 		i32 count = asset_selection_drag_count();
 		if (count > 1) {
 			char *text = i32_to_string(count);
