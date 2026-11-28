@@ -103,6 +103,7 @@ static void history_step_free(history_step_t *step) {
 	}
 	meta_free(step->layer_meta);
 	meta_free(step->meta); // Only set while the step holds the metadata: an Edit Details step, or a deleted material or brush
+	free(step->asset_item_name);
 	free(step);
 }
 
@@ -321,12 +322,19 @@ void history_swap_swatch(history_step_t *step) {
 // as it was when the step was made, and undoing a delete puts a new item at the old index. Textures, fonts and sounds are found by pointer:
 // their deletes are not undo steps, so an item that left the list is gone for good and the indices after it moved.
 // Either way the item must still have the expected name, so a list changed outside the history never gets the step applied to another item.
+// The item of an asset step: found by pointer (a drag reorder is no undo step), a material or brush put back by the undo of a delete is
+// a new slot at its old index. The name check keeps a step from ever writing to another item.
 static i32 history_asset_index(history_step_t *step) {
 	i32 category = step->asset_category;
-	i32 index    = category == MC_MATERIAL || category == MC_BRUSH ? step->asset_index : meta_item_index(category, step->asset_ref);
+	i32 index    = meta_item_index(category, step->asset_ref);
+	if (index < 0 && (category == MC_MATERIAL || category == MC_BRUSH)) {
+		index = step->asset_index;
+	}
 	if (index < 0 || index >= meta_count(category) || !string_equals(meta_item_name(category, index), step->asset_item_name)) {
 		return -1;
 	}
+	step->asset_ref   = meta_item(category, index);
+	step->asset_index = index;
 	return index;
 }
 
@@ -338,10 +346,11 @@ void history_swap_asset_name(history_step_t *step) {
 	}
 	ui_node_canvas_t *canvas =
 	    step->asset_category == MC_MATERIAL ? g_project->_->materials->buffer[index]->canvas : g_project->_->brushes->buffer[index]->canvas;
-	char *t                = canvas->name;
-	canvas->name           = step->asset_name;
-	step->asset_name       = t;
-	step->asset_item_name  = canvas->name;
+	char *t          = canvas->name;
+	canvas->name     = step->asset_name;
+	step->asset_name = t;
+	free(step->asset_item_name);
+	step->asset_item_name  = string_copy(canvas->name);
 	ui_nodes_hwnd->redraws = 2;
 	base_redraw_ui();
 }
@@ -828,6 +837,7 @@ void history_redo() {
 				history_copy_merging_layers2(layers);
 			}
 
+			history_pending_undo_slots = 0; // The redone step already counts the layers it rewrote
 			sys_notify_on_next_frame(&history_redo_apply_mask, NULL);
 		}
 		else if (step->action == HISTORY_ACTION_INVERT_MASK) {
@@ -944,6 +954,9 @@ void history_redo() {
 	base_redraw_status();
 }
 
+static i32  history_group_depth  = 0; // Open history_group_begin() calls
+static bool history_group_pushed = false;
+
 void history_reset() {
 	if (history_steps != NULL) {
 		for (i32 i = 0; i < history_steps->length; ++i) {
@@ -958,36 +971,38 @@ void history_reset() {
 	                   {.name = tr("New"), .layer = 0, .layer_type = LAYER_SLOT_TYPE_LAYER, .layer_parent = -1, .object = 0, .material = 0, .brush = 0}),
 	    },
 	    1);
-	history_undos  = 0;
-	history_redos  = 0;
-	history_undo_i = 0;
+	history_undos              = 0;
+	history_redos              = 0;
+	history_undo_i             = 0;
+	history_pending_undo_slots = 0;
+	history_group_depth        = 0;
 }
 
-static bool history_grouping     = false;
-static bool history_group_pushed = false;
-
-// Steps pushed until history_group_end() are undone and redone as one
+// Steps pushed until the matching history_group_end() are undone and redone as one. Nested calls join the outer group
 void history_group_begin() {
-	history_grouping     = true;
-	history_group_pushed = false;
+	if (history_group_depth++ == 0) {
+		history_group_pushed = false;
+	}
 }
 
 void history_group_end() {
-	history_grouping = false;
+	if (history_group_depth > 0) {
+		history_group_depth--;
+	}
 }
 
-// The undo limit counts groups (a step and the with_prev steps after it), so a group of more steps than undo_steps is never cut and old groups
-// go whole. Steps that wrote undo layers are limited separately to the ring size (undo_steps layers), or the ring would overwrite their data.
-// The newest step always stays.
+// Keeps at most undo_steps groups (a step and the with_prev steps after it), old groups go whole. The steps also keep at most undo_steps
+// undo layers: the undo layers are a ring of that size, a step whose layers were overwritten would undo to the wrong content. Only a group
+// writing more layers than that is cut. The newest step always stays.
 static void history_trim() {
-	while (true) {
+	while (history_steps->length > 2) {
 		i32 groups = 0;
 		i32 slots  = 0;
 		for (i32 i = 1; i < history_steps->length; ++i) {
 			groups += history_steps->buffer[i]->with_prev ? 0 : 1;
 			slots += history_steps->buffer[i]->undo_slots;
 		}
-		if (history_steps->length <= 2 || (groups <= g_config->undo_steps && slots <= g_config->undo_steps)) {
+		if (groups <= g_config->undo_steps && slots <= g_config->undo_steps) {
 			break;
 		}
 		// The first step is the base that is never undone, an older group is dropped as a whole
@@ -1039,7 +1054,7 @@ history_step_t *history_push(history_action_t action) {
 	                                .layer_opacity  = g_context->layer->mask_opacity,
 	                                .layer_blending = g_context->layer->blending});
 
-	if (history_grouping) {
+	if (history_group_depth > 0) {
 		step->with_prev      = history_group_pushed;
 		history_group_pushed = true;
 	}
