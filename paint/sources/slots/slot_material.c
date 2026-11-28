@@ -26,6 +26,20 @@ char *slot_material_unique_name(ui_node_canvas_t *self, char *name) {
 	return res;
 }
 
+bool slot_material_rename(slot_material_t *raw, char *name) {
+	while (name[0] == ' ') {
+		name++;
+	}
+	name = slot_material_unique_name(raw->canvas, trim_end(name));
+	if (string_equals(name, "") || string_equals(name, raw->canvas->name)) {
+		return false;
+	}
+	char *prev        = raw->canvas->name;
+	raw->canvas->name = string_copy(name);
+	history_rename_asset(CANVAS_TYPE_MATERIAL, raw, array_index_of(g_project->_->materials, raw), prev);
+	return true;
+}
+
 slot_material_t *slot_material_create(shader_data_t *m, ui_node_canvas_t *c) {
 	slot_material_t *raw = ALLOC_INIT(slot_material_t, {0});
 	raw->nodes           = ui_nodes_create();
@@ -94,8 +108,6 @@ void slot_material_unload(slot_material_t *raw) {
 
 void slot_material_delete(slot_material_t *raw) {
 	slot_material_unload(raw);
-	meta_free(raw->meta);
-	raw->meta = NULL;
 	make_material_delete_node_previews(raw, NULL);
 	i32 mpos = array_index_of(g_project->_->materials, raw);
 	array_remove(g_project->_->materials, raw);

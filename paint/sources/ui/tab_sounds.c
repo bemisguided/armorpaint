@@ -26,10 +26,10 @@ static void tab_sounds_delete_one(void *sound) {
 }
 
 void tab_sounds_delete_selected() {
-	asset_tray_delete_selected(ASSET_TRAY_SOUNDS, &tab_sounds_delete_one, NULL, 0, false);
+	asset_tray_delete_selected(META_CATEGORY_SOUND, &tab_sounds_delete_one, NULL, 0, false);
 }
 
-static any_array_t *_tab_sounds_export_sounds; // Selected when Export was picked
+static any_array_t *_tab_sounds_export_sounds;
 
 char *tab_sounds_ext(slot_sound_t *sound) {
 	return path_has_ext(sound->file, "ogg") ? ".ogg" : ".wav";
@@ -56,7 +56,6 @@ static void tab_sounds_save(slot_sound_t *sound, char *file) {
 	iron_file_save_bytes(file, bytes, bytes->length);
 }
 
-// One file for a single sound, named from the file browser; each sound under its own name for several
 void tab_sounds_export(char *path) {
 	if (_tab_sounds_export_sounds->length > 1) {
 		for (i32 i = 0; i < _tab_sounds_export_sounds->length; ++i) {
@@ -86,12 +85,12 @@ void tab_sounds_draw_context_menu_draw() {
 	i32 i = _tab_sounds_draw_i;
 	if (ui_menu_button(tr("Export"), "", ICON_EXPORT)) {
 		slot_sound_t *sound       = g_project->_->sounds->buffer[i];
-		_tab_sounds_export_sounds = asset_selection_get(ASSET_TRAY_SOUNDS);
+		_tab_sounds_export_sounds = asset_selection_get(META_CATEGORY_SOUND);
 		ui_files_filename         = string_copy(sound->name);
 		ui_files_show(substring(tab_sounds_ext(sound), 1, 4), true, false, &tab_sounds_export);
 	}
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(MC_SOUND, i);
+		ui_asset_details_show(META_CATEGORY_SOUND, i);
 	}
 	if (ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_sounds_delete_selected();
@@ -115,17 +114,7 @@ void tab_sounds_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		f32_array_t *row = f32_array_create(0);
-		f32_array_push(row, -100);
-		f32_array_push(row, -100);
-		f32_array_push(row, -200); // Search
-		if (ui_asset_tags_any(MC_SOUND)) {
-			f32_array_push(row, -150); // Tags filter
-		}
-		if (!string_equals(tab_sounds_search, "")) {
-			f32_array_push(row, -40); // Clear search
-		}
-		ui_row(row);
+		ui_row(ui_asset_tray_row(META_CATEGORY_SOUND, 2, -100, -200, !string_equals(tab_sounds_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			project_import_asset("wav,ogg", true);
@@ -139,7 +128,7 @@ void tab_sounds_draw(i32 *htab) {
 		if (g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
 			ui_start_text_edit(&tab_sounds_search, UI_ALIGN_LEFT);
 		}
-		ui_asset_tags_filter(MC_SOUND);
+		ui_asset_tags_filter(META_CATEGORY_SOUND);
 		if (!string_equals(tab_sounds_search, "") && (ui_button(tr("X"), UI_ALIGN_CENTER, "") || g_ui->is_escape_down)) {
 			tab_sounds_search = "";
 		}
@@ -156,8 +145,8 @@ void tab_sounds_draw(i32 *htab) {
 			return;
 		}
 
-		i32_array_t *filtered = asset_tray_filter(ASSET_TRAY_SOUNDS, search, true);
-		asset_tray_begin(ASSET_TRAY_SOUNDS, search, filtered);
+		i32_array_t *filtered = asset_tray_filter(META_CATEGORY_SOUND, search, true);
+		asset_tray_begin(META_CATEGORY_SOUND, search, filtered);
 
 		bool drag_pos_set = false;
 		f32  uix          = 0.0;
@@ -196,7 +185,7 @@ void tab_sounds_draw(i32 *htab) {
 				i32           w     = 50 * a;
 				uix                 = g_ui->_x;
 				uiy                 = g_ui->_y;
-				asset_tray_plate_draw(ASSET_TRAY_SOUNDS, sound, uix, uiy, -1, -1, w + 2, w + 2);
+				asset_tray_plate_draw(META_CATEGORY_SOUND, sound, uix, uiy, -1, -1, w + 2, w + 2);
 				asset_selection_marquee_cell(sound, uix, uiy, imgw_val, imgw_val);
 				gpu_texture_t *tile_icons = resource_get("icons.k");
 				i32            tile       = UI_SCALE() > 1 ? 100 : 50;
@@ -217,17 +206,17 @@ void tab_sounds_draw(i32 *htab) {
 				g_ui->image_scroll_align = false;
 				state                    = ui_sub_image(tile_icons, -1, imgw, tile * 7, tile * 9, tile, tile);
 				g_ui->image_scroll_align = true;
-				asset_tray_ring_draw(ASSET_TRAY_SOUNDS, sound, uix, uiy, -1, -1, w + 2, w + 2);
+				asset_tray_ring_draw(META_CATEGORY_SOUND, sound, uix, uiy, -1, -1, w + 2, w + 2);
 				// }
 
-				if (state == UI_STATE_HOVERED && base_drag_sound != NULL && string_equals(search, "") && !ui_asset_tags_active(MC_SOUND)) {
+				if (state == UI_STATE_HOVERED && base_drag_sound != NULL && string_equals(search, "") && !ui_asset_tags_active(META_CATEGORY_SOUND)) {
 					tab_sounds_drag_pos = (mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
 					drag_pos_set        = true;
 				}
 
 				if (state == UI_STATE_STARTED) {
 					bool          can_drag;
-					slot_sound_t *primary = asset_tray_press(ASSET_TRAY_SOUNDS, sound, filtered, &can_drag);
+					slot_sound_t *primary = asset_tray_press(META_CATEGORY_SOUND, sound, filtered, &can_drag);
 					if (g_context->sound != primary) {
 						_tab_sounds_draw_i = array_index_of(g_project->_->sounds, primary);
 						sys_notify_on_next_frame(&tab_sounds_draw_select_sound, NULL);
@@ -243,8 +232,11 @@ void tab_sounds_draw(i32 *htab) {
 					}
 				}
 				if (g_ui->is_hovered && g_ui->input_released_r) {
-					asset_selection_context(ASSET_TRAY_SOUNDS, sound);
+					asset_selection_context(META_CATEGORY_SOUND, sound);
 					_tab_sounds_draw_i = i;
+					if (g_context->sound != sound) {
+						sys_notify_on_next_frame(&tab_sounds_draw_select_sound, NULL);
+					}
 					sys_notify_on_next_frame(&tab_sounds_draw_context_menu, NULL);
 				}
 				if (g_ui->is_hovered) {
@@ -280,7 +272,7 @@ void tab_sounds_draw(i32 *htab) {
 			ui_fill(imgw_val + 1, -2, 2, imgw_val + 4, g_theme->HIGHLIGHT_COL);
 		}
 
-		asset_tray_end(ASSET_TRAY_SOUNDS);
+		asset_tray_end(META_CATEGORY_SOUND);
 
 		if (!drag_pos_set) {
 			tab_sounds_drag_pos = -1;
@@ -315,6 +307,6 @@ void tab_sounds_accept_sound_drop(slot_sound_t *sound) {
 		return;
 	}
 
-	any_array_t *moving = asset_selection_drag_items(ASSET_TRAY_SOUNDS, sound, true);
+	any_array_t *moving = asset_selection_drag_items(META_CATEGORY_SOUND, sound, true);
 	asset_selection_reorder(g_project->_->sounds, moving, tab_sounds_drag_pos, NULL);
 }

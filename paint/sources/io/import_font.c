@@ -10,12 +10,12 @@ void import_font_run_on_next_frame(slot_font_t_array_t *font_slots) {
 	}
 }
 
-// meta is the saved metadata of the font, given to the first slot (NULL = none)
 void import_font_run_meta(char *path, meta_t *meta) {
 	for (i32 i = 0; i < g_project->_->fonts->length; ++i) {
 		slot_font_t *f = g_project->_->fonts->buffer[i];
 		if (string_equals(f->file, path)) {
 			console_info(strings_asset_already_imported());
+			meta_free(meta);
 			return;
 		}
 	}

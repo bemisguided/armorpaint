@@ -1,29 +1,17 @@
 
 #include "../global.h"
 
-// Tags of assets (meta_t tags), shared by the Textures, Materials, Brushes, Fonts and Sounds trays:
-// the tag filter combo of a tray. The tags of an item are edited in the Details dialog (ui_asset_details.c).
+static char *ui_asset_tags_selected[META_CATEGORY_COUNT];
+static char *ui_asset_tags_selected_lower[META_CATEGORY_COUNT];
 
-static char *ui_asset_tags_selected[MC_COUNT]; // Selected filter tag per category, NULL = All
-
-static char *ui_asset_tags_selected_lower[MC_COUNT]; // The selected filter tag in lower case (owned), compared by ui_asset_tags_visible
-
-// Selects the filter tag of a category, NULL = All
-static void ui_asset_tags_select(i32 category, char *tag) {
+static void ui_asset_tags_select(meta_category_t category, char *tag) {
+	char *prev                       = ui_asset_tags_selected[category];
 	ui_asset_tags_selected[category] = tag != NULL ? string_copy(tag) : NULL;
+	free(prev);
 	free(ui_asset_tags_selected_lower[category]);
-	ui_asset_tags_selected_lower[category] = NULL;
-	if (tag != NULL) {
-		char *lower = malloc(strlen(tag) + 1);
-		for (i32 i = 0; tag[i] != 0; ++i) {
-			lower[i] = (char)tolower((unsigned char)tag[i]);
-		}
-		lower[strlen(tag)]                     = 0;
-		ui_asset_tags_selected_lower[category] = lower;
-	}
+	ui_asset_tags_selected_lower[category] = tag != NULL ? string_copy(meta_lower_tmp(tag)) : NULL;
 }
 
-// Case-insensitive compare of a tag with a lower case text, no allocation
 static bool ui_asset_tags_equals_lower(char *tag, char *lower) {
 	for (; *tag != 0 && *lower != 0; ++tag, ++lower) {
 		if ((char)tolower((unsigned char)*tag) != *lower) {
@@ -33,8 +21,7 @@ static bool ui_asset_tags_equals_lower(char *tag, char *lower) {
 	return *tag == *lower;
 }
 
-// Hash of what the tag lists of metadata depend on, without reading a string: the metadata and tag array pointers, the number of tags
-// and the pointer of every tag. A tag added, removed or replaced, a metadata set, replaced or freed (undo, import, duplicate) changes it.
+// Pointers and lengths only: a tag added, removed or replaced, or a meta set or freed changes it
 u64 ui_asset_tags_hash(meta_t *m, u64 h) {
 	h = (h ^ (u64)(uintptr_t)m) * 0x100000001b3ull;
 	if (m != NULL && m->tags != NULL) {
@@ -47,15 +34,12 @@ u64 ui_asset_tags_hash(meta_t *m, u64 h) {
 	return h;
 }
 
-// Sorted unique (case-insensitive, first spelling) tags in use in a category. Cached per category: rebuilt only when the hash of the
-// metadata of its items changes (checked once per frame), so a tray with many items costs nothing while no tag is edited.
-// The cache owns copies of the strings. Never delete the result.
-static string_array_t *ui_asset_tags_cache[MC_COUNT];
-static u64             ui_asset_tags_cache_hash[MC_COUNT];
-static i32             ui_asset_tags_cache_frame[MC_COUNT];
-static bool            ui_asset_tags_cache_valid[MC_COUNT];
+static string_array_t *ui_asset_tags_cache[META_CATEGORY_COUNT];
+static u64             ui_asset_tags_cache_hash[META_CATEGORY_COUNT];
+static i32             ui_asset_tags_cache_frame[META_CATEGORY_COUNT];
+static bool            ui_asset_tags_cache_valid[META_CATEGORY_COUNT];
 
-static string_array_t *ui_asset_tags_in_use(i32 category) {
+static string_array_t *ui_asset_tags_in_use(meta_category_t category) {
 	if (ui_asset_tags_cache_valid[category] && ui_asset_tags_cache_frame[category] == g_context->frame) {
 		return ui_asset_tags_cache[category];
 	}
@@ -79,11 +63,11 @@ static string_array_t *ui_asset_tags_in_use(i32 category) {
 	for (i32 i = 0; i < count; ++i) {
 		meta_t *m = meta_peek(category, i);
 		for (i32 j = 0; m != NULL && m->tags != NULL && j < m->tags->length; ++j) {
-			char *l = string_to_lower_tmp(m->tags->buffer[j]);
+			char *l = meta_lower_tmp(m->tags->buffer[j]);
 			if (string_array_index_of(lower, l) >= 0) {
 				continue;
 			}
-			i32 pos = 0; // Insertion sort
+			i32 pos = 0;
 			while (pos < lower->length && strcmp(lower->buffer[pos], l) < 0) {
 				pos++;
 			}
@@ -100,20 +84,37 @@ static string_array_t *ui_asset_tags_in_use(i32 category) {
 	return tags;
 }
 
-// True when any tag is in use in the category, so the tray gives the filter combo a cell in its row
-bool ui_asset_tags_any(i32 category) {
+static bool ui_asset_tags_any(meta_category_t category) {
 	return ui_asset_tags_in_use(category)->length > 0;
 }
 
-// Draws the tag filter combo of a category as one cell of the tray row, only when a tag is in use there (otherwise draws nothing).
-// The row must have a cell for it when ui_asset_tags_any is true. Call it every frame before ui_asset_tags_visible. Returns true when the combo was drawn
-bool ui_asset_tags_filter(i32 category) {
+f32_array_t *ui_asset_tray_row(meta_category_t category, i32 buttons, f32 button_w, f32 search_w, bool clear_search) {
+	bool         tags = ui_asset_tags_any(category);
+	i32          n    = buttons + (search_w != 0 ? 1 : 0) + (tags ? 1 : 0) + (clear_search ? 1 : 0);
+	f32_array_t *row  = f32_array_create_from_raw_tmp(NULL, n);
+	i32          i    = 0;
+	for (; i < buttons; ++i) {
+		row->buffer[i] = button_w;
+	}
+	if (search_w != 0) {
+		row->buffer[i++] = search_w;
+	}
+	if (tags) {
+		row->buffer[i++] = -150;
+	}
+	if (clear_search) {
+		row->buffer[i++] = -40;
+	}
+	return row;
+}
+
+bool ui_asset_tags_filter(meta_category_t category) {
 	string_array_t *tags = ui_asset_tags_in_use(category);
 	char          **sel  = &ui_asset_tags_selected[category];
 	i32             idx  = 0;
 	if (*sel != NULL) { // The selected tag may be gone, fall back to All
 		for (i32 i = 0; i < tags->length; ++i) {
-			if (string_equals(string_to_lower_tmp(tags->buffer[i]), string_to_lower_tmp(*sel))) {
+			if (ui_asset_tags_equals_lower(tags->buffer[i], ui_asset_tags_selected_lower[category])) {
 				idx = i + 1;
 				break;
 			}
@@ -125,27 +126,24 @@ bool ui_asset_tags_filter(i32 category) {
 	if (tags->length == 0) {
 		return false;
 	}
-	string_array_t *texts = string_array_create(0);
-	string_array_push(texts, tr("All"));
+	string_array_t *texts = any_array_create_from_raw_tmp(NULL, tags->length + 1);
+	texts->buffer[0]      = tr("All");
 	for (i32 i = 0; i < tags->length; ++i) {
-		string_array_push(texts, tags->buffer[i]);
+		texts->buffer[i + 1] = tags->buffer[i];
 	}
 	ui_combo(&idx, texts, tr("Tags"), false, UI_ALIGN_LEFT, true);
-	if (ui_item_changed()) { // Copied only on change, the combo runs every frame
+	if (ui_item_changed()) {
 		ui_asset_tags_select(category, idx > 0 ? texts->buffer[idx] : NULL);
-		asset_selection_clear(); // Items the filter hides must not stay selected
+		asset_selection_clear();
 	}
-	array_delete(texts);
 	return true;
 }
 
-// True when a tag filter is selected in the category
-bool ui_asset_tags_active(i32 category) {
+bool ui_asset_tags_active(meta_category_t category) {
 	return ui_asset_tags_selected[category] != NULL;
 }
 
-// True when the filter of the category is All or the item has the selected tag
-bool ui_asset_tags_visible(i32 category, i32 index) {
+bool ui_asset_tags_visible(meta_category_t category, i32 index) {
 	char *sel = ui_asset_tags_selected_lower[category];
 	if (sel == NULL) {
 		return true;
