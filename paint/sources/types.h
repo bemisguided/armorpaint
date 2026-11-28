@@ -6,13 +6,11 @@
 #include "minic.h"
 #include "minic_tcc.h"
 
-// Metadata of an item, see util/util_meta.c. Saved as the entries of project_t.metas by io/project_format.c, decoded by field
-// position: keep the order. tags are user strings. Keys (meta_key_t) are parallel key / value arrays of i32.
-// NULL arrays mean empty, a NULL meta_t pointer on an item means no metadata.
+// Saved as the entries of project_t.metas, decoded by field position: keep the order
 typedef struct meta {
-	i32             category; // meta_category_t, only set on the entries of project_t.metas
-	i32             index;    // Position of the item in its own list, only set on the entries of project_t.metas
-	string_array_t *tags;     // User tags
+	i32             category;
+	i32             index;
+	string_array_t *tags;
 	i32_array_t    *i32_keys;
 	i32_array_t    *i32_values;
 } meta_t;
@@ -25,7 +23,7 @@ typedef struct slot_brush {
 	struct gpu_texture    *image_wave; // Stroke preview, generated at runtime
 	bool                   preview_ready;
 	i32                    id;
-	struct meta           *meta; // NULL = empty
+	struct meta           *meta;
 } slot_brush_t;
 
 typedef struct mesh_nodes {
@@ -100,6 +98,7 @@ typedef struct slot_layer {
 	bool                  path_curved;
 	bool                  path_text;
 	struct slot_material *path_material;
+	struct meta          *meta;
 } slot_layer_t;
 
 typedef struct slot_font {
@@ -109,7 +108,7 @@ typedef struct slot_font {
 	struct draw_font   *font;
 	char               *name;
 	char               *file;
-	struct meta        *meta; // NULL = empty
+	struct meta        *meta;
 } slot_font_t;
 
 typedef struct slot_sound {
@@ -118,7 +117,7 @@ typedef struct slot_sound {
 	sound_t            *sound;
 	char               *name;
 	char               *file;
-	struct meta        *meta; // NULL = empty
+	struct meta        *meta;
 } slot_sound_t;
 
 typedef struct config {
@@ -223,7 +222,7 @@ typedef struct slot_material {
 	bool                   paint_height;
 	bool                   paint_emis;
 	bool                   paint_subs;
-	struct meta           *meta; // NULL = empty
+	struct meta           *meta;
 } slot_material_t;
 
 typedef struct tab_draw {
@@ -614,12 +613,12 @@ typedef struct history_step {
 	i32                          merge_length;
 	i32                          undo_slots; // Undo layers written for this step
 	bool                         with_prev;  // Undone and redone together with the previous step
-	i32                          asset_category;  // Rename or Edit Details: meta_category_t of the item, found again by history_asset_index
-	i32                          asset_index;     // Index of the item in its category list when the step was made
-	void                        *asset_ref;       // The item (asset_t, slot_font_t, slot_sound_t, slot_material_t, slot_brush_t) when the step was made
-	char                        *asset_item_name; // Name the item has whenever the step is undone or redone
-	char                        *asset_name;      // Rename of a material or brush: the name on the other side of the step
-	meta_t                      *meta; // Edit of tags or bake keys: the metadata on the other side of the step. Material or brush slot removed by a step: its metadata
+	struct meta                 *meta;
+	meta_category_t              asset_category;
+	void                        *asset_ref;
+	i32                          asset_index;
+	char                        *asset_expected_name; // Name the item has whenever the step is undone or redone
+	char                        *asset_swap_name;
 } history_step_t;
 
 typedef struct logic_node {
@@ -722,7 +721,7 @@ typedef struct project {
 	struct i32_array                            *mesh_nodes_objects; // Object index for each mesh_nodes canvas
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
-	struct meta_t_array                         *metas; // Item metadata, sparse entries, see io/project_format.c
+	struct meta_t_array                         *metas;
 	project_runtime_t                           *_;
 } project_t;
 
@@ -731,7 +730,7 @@ typedef struct asset {
 	char          *name;
 	char          *file;
 	gpu_texture_t *image;
-	struct meta   *meta; // NULL = empty
+	struct meta   *meta;
 } asset_t;
 
 typedef struct packed_asset {

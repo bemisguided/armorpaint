@@ -42,7 +42,7 @@ static void *tab_brushes_duplicate(void *source) {
 	ui_node_canvas_t *cloned = util_clone_canvas(from->canvas);
 	cloned->name             = string_copy(slot_brush_unique_name(cloned, cloned->name));
 	g_context->brush->canvas = cloned;
-	g_context->brush->meta   = from->meta != NULL ? meta_copy(from->meta) : NULL;
+	g_context->brush->meta   = meta_copy_or_null(from->meta);
 	context_set_brush(g_context->brush);
 	util_render_make_brush_preview();
 	history_duplicate_brush();
@@ -136,7 +136,6 @@ void tab_brushes_draw(i32 *htab) {
 			return;
 		}
 
-		// Indices of the brushes passing the tag filter
 		i32_array_t *filtered = asset_tray_filter(META_CATEGORY_BRUSH, NULL, true);
 		asset_tray_begin(META_CATEGORY_BRUSH, NULL, filtered);
 

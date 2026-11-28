@@ -1,6 +1,7 @@
 
 #pragma once
 
+// Saved in project files: never renumber
 typedef enum {
 	META_CATEGORY_NONE     = -1,
 	META_CATEGORY_TEXTURE  = 0,
@@ -8,7 +9,9 @@ typedef enum {
 	META_CATEGORY_BRUSH    = 2,
 	META_CATEGORY_FONT     = 3,
 	META_CATEGORY_SOUND    = 4,
-	META_CATEGORY_COUNT    = 5,
+	META_CATEGORY_LAYER    = 5,
+	META_CATEGORY_OBJECT   = 6,
+	META_CATEGORY_COUNT    = 7,
 } meta_category_t;
 
 typedef enum {
@@ -611,9 +614,7 @@ typedef enum {
 	HISTORY_ACTION_EDIT_META,
 } history_action_t;
 
-
-// Keys of meta_t (i32 values), saved in project files: explicit numbers, never renumber or reuse. Unknown ids are kept as they are.
-// Asset bake keys: bake type (bake_type_persistent_t), encoding (asset_encoding_t).
+// Saved in project files: never renumber
 typedef enum {
 	META_BAKE_TYPE = 0,
 	META_ENCODING  = 1,
@@ -626,7 +627,7 @@ typedef enum {
 	AE_NORMAL = 3,
 } asset_encoding_t;
 
-// Bake types as saved in project files: append-only, explicit numbers, NOT the order of bake_type_t (that one is the UI order).
+// Saved in project files, not the order of bake_type_t
 typedef enum {
 	BTP_NONE          = 0,
 	BTP_AO            = 1,

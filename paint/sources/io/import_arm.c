@@ -618,7 +618,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 			}
 			i32 assets_before = g_project->_->assets->length;
 			import_texture_run(abs, true);
-			if (g_project->_->assets->length > assets_before) { // New texture, keeps its saved metadata
+			if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 				g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
 			}
 		}
@@ -913,7 +913,7 @@ void import_arm_run_project(char *path) {
 		bool hdr_as_envmap = path_has_ext(abs, "hdr") && g_project->envmap != NULL && string_equals(g_project->envmap, path_normalize(abs));
 		i32  assets_before = g_project->_->assets->length;
 		import_texture_run(abs, hdr_as_envmap);
-		if (g_project->_->assets->length > assets_before) { // Not skipped as already imported
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(g_project, META_CATEGORY_TEXTURE, i);
 		}
 		progress_loaded++;
@@ -1202,7 +1202,8 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
-	g_project->metas = NULL; // Copied onto the items, a save builds the list again
+	project_format_load_layers_and_objects(g_project);
+	g_project->metas = NULL; // The entries point into the file blob
 
 	// Fill layers and path layers materials
 	for (i32 i = 0; i < g_project->layer_datas->length; ++i) {
@@ -1295,7 +1296,6 @@ void import_arm_run_project(char *path) {
 	base_update_tools();
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
-	ui_dock_redraw(TAB_AREA_STATUS); // Textures, Fonts and Sounds trays
 	g_context->ddirty = 4;
 	data_delete_blob(path);
 }
@@ -1347,7 +1347,7 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 		}
 		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, true);
-		if (g_project->_->assets->length > assets_before) { // New texture, keeps its saved metadata
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
 		}
 	}

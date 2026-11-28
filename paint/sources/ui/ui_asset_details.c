@@ -1,31 +1,18 @@
-
 #include "../global.h"
 
-// "Details" dialog of the assets of a category (meta_category_t), shared by the Textures, Materials, Brushes, Fonts and Sounds trays.
-// Name (Materials and Brushes only), Tags, and for Textures the Bake Texture section (bake type and encoding, see util_meta.c).
-// Changes apply at once, the name commits on Enter or when the field loses focus (a click anywhere else, Tab). Closing the dialog needs no commit of its own:
-// the click on OK or outside ends the edit first, and the field commits in the last frame the dialog draws.
-// Opened on an item that is part of the selection of its tray (util_asset_selection.c), the dialog edits all selected items at once:
-// the tags of every item, and fields that differ across the items show as Mixed and are written only when changed. The name is hidden then.
-// Every edit is one undo step for all items (history_group_begin / history_group_end).
+#define UI_ASSET_DETAILS_MIXED ((i32)0x80000000)
 
-#define UI_ASSET_DETAILS_MIXED ((i32)0x80000000) // Combo value of a field that differs across the items
+static meta_category_t ui_asset_details_category = META_CATEGORY_TEXTURE;
+static any_array_t    *ui_asset_details_items    = NULL;
+static char           *ui_asset_details_input    = "";
+static char           *ui_asset_details_name     = "";
+static i32             ui_asset_details_ids[2];
+static bool            ui_asset_details_had_mixed[2]; // A field that started mixed keeps its Mixed entry in the combo
+static i32             ui_asset_details_last_btp   = BTP_NONE;
+static any_array_t    *ui_asset_details_combo_prev = NULL; // Metadata from before the first change through the open combo
+static i32_array_t    *ui_asset_details_hints      = NULL; // Last known index of each item: a selection of hundreds is looked up many times a frame
 
-static i32          ui_asset_details_category = 0;
-static any_array_t *ui_asset_details_items    = NULL; // Edited items (asset_t, slot_material_t...), the item alone or the selection of its tray
-static char        *ui_asset_details_input    = "";   // New tag
-static char        *ui_asset_details_name     = "";   // Name field text, committed to the asset on Enter or focus loss
-static i32          ui_asset_details_ids[2];
-static bool         ui_asset_details_had_mixed[2];        // The field started mixed when the dialog opened: its Mixed entry stays in the combo list
-static i32          ui_asset_details_last_btp = BTP_NONE; // Last bake type chosen in this session, BTP_NONE = none yet
-// Metadata of each item from before the first change made through the open combo, see ui_asset_details_combo_commit
-static any_array_t *ui_asset_details_combo_prev = NULL;
-
-// Position of each edited item in the live list of its category the last time it was looked up, a hint that makes the lookup O(1)
-static i32_array_t *ui_asset_details_hints = NULL;
-
-// Tags of all edited items with the number of items that have each, rebuilt by ui_asset_details_tags_update when they change
-static string_array_t *ui_asset_details_tag_list  = NULL; // Owned copies, in order of first appearance, compared case-insensitively
+static string_array_t *ui_asset_details_tag_list  = NULL;
 static i32_array_t    *ui_asset_details_tag_have  = NULL;
 static u64             ui_asset_details_tag_hash  = 0;
 static i32             ui_asset_details_tag_frame = -1;
@@ -39,8 +26,6 @@ static bool ui_asset_details_multi() {
 	return ui_asset_details_count() > 1;
 }
 
-// Index of the i-th edited item in the live list of its category, -1 when it is gone. A selection of hundreds of items is looked up many
-// times a frame, so the position found last time is tried first and the list is only scanned when the item moved.
 static i32 ui_asset_details_index(i32 i) {
 	void *item = ui_asset_details_items->buffer[i];
 	i32   hint = ui_asset_details_hints->buffer[i];
@@ -60,7 +45,6 @@ static meta_t *ui_asset_details_meta(i32 i) {
 	return meta_get(ui_asset_details_category, ui_asset_details_index(i));
 }
 
-// Drops the items that are gone (deleted, undo of an add) together with their combo snapshot
 static void ui_asset_details_refresh() {
 	for (i32 i = ui_asset_details_count() - 1; i >= 0; --i) {
 		if (ui_asset_details_index(i) == -1) {
@@ -74,7 +58,6 @@ static void ui_asset_details_refresh() {
 	}
 }
 
-// The value of an i32 key shared by all items, UI_ASSET_DETAILS_MIXED when they differ
 static i32 ui_asset_details_shared(i32 key, i32 def) {
 	i32 v = meta_get_i32(ui_asset_details_peek(0), key, def);
 	for (i32 i = 1; i < ui_asset_details_count(); ++i) {
@@ -85,9 +68,7 @@ static i32 ui_asset_details_shared(i32 key, i32 def) {
 	return v;
 }
 
-// Combo over ids, an id that is not in the list is appended as `Unknown (n)` so it is shown and kept, UI_ASSET_DETAILS_MIXED comes first as `Mixed`.
-// A field that was mixed when the dialog opened keeps its Mixed entry after the first pick, so the list indices of an open combo do not shift
-// under its arrow keys. Returns true and sets value when changed.
+// An unknown id is listed as `Unknown (n)` so it is kept. A field that started mixed keeps its Mixed entry: the indices of an open combo must not shift
 static bool ui_asset_details_combo(i32 *value, string_array_t *ar, i32_array_t *ids, char *label, char *(*label_of)(i32), i32 id_slot) {
 	i32 pos = i32_array_index_of(ids, *value);
 	if (*value == UI_ASSET_DETAILS_MIXED) {
@@ -121,7 +102,6 @@ static bool ui_asset_details_combo(i32 *value, string_array_t *ar, i32_array_t *
 	return changed;
 }
 
-// Copies of the metadata of the items, taken before an edit and handed to ui_asset_details_push_edit once the edit is applied
 static any_array_t *ui_asset_details_snapshot() {
 	any_array_t *prev = any_array_create(0);
 	for (i32 i = 0; i < ui_asset_details_count(); ++i) {
@@ -130,7 +110,6 @@ static any_array_t *ui_asset_details_snapshot() {
 	return prev;
 }
 
-// Same tags and bake keys, the fields the dialog edits
 static bool ui_asset_details_same(meta_t *a, meta_t *b) {
 	i32 na = a != NULL && a->tags != NULL ? a->tags->length : 0;
 	i32 nb = b != NULL && b->tags != NULL ? b->tags->length : 0;
@@ -151,7 +130,6 @@ static bool ui_asset_details_same(meta_t *a, meta_t *b) {
 	return true;
 }
 
-// One undo step for a tag or bake edit of all items, prev holds the snapshots from before it. Items the edit left unchanged get no step.
 static void ui_asset_details_push_edit(any_array_t *prev) {
 	history_group_begin();
 	for (i32 i = 0; i < prev->length; ++i) {
@@ -166,15 +144,13 @@ static void ui_asset_details_push_edit(any_array_t *prev) {
 	array_delete(prev);
 }
 
-// A combo with a search bar hands over a value for each typed letter or arrow key while it is open, and the old value again on Escape.
-// The values apply at once so the dialog shows them, the undo step waits until the combo closes (ui_asset_details_combo_commit).
+// A combo with a search bar hands over a value per key while open and the old one on Escape: the undo step waits until it closes
 static void ui_asset_details_combo_edit() {
 	if (ui_asset_details_combo_prev == NULL) {
 		ui_asset_details_combo_prev = ui_asset_details_snapshot();
 	}
 }
 
-// Once no combo is open: one undo step when the bake keys differ from those before the combo edit, none when they came back to them
 static void ui_asset_details_combo_commit() {
 	if (ui_asset_details_combo_prev == NULL || g_ui->combo_selected_id != 0) {
 		return;
@@ -201,12 +177,14 @@ static char *ui_asset_details_current_name() {
 	return g_project->_->brushes->buffer[ui_asset_details_index(0)]->canvas->name;
 }
 
-// Commits the name field to the asset (one undo step, none when unchanged) and reloads the field from the asset
 static void ui_asset_details_commit_name() {
 	if (!ui_asset_details_has_name()) {
 		return;
 	}
-	if (asset_rename(ui_asset_details_category, ui_asset_details_index(0), ui_asset_details_name)) {
+	i32  index   = ui_asset_details_index(0);
+	bool renamed = ui_asset_details_category == META_CATEGORY_MATERIAL ? slot_material_rename(g_project->_->materials->buffer[index], ui_asset_details_name)
+	                                                                   : slot_brush_rename(g_project->_->brushes->buffer[index], ui_asset_details_name);
+	if (renamed) {
 		base_redraw_ui();
 		ui_nodes_hwnd->redraws = 2;
 	}
@@ -216,16 +194,15 @@ static void ui_asset_details_commit_name() {
 static void ui_asset_details_draw_name() {
 	ui_id_t name_id = ui_widget_id(&ui_asset_details_name, UI_ID_TEXT);
 	if (g_ui->text_selected_id != name_id) {
-		ui_asset_details_name = ui_asset_details_current_name(); // Follows undo and redo
+		ui_asset_details_name = ui_asset_details_current_name();
 	}
 	ui_set_next_id((ui_id_t)&ui_asset_details_name);
 	ui_text_input(&ui_asset_details_name, tr("Name"), UI_ALIGN_LEFT, true, false);
-	if (ui_item_changed()) { // The edit ended (Enter, Tab or a click elsewhere): the field hands over its text only then, Escape hands back the old one
+	if (ui_item_changed()) { // The field hands over its text only when the edit ends
 		ui_asset_details_commit_name();
 	}
 }
 
-// Rebuilds the tag list of the edited items when their metadata changed (checked once per frame, no string is read for it)
 static void ui_asset_details_tags_update() {
 	if (ui_asset_details_tag_valid && ui_asset_details_tag_frame == g_context->frame) {
 		return;
@@ -246,7 +223,7 @@ static void ui_asset_details_tags_update() {
 	ui_asset_details_tag_list = string_array_create(0);
 	ui_asset_details_tag_have = i32_array_create(0);
 	string_array_t *lower     = string_array_create(0);
-	i32_array_t    *last_item = i32_array_create(0); // Last item counted for the tag, a tag twice on one item counts once
+	i32_array_t    *last_item = i32_array_create(0);
 	for (i32 i = 0; i < ui_asset_details_count(); ++i) {
 		meta_t *m = ui_asset_details_peek(i);
 		for (i32 j = 0; m != NULL && m->tags != NULL && j < m->tags->length; ++j) {
@@ -279,7 +256,6 @@ static i32 ui_asset_details_tag_count() {
 	return ui_asset_details_tag_list->length;
 }
 
-// Adds (or removes) the tag on every item, one undo step
 static void ui_asset_details_set_tag(char *tag, bool add) {
 	any_array_t *prev = ui_asset_details_snapshot();
 	for (i32 i = 0; i < ui_asset_details_count(); ++i) {
@@ -298,7 +274,6 @@ static void ui_asset_details_set_tag(char *tag, bool add) {
 static void ui_asset_details_draw_tags() {
 	ui_text(tr("Tags"), UI_ALIGN_LEFT, 0x00000000);
 
-	// A tag on all items: name and X. A tag on some items only: dimmed name with the share, + adds it to the others, X removes it from all.
 	ui_asset_details_tags_update();
 	string_array_t *tags = ui_asset_details_tag_list;
 	i32             n    = ui_asset_details_count();
@@ -344,7 +319,7 @@ static void ui_asset_details_draw_tags() {
 		}
 	}
 	if (edit != NULL) {
-		char *tag = string_copy(edit); // Copied, the tag list is rebuilt
+		char *tag = string_copy(edit); // The tag list is rebuilt
 		ui_asset_details_set_tag(tag, add);
 		free(tag);
 	}
@@ -359,7 +334,7 @@ static void ui_asset_details_draw_tags() {
 	ui_text_input(&ui_asset_details_input, tr("Tag"), UI_ALIGN_LEFT, true, false);
 	if (ui_icon_button(tr("Add"), ICON_PLUS, UI_ALIGN_CENTER) || g_ui->is_return_down) {
 		if (!string_equals(ui_asset_details_input, "")) {
-			ui_asset_details_set_tag(ui_asset_details_input, true); // No step for an empty tag or one every item has
+			ui_asset_details_set_tag(ui_asset_details_input, true);
 			ui_asset_details_input = "";
 		}
 	}
@@ -391,7 +366,6 @@ static void ui_asset_details_draw_bake() {
 		g_theme->TEXT_COL = text_col;
 	}
 	if (baked != prev) {
-		// On: the unbaked items get the last used type, items already baked keep their keys. Off: every item is cleared.
 		any_array_t *before = ui_asset_details_snapshot();
 		i32          t      = ui_asset_details_last_btp != BTP_NONE ? ui_asset_details_last_btp : BTP_AO;
 		for (i32 i = 0; i < n; ++i) {
@@ -411,7 +385,6 @@ static void ui_asset_details_draw_bake() {
 	i32 btp = ui_asset_details_shared(META_BAKE_TYPE, BTP_NONE);
 	i32 enc = ui_asset_details_shared(META_ENCODING, AE_NONE);
 
-	// Type
 	string_array_t *ar  = any_array_create(0);
 	i32_array_t    *ids = i32_array_create(0);
 	for (i32 i = 0; i < asset_bake_type_count(); ++i) {
@@ -420,7 +393,6 @@ static void ui_asset_details_draw_bake() {
 	}
 	i32 new_btp = btp;
 	if (ui_asset_details_combo(&new_btp, ar, ids, tr("Type"), &asset_bake_type_label, 0)) {
-		// A type change refills the encoding too
 		ui_asset_details_combo_edit();
 		for (i32 i = 0; i < n; ++i) {
 			meta_set_bake(ui_asset_details_meta(i), new_btp, asset_bake_default_encoding(new_btp));
@@ -428,7 +400,6 @@ static void ui_asset_details_draw_bake() {
 		return;
 	}
 
-	// Encoding
 	ar  = any_array_create(0);
 	ids = i32_array_create(0);
 	for (i32 e = AE_COLOR; e <= AE_NORMAL; ++e) {
@@ -437,7 +408,6 @@ static void ui_asset_details_draw_bake() {
 	}
 	i32 new_enc = enc;
 	if (ui_asset_details_combo(&new_enc, ar, ids, tr("Encoding"), &asset_encoding_label, 1)) {
-		// Only the encoding is written, each item keeps its type
 		ui_asset_details_combo_edit();
 		for (i32 i = 0; i < n; ++i) {
 			meta_set_i32(ui_asset_details_meta(i), META_ENCODING, new_enc);
@@ -445,8 +415,6 @@ static void ui_asset_details_draw_bake() {
 	}
 }
 
-// Box height in unscaled units: the fixed height of the category grows by one row per tag beyond two, up to the window height.
-// Past that the window scrolls, so every tag stays reachable.
 static i32 ui_asset_details_height() {
 	i32 mh = 320;
 	if (ui_asset_details_category == META_CATEGORY_TEXTURE) {
@@ -460,7 +428,7 @@ static i32 ui_asset_details_height() {
 	if (tags > 2) {
 		mh += math_ceil((tags - 2) * row);
 	}
-	if (ui_asset_details_multi() && !ui_asset_details_has_name()) { // The item count line, it takes the place of the name field
+	if (ui_asset_details_multi() && !ui_asset_details_has_name()) {
 		mh += math_ceil(row);
 	}
 	i32 max = math_floor(iron_window_height() / (f32)UI_SCALE()) - 20;
@@ -499,45 +467,27 @@ static void ui_asset_details_box_draw() {
 	}
 }
 
-// A combo closed with Enter is committed in the next draw, unless the dialog closes first (Escape or a click outside)
+// The dialog can close before the next draw commits a combo closed with Enter
 static void ui_asset_details_on_hide() {
 	ui_asset_details_refresh();
 	ui_asset_details_combo_commit();
-	// A tag field left in edit mode (OK right after Add) would keep is_typing set and block the undo and redo shortcuts until Escape
+	// A field left in edit mode keeps is_typing set, which blocks the undo and redo shortcuts
 	if (g_ui->text_selected_id != 0) {
 		ui_deselect_text(g_ui);
-		g_ui->submit_text_id    = 0; // Drop the pending text, the dialog is gone
+		g_ui->submit_text_id    = 0;
 		g_ui->text_to_submit[0] = '\0';
 	}
 }
 
-static meta_category_t ui_asset_details_tray(i32 category) {
-	switch (category) {
-	case META_CATEGORY_TEXTURE:
-		return META_CATEGORY_TEXTURE;
-	case META_CATEGORY_MATERIAL:
-		return META_CATEGORY_MATERIAL;
-	case META_CATEGORY_BRUSH:
-		return META_CATEGORY_BRUSH;
-	case META_CATEGORY_FONT:
-		return META_CATEGORY_FONT;
-	case META_CATEGORY_SOUND:
-		return META_CATEGORY_SOUND;
-	}
-	return META_CATEGORY_NONE;
-}
-
-// Opens the details dialog of an item of a category (meta_category_t), for the whole selection of its tray when the item is part of it
-void ui_asset_details_show(i32 category, i32 index) {
+void ui_asset_details_show(meta_category_t category, i32 index) {
 	void *item = meta_item(category, index);
 	if (item == NULL) {
 		return;
 	}
-	meta_category_t tray     = ui_asset_details_tray(category);
-	any_array_t *selected = tray != META_CATEGORY_NONE && asset_selection_contains(tray, item) ? asset_selection_get_tray_order(tray) : NULL;
+	any_array_t *selected = asset_selection_contains(category, item) ? asset_selection_get_tray_order(category) : NULL;
 	any_array_t *items    = any_array_create(0);
 	for (i32 i = 0; selected != NULL && i < selected->length; ++i) {
-		if (category != META_CATEGORY_FONT || meta_item_index(category, selected->buffer[i]) > 0) { // Not the built-in default font, it takes no metadata
+		if (category != META_CATEGORY_FONT || meta_item_index(category, selected->buffer[i]) > 0) { // The built-in font is not saved
 			any_array_push(items, selected->buffer[i]);
 		}
 	}

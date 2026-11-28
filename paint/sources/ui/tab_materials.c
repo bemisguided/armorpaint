@@ -37,7 +37,7 @@ static void *tab_materials_duplicate(void *source) {
 	ui_node_canvas_t *cloned    = util_clone_canvas(from->canvas);
 	cloned->name                = string_copy(slot_material_unique_name(cloned, cloned->name));
 	g_context->material->canvas = cloned;
-	g_context->material->meta   = from->meta != NULL ? meta_copy(from->meta) : NULL;
+	g_context->material->meta   = meta_copy_or_null(from->meta);
 	tab_materials_update_material();
 	history_duplicate_material();
 	return g_context->material;
@@ -255,7 +255,7 @@ void tab_materials_draw_slots(bool mini) {
 		return;
 	}
 
-	// Indices of the materials passing the tag filter (the mini view has no filter combo and shows all)
+	// The mini view has no filter combo
 	bool         tag_filter = !mini && ui_asset_tags_active(META_CATEGORY_MATERIAL);
 	i32_array_t *filtered   = asset_tray_filter(META_CATEGORY_MATERIAL, NULL, !mini);
 

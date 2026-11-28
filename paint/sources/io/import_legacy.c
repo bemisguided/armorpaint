@@ -323,7 +323,6 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 }
 
 project_t *import_arm_from_version_23(any_map_t *old) {
-	// project_t->metas added, the converted project has none
 	return import_arm_from_map_to_arm(old);
 }
 

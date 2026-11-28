@@ -417,7 +417,7 @@ void tab_textures_draw(i32 *htab) {
 				return;
 			}
 
-			// Indices of the assets passing the search filter
+			// Indices of the assets passing the search and tag filters
 			i32_array_t *filtered = asset_tray_filter(META_CATEGORY_TEXTURE, search, true);
 			asset_tray_begin(META_CATEGORY_TEXTURE, search, filtered);
 

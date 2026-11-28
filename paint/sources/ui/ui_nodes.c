@@ -762,21 +762,11 @@ void ui_nodes_draw_menubar() {
 			}
 		}
 		if (commit && ui_nodes_group_stack->length == 0) {
-			// The field wrote c->name on every keystroke, put the old name back and rename through the same path as the Details dialog (unique name, undo)
 			char *name = c->name;
-			c->name    = ui_nodes_canvas_name_prev;
-			i32 index  = -1;
-			for (i32 i = 0; ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && i < g_project->_->materials->length; ++i) {
-				if (g_project->_->materials->buffer[i]->canvas == c) {
-					index = i;
-				}
-			}
-			for (i32 i = 0; ui_nodes_canvas_type == CANVAS_TYPE_BRUSH && i < g_project->_->brushes->length; ++i) {
-				if (g_project->_->brushes->buffer[i]->canvas == c) {
-					index = i;
-				}
-			}
-			if (asset_rename(ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? META_CATEGORY_MATERIAL : META_CATEGORY_BRUSH, index, name)) {
+			c->name    = ui_nodes_canvas_name_prev; // The field renamed the canvas on every keystroke
+			bool renamed =
+			    ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_rename(g_context->material, name) : slot_brush_rename(g_context->brush, name);
+			if (renamed) {
 				base_redraw_ui();
 			}
 		}

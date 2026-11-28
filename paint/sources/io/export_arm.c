@@ -507,8 +507,7 @@ packed_asset_t_array_t *export_arm_get_packed_assets(char *project_path, string_
 	return packed_assets;
 }
 
-// Metadata entries of an exported material or brush (category, index 0) and of its textures (index in assets)
-static meta_t_array_t *export_arm_metas(asset_t_array_t *assets, i32 category, meta_t *item) {
+static meta_t_array_t *export_arm_metas(asset_t_array_t *assets, meta_category_t category, meta_t *item) {
 	meta_t_array_t *metas = any_array_create(0);
 	for (i32 i = 0; i < assets->length; ++i) {
 		project_format_add_entry(metas, assets->buffer[i]->meta, META_CATEGORY_TEXTURE, i);
