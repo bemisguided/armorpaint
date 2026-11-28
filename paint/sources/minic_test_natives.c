@@ -261,22 +261,28 @@ void script_history_redo() {
 	history_redo();
 }
 
-static gpu_texture_t *script_flood_fill_result(ui_node_t *node) {
-	return node != NULL ? make_image_node_result(node) : NULL;
+// Every native below that reads an image node first makes it ready (make_image_node_test_ready): a read is a request, like the node
+// preview of the app, so a node without an output link bakes for the script (at once) and from then on. The bake rule itself is read
+// without requesting by script_image_node_rule_state.
+static bool script_image_node_ready(ui_node_t *node) {
+	return node != NULL && make_image_node_test_ready(node);
 }
 
-// Off: an unlinked image node bakes only when shown or read, like the plain build (make_image_node_wanted); on (default): every image node bakes
-void script_image_node_bake_unlinked(bool on) {
-	extern bool make_image_node_test_bake_unlinked;
-	make_image_node_test_bake_unlinked = on;
+static gpu_texture_t *script_flood_fill_result(ui_node_t *node) {
+	return script_image_node_ready(node) ? make_image_node_result(node) : NULL;
+}
+
+// -1 no state, else skipped + 2 * requested + 4 * captured (make_image_node_test_rule_state), without requesting the node
+i32 script_image_node_rule_state(ui_node_t *node) {
+	return node != NULL ? make_image_node_test_rule_state(node) : -1;
 }
 
 bool script_flood_fill_pending(ui_node_t *node) {
-	return node != NULL && make_image_node_is_pending(node);
+	return script_image_node_ready(node) && make_image_node_is_pending(node);
 }
 
 i32 script_flood_fill_islands(ui_node_t *node) {
-	return node != NULL ? make_image_node_result_count(node) : -1;
+	return script_image_node_ready(node) ? make_image_node_result_count(node) : -1;
 }
 
 i32 script_flood_fill_width(ui_node_t *node) {
