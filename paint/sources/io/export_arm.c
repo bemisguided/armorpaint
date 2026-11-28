@@ -617,6 +617,14 @@ packed_asset_t_array_t *export_arm_get_packed_assets(char *project_path, string_
 	return packed_assets;
 }
 
+static void export_arm_free_packed_assets(packed_asset_t_array_t *packed_assets) {
+	for (i32 i = 0; i < packed_assets->length; ++i) {
+		iron_delete_blob(packed_assets->buffer[i]->bytes);
+		free(packed_assets->buffer[i]);
+	}
+	array_delete(packed_assets);
+}
+
 void export_arm_run_material(char *path) {
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
@@ -692,6 +700,10 @@ void export_arm_run_material(char *path) {
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
+
+	if (g_context->pack_assets_on_export) {
+		export_arm_free_packed_assets(raw->packed_assets);
+	}
 }
 
 void export_arm_run_brush(char *path) {
@@ -739,6 +751,10 @@ void export_arm_run_brush(char *path) {
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
+
+	if (g_context->pack_assets_on_export) {
+		export_arm_free_packed_assets(raw->packed_assets);
+	}
 }
 
 static buffer_t *export_arm_asset_bytes(char *file) {
