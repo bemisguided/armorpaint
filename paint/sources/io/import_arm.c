@@ -1430,6 +1430,9 @@ void import_arm_run_project(char *path) {
 	if (g_project->font_assets != NULL) {
 		for (i32 i = 0; i < g_project->font_assets->length; ++i) {
 			char *file = g_project->font_assets->buffer[i];
+			if (string_array_index_of(g_project->font_assets, file) < i) {
+				continue; // Saved once per face of a font collection, the first entry imports every face
+			}
 #ifdef IRON_WINDOWS
 			file = string_copy(string_replace_all(file, "/", "\\"));
 #else
