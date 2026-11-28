@@ -157,6 +157,7 @@ void                   config_disable_plugin(char *f);
 bool                   config_is_iphone();
 bool                   config_is_raytrace_fast();
 void                   box_append_show(char *path);
+void                   box_asset_details_show(meta_category_t category, i32 index);
 void                   box_export_show_textures();
 void                   box_export_show_bake_material();
 void                   box_export_show_mesh();
@@ -921,7 +922,6 @@ void                     *asset_tray_press(meta_category_t tray, void *item, i32
 bool                      asset_tray_drag_begin(f32 uix, f32 uiy);
 void                      asset_tray_delete_selected(meta_category_t tray, void (*delete_item)(void *), bool (*can_delete)(void *), i32 keep, bool grouped);
 void                      asset_tray_duplicate_selected(meta_category_t tray, void *(*duplicate)(void *), void (*set_active)(void *));
-void                      box_asset_details_show(meta_category_t category, i32 index);
 u64                       ui_asset_tags_hash(meta_t *m, u64 h);
 f32_array_t              *ui_asset_tags_tray_row(meta_category_t category, i32 buttons, f32 button_w, f32 search_w, bool clear_search);
 void                      ui_asset_tags_filter(meta_category_t category);
