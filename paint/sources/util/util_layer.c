@@ -953,7 +953,7 @@ void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_
 void tab_materials_button_new_on_next_frame(void *_);
 
 void layers_create_filter_on_next_frame(void *_) {
-	if (slot_layer_get_filters(g_context->layer, true) != NULL) {
+	if (slot_layer_get_filters(g_context->layer, true) != NULL || g_project->_->layers->length > layers_max_layers) {
 		return;
 	}
 
@@ -1018,7 +1018,10 @@ void layers_create_image_mask(asset_t *asset) {
 
 void layers_create_image_layer(asset_t *asset) {
 	slot_layer_t *m = layers_new_layer(false, -1, NULL);
-	history_new_layer();
+	if (m == NULL) { // Layer limit reached
+		return;
+	}
+	history_new_layer(); // After the layer exists, so the step records it and undo deletes it
 	slot_layer_clear(m, 0x00000000, project_get_image(asset), 1.0, layers_default_rough, 0.0);
 	g_context->layer_preview_dirty = true;
 }
@@ -1037,6 +1040,9 @@ void layers_create_image_layers(asset_t_array_t *assets) {
 
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
+	if (l == NULL) { // Layer limit reached
+		return;
+	}
 	history_new_layer();
 	l->uv_type = UV_TYPE_UVMAP;
 	slot_layer_coverage_from_filter(l);
