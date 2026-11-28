@@ -378,14 +378,16 @@ void ui_menubar_draw_category_items() {
 			history_changed |= ui_item_changed();
 		}
 		if (history_changed) {
-			i32 diff = history_index - history_active;
-			while (diff > 0) {
-				diff--;
-				history_redo();
+			// One undo or redo can move over several entries (steps done together), so walk until the clicked entry is reached
+			if (history_index > history_active) {
+				while (history_redos > 0 && history_steps->length - 1 - history_redos < history_index) {
+					history_redo();
+				}
 			}
-			while (diff < 0) {
-				diff++;
-				history_undo();
+			else {
+				while (history_undos > 0 && history_steps->length - 1 - history_redos > history_index) {
+					history_undo();
+				}
 			}
 			ui_menu_keep_open = true;
 		}
