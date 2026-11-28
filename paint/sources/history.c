@@ -758,6 +758,7 @@ void history_redo() {
 		         step->action == HISTORY_ACTION_NEW_FILL_MASK) {
 			slot_layer_t *parent = step->layer_parent > 0 ? g_project->_->layers->buffer[step->layer_parent - 1] : NULL;
 			slot_layer_t *l      = slot_layer_create("", step->layer_type, parent);
+			l->meta              = meta_copy_or_null(step->layer_meta);
 			array_insert(g_project->_->layers, step->layer, l);
 			if (step->action == HISTORY_ACTION_NEW_BLACK_MASK) {
 				sys_notify_on_next_frame(&history_redo_new_black_mask, l);
@@ -1068,7 +1069,8 @@ void history_paint() {
 }
 
 void history_new_layer() {
-	history_push(HISTORY_ACTION_NEW_LAYER);
+	history_step_t *step = history_push(HISTORY_ACTION_NEW_LAYER);
+	step->layer_meta     = meta_copy_or_null(g_context->layer->meta); // Coverage from the layer filter, the redo creates a fresh layer
 }
 
 void history_new_black_mask() {
