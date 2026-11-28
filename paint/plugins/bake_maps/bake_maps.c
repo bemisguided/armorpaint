@@ -2408,7 +2408,7 @@ static void bake_maps_write_file(char *file, u8 *out, i32 w, i32 h, i32 object_p
 	}
 	for (i32 i = 0; i < assets->length; ++i) {
 		if (string_equals(assets->buffer[i]->file, file)) {
-			meta_set_bake(meta_get(MC_TEXTURE, i), btp, asset_bake_default_encoding(btp), object_paint_id, tile);
+			meta_set_bake(meta_get(META_CATEGORY_TEXTURE, i), btp, asset_bake_default_encoding(btp), object_paint_id, tile);
 			return;
 		}
 	}
