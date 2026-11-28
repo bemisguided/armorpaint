@@ -1,9 +1,31 @@
+
 #include "../global.h"
 
-static char *asset_tray_item_name(meta_category_t tray, void *item) {
-	switch (tray) {
+any_array_t *meta_category_items(meta_category_t category) {
+	switch (category) {
+	case META_CATEGORY_TEXTURE:
+		return g_project->_->assets;
+	case META_CATEGORY_MATERIAL:
+		return g_project->_->materials;
+	case META_CATEGORY_BRUSH:
+		return g_project->_->brushes;
+	case META_CATEGORY_FONT:
+		return g_project->_->fonts;
+	case META_CATEGORY_SOUND:
+		return g_project->_->sounds;
+	default:
+		return NULL;
+	}
+}
+
+char *meta_category_item_name(meta_category_t category, void *item) {
+	switch (category) {
 	case META_CATEGORY_TEXTURE:
 		return ((asset_t *)item)->name;
+	case META_CATEGORY_MATERIAL:
+		return ((slot_material_t *)item)->canvas->name;
+	case META_CATEGORY_BRUSH:
+		return ((slot_brush_t *)item)->canvas->name;
 	case META_CATEGORY_FONT:
 		return ((slot_font_t *)item)->name;
 	case META_CATEGORY_SOUND:
@@ -16,7 +38,7 @@ static char *asset_tray_item_name(meta_category_t tray, void *item) {
 // Called every frame, the array is reused
 i32_array_t *asset_tray_filter(meta_category_t tray, char *search) {
 	static i32_array_t *filtered_of_tray[META_CATEGORY_COUNT];
-	any_array_t        *items    = asset_selection_tray_items(tray);
+	any_array_t        *items    = meta_category_items(tray);
 	i32_array_t        *filtered = filtered_of_tray[tray];
 	if (filtered == NULL) {
 		filtered               = i32_array_create(0);
@@ -26,7 +48,7 @@ i32_array_t *asset_tray_filter(meta_category_t tray, char *search) {
 	for (i32 i = 0; i < items->length; ++i) {
 		bool shown = string_equals(search, "");
 		if (!shown) {
-			char *name = to_lower_case(asset_tray_item_name(tray, items->buffer[i]));
+			char *name = to_lower_case(meta_category_item_name(tray, items->buffer[i]));
 			shown      = string_index_of(name, search) >= 0;
 			free(name);
 		}
@@ -124,7 +146,7 @@ bool asset_tray_drag_begin(f32 uix, f32 uiy) {
 
 void asset_tray_delete_selected(meta_category_t tray, void (*delete_item)(void *), bool (*can_delete)(void *), i32 keep, bool grouped) {
 	any_array_t *selected = asset_selection_get(tray);
-	any_array_t *items    = asset_selection_tray_items(tray);
+	any_array_t *items    = meta_category_items(tray);
 	if (grouped) {
 		history_group_begin();
 	}

@@ -45,7 +45,7 @@ static void tab_materials_set_active(void *material) {
 	context_set_material(material);
 }
 
-void tab_materials_duplicate_selected(void *_) {
+static void tab_materials_duplicate_selected(void *_) {
 	asset_tray_duplicate_selected(META_CATEGORY_MATERIAL, &tab_materials_duplicate, &tab_materials_set_active);
 }
 
@@ -135,7 +135,7 @@ static void tab_materials_delete_one(void *material) {
 	tab_materials_delete_material(material);
 }
 
-void tab_materials_delete_selected() {
+static void tab_materials_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_MATERIAL, &tab_materials_delete_one, NULL, 1, true);
 }
 

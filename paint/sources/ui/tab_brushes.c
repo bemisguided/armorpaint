@@ -51,7 +51,7 @@ static void tab_brushes_set_active(void *brush) {
 	context_set_brush(brush);
 }
 
-void tab_brushes_duplicate_selected(void *_) {
+static void tab_brushes_duplicate_selected(void *_) {
 	asset_tray_duplicate_selected(META_CATEGORY_BRUSH, &tab_brushes_duplicate, &tab_brushes_set_active);
 }
 
@@ -68,7 +68,7 @@ static void tab_brushes_delete_one(void *brush) {
 	tab_brushes_delete_brush(brush);
 }
 
-void tab_brushes_delete_selected() {
+static void tab_brushes_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_BRUSH, &tab_brushes_delete_one, NULL, 1, true);
 }
 
