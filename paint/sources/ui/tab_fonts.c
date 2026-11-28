@@ -35,14 +35,14 @@ static bool tab_fonts_is_user_font(void *font) {
 	return !string_equals(((slot_font_t *)font)->file, "");
 }
 
-void tab_fonts_delete_selected() {
+static void tab_fonts_delete_selected() {
 	asset_tray_delete_selected(META_CATEGORY_FONT, &tab_fonts_delete_one, &tab_fonts_is_user_font, 0, false);
 }
 
 void tab_fonts_draw_context_menu_draw() {
 	i32 i = _tab_fonts_draw_i;
 	if (i > 0 && ui_menu_button(tr("Details..."), "", ICON_EDIT)) { // The built-in font is not saved
-		ui_asset_details_show(META_CATEGORY_FONT, i);
+		box_asset_details_show(META_CATEGORY_FONT, i);
 	}
 	if (g_project->_->fonts->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_fonts_delete_selected();
@@ -66,7 +66,7 @@ void tab_fonts_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		ui_row(ui_asset_tray_row(META_CATEGORY_FONT, 2, -100, -200, !string_equals(tab_fonts_search, "")));
+		ui_row(ui_asset_tags_tray_row(META_CATEGORY_FONT, 2, -100, -200, !string_equals(tab_fonts_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			project_import_asset("ttf,ttc,otf", true);
