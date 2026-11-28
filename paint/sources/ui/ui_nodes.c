@@ -725,7 +725,7 @@ void ui_nodes_draw_menubar() {
 		ui_set_next_id((ui_id_t)&c->name);
 		ui_text_input(&new_name, "", UI_ALIGN_LEFT, true, false);
 		bool name_changed = ui_item_changed();
-		bool commit       = was_editing && g_ui->text_selected_id != name_id;
+		bool commit       = name_changed || (was_editing && g_ui->text_selected_id != name_id); // A click elsewhere ends the edit between two frames
 		g_ui->_x += g_ui->_w + 3;
 		g_ui->_y = 2 + start_y;
 		g_ui->_w = ew;
@@ -763,12 +763,15 @@ void ui_nodes_draw_menubar() {
 		}
 		if (commit && ui_nodes_group_stack->length == 0) {
 			char *name = c->name;
-			c->name    = ui_nodes_canvas_name_prev; // The field renamed the canvas on every keystroke
-			bool renamed =
-			    ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_rename(g_context->material, name) : slot_brush_rename(g_context->brush, name);
-			if (renamed) {
-				base_redraw_ui();
+			if (string_equals(name, "")) {
+				name = ui_nodes_canvas_name_prev;
 			}
+			name = ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_unique_name(c, name) : slot_brush_unique_name(c, name);
+			if (!string_equals(name, ui_nodes_canvas_name_prev)) {
+				c->name = ui_nodes_canvas_name_prev; // The undo step keeps the canvas with its old name
+				history_edit_nodes(c, ui_nodes_canvas_type, -1);
+			}
+			c->name = string_copy(name);
 		}
 	}
 
