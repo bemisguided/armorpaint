@@ -34,10 +34,6 @@ char *meta_category_item_name(meta_category_t category, void *item) {
 		return ((slot_font_t *)item)->name;
 	case META_CATEGORY_SOUND:
 		return ((slot_sound_t *)item)->name;
-	case META_CATEGORY_LAYER:
-		return ((slot_layer_t *)item)->name;
-	case META_CATEGORY_OBJECT:
-		return ((mesh_object_t *)item)->base->name;
 	default:
 		return "";
 	}
