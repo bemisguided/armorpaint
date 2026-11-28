@@ -594,7 +594,7 @@ void tab_textures_remap_node_indices(ui_node_t_array_t *nodes, i32 old_pos, i32 
 	}
 }
 
-void tab_textures_on_asset_moved(i32 asset_pos, i32 new_pos) {
+static void tab_textures_on_asset_moved(i32 asset_pos, i32 new_pos) {
 	for (i32 i = 0; i < g_project->_->materials->length; ++i) {
 		tab_textures_remap_node_indices(g_project->_->materials->buffer[i]->canvas->nodes, asset_pos, new_pos);
 	}

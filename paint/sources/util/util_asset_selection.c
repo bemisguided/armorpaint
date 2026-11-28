@@ -123,13 +123,16 @@ void *asset_selection_active(asset_tray_t tray) {
 }
 
 void asset_selection_clear() {
-	asset_selection_tray         = ASSET_TRAY_NONE;
-	asset_selection_items        = any_array_create_from_raw((void *[]){}, 0);
-	asset_selection_lookup_valid = false;
-	asset_selection_anchor       = NULL;
-	asset_selection_primary      = NULL;
-	asset_selection_primary_set  = false;
-	asset_selection_collapse_to  = NULL;
+	asset_selection_tray = ASSET_TRAY_NONE;
+	if (asset_selection_items == NULL) {
+		asset_selection_items = any_array_create_from_raw((void *[]){}, 0);
+	}
+	asset_selection_items->length = 0; // Reused, the marquee clears it every frame
+	asset_selection_lookup_valid  = false;
+	asset_selection_anchor        = NULL;
+	asset_selection_primary       = NULL;
+	asset_selection_primary_set   = false;
+	asset_selection_collapse_to   = NULL;
 }
 
 static void asset_selection_set_primary(void *item) {
@@ -290,8 +293,8 @@ bool asset_selection_press(asset_tray_t tray, void *item, i32_array_t *visible) 
 		asset_selection_begin(tray);
 		void *anchor = asset_selection_anchor != NULL ? asset_selection_anchor : item;
 		if (!ctrl) {
-			asset_selection_items        = any_array_create_from_raw((void *[]){}, 0);
-			asset_selection_lookup_valid = false;
+			asset_selection_items->length = 0;
+			asset_selection_lookup_valid  = false;
 		}
 		asset_selection_add_range(tray, anchor, item, visible);
 		asset_selection_anchor = anchor;
@@ -427,10 +430,13 @@ void asset_selection_marquee_end(asset_tray_t tray) {
 	}
 
 	if (!asset_marquee_active) {
-		f32  px     = g_ui->input_started_x;
-		f32  py     = g_ui->input_started_y;
-		bool inside = px >= g_ui->_window_x && px < g_ui->_window_x + g_ui->_window_w - UI_SCROLL_W() && py >= g_ui->_window_y + g_ui->window_header_h &&
-		              py < g_ui->_window_y + g_ui->_window_h;
+		f32 px = g_ui->input_started_x;
+		f32 py = g_ui->input_started_y;
+		// Materials and Brushes draw their node params right below the item rows: a press there never starts a marquee
+		f32  items_bottom = tray == ASSET_TRAY_MATERIALS || tray == ASSET_TRAY_BRUSHES ? math_min(g_ui->_window_y + g_ui->_window_h, g_ui->_window_y + g_ui->_y)
+		                                                                               : g_ui->_window_y + g_ui->_window_h;
+		bool inside       = px >= g_ui->_window_x && px < g_ui->_window_x + g_ui->_window_w - UI_SCROLL_W() && py >= g_ui->_window_y + g_ui->window_header_h &&
+		                    py < items_bottom;
 		if (g_ui->input_started && g_ui->enabled && g_ui->input_enabled && !g_ui->is_typing && !base_is_dragging && inside &&
 		    !asset_marquee_press_on_item(px, py)) {
 			asset_marquee_active = true;
@@ -439,7 +445,8 @@ void asset_selection_marquee_end(asset_tray_t tray) {
 			asset_marquee_window = g_ui->current_window;
 			asset_marquee_x      = px;
 			asset_marquee_y      = py;
-			asset_marquee_base   = asset_selection_get(tray);
+			array_delete(asset_marquee_base);
+			asset_marquee_base = asset_selection_get(tray);
 		}
 		return;
 	}
@@ -681,14 +688,15 @@ void asset_selection_reorder(any_array_t *items, any_array_t *moving, i32 drop_p
 	array_delete(order);
 }
 
-// dir/name.ext, or dir/name.001.ext and up when the file exists or is in the taken list; the result is added to it
+// dir/name.ext, or dir/name.001.ext and up when the file exists or is in the taken list (kept lower case: the file systems of
+// macOS and Windows ignore case, and files written later are not seen by iron_file_exists yet); the result is added to it
 char *asset_selection_unique_path(char *dir, char *name, char *ext, string_array_t *taken) {
 	char *path = string("%s%s%s.%s", dir, PATH_SEP, name, ext);
-	for (i32 i = 1; iron_file_exists(path) || (taken != NULL && string_array_index_of(taken, path) >= 0); ++i) {
+	for (i32 i = 1; iron_file_exists(path) || (taken != NULL && string_array_index_of(taken, to_lower_case(path)) >= 0); ++i) {
 		path = string("%s%s%s.%03d.%s", dir, PATH_SEP, name, i, ext);
 	}
 	if (taken != NULL) {
-		string_array_push(taken, path);
+		string_array_push(taken, to_lower_case(path));
 	}
 	return path;
 }

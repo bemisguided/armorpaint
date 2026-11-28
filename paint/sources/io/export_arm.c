@@ -511,6 +511,7 @@ buffer_t *export_arm_encode_project(char *path) {
 
 	export_arm_progress(0.8);
 	buffer_t *buffer = util_encode_project(g_project);
+	project_format_save_done(g_project);
 	nodes_mesh_export_end();
 	sim_world_export_end();
 

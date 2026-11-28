@@ -1682,6 +1682,7 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
+	g_project->metas = NULL; // Copied onto the items, a save builds the list again
 
 	util_node_layout_flush(); // The links of nodes of older layouts that were dropped while the canvases above were loaded
 
