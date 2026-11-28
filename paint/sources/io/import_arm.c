@@ -17,6 +17,17 @@ void import_arm_run_mesh_on_next_frame(void *_) {
 	layers_init();
 }
 
+// A copy the caller owns, the decoded entries live in the file blob
+static meta_t *import_arm_meta(project_t *project, meta_category_t category, i32 index) {
+	for (i32 i = 0; project->metas != NULL && i < project->metas->length; ++i) {
+		meta_t *m = project->metas->buffer[i];
+		if (m->category == category && m->index == index && !meta_is_empty(m)) {
+			return meta_copy(m);
+		}
+	}
+	return NULL;
+}
+
 static buffer_t *import_arm_get_mesh_skin(project_t *project, i32 i) {
 	if (project->mesh_skins == NULL || i >= project->mesh_skins->length) {
 		return NULL;
@@ -619,7 +630,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 			i32 assets_before = g_project->_->assets->length;
 			import_texture_run(abs, true);
 			if (g_project->_->assets->length > assets_before) { // Skipped when already imported
-				g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
+				g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(project, META_CATEGORY_TEXTURE, i);
 			}
 		}
 	}
@@ -635,7 +646,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 		ui_node_canvas_t *c = util_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
 		import_arm_init_nodes(c->nodes);
 		g_context->material       = slot_material_create(m0, c);
-		g_context->material->meta = project_format_load_meta(project, META_CATEGORY_MATERIAL, i);
+		g_context->material->meta = import_arm_meta(project, META_CATEGORY_MATERIAL, i);
 		any_array_push(g_project->_->materials, g_context->material);
 		any_array_push(imported, g_context->material);
 		history_new_material();
@@ -914,7 +925,7 @@ void import_arm_run_project(char *path) {
 		i32  assets_before = g_project->_->assets->length;
 		import_texture_run(abs, hdr_as_envmap);
 		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
-			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(g_project, META_CATEGORY_TEXTURE, i);
+			g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(g_project, META_CATEGORY_TEXTURE, i);
 		}
 		progress_loaded++;
 		ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
@@ -932,7 +943,7 @@ void import_arm_run_project(char *path) {
 			// Convert font path from relative to absolute
 			char *abs = data_is_abs(file) ? file : string("%s%s", base, file);
 			if (iron_file_exists(abs)) {
-				import_font_run_meta(abs, project_format_load_meta(g_project, META_CATEGORY_FONT, i));
+				import_font_run_meta(abs, import_arm_meta(g_project, META_CATEGORY_FONT, i));
 			}
 		}
 	}
@@ -955,7 +966,7 @@ void import_arm_run_project(char *path) {
 				i32 sounds_before = g_project->_->sounds->length;
 				import_sound_run(abs);
 				if (g_project->_->sounds->length > sounds_before) {
-					g_project->_->sounds->buffer[sounds_before]->meta = project_format_load_meta(g_project, META_CATEGORY_SOUND, i);
+					g_project->_->sounds->buffer[sounds_before]->meta = import_arm_meta(g_project, META_CATEGORY_SOUND, i);
 				}
 			}
 			progress_loaded++;
@@ -1160,7 +1171,7 @@ void import_arm_run_project(char *path) {
 		g_context->material->paint_height = md->paint_height;
 		g_context->material->paint_emis   = md->paint_emis;
 		g_context->material->paint_subs   = md->paint_subs;
-		g_context->material->meta         = project_format_load_meta(g_project, META_CATEGORY_MATERIAL, i);
+		g_context->material->meta         = import_arm_meta(g_project, META_CATEGORY_MATERIAL, i);
 
 		any_array_push(g_project->_->materials, g_context->material);
 	}
@@ -1194,7 +1205,7 @@ void import_arm_run_project(char *path) {
 		ui_node_canvas_t *n = g_project->brush_nodes->buffer[i];
 		import_arm_init_nodes(n->nodes);
 		g_context->brush       = slot_brush_create(n);
-		g_context->brush->meta = project_format_load_meta(g_project, META_CATEGORY_BRUSH, i);
+		g_context->brush->meta = import_arm_meta(g_project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		make_material_parse_brush();
 		brush_output_node_parse_inputs();
@@ -1202,7 +1213,12 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
-	project_format_load_layers_and_objects(g_project);
+	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
+		g_project->_->layers->buffer[i]->meta = import_arm_meta(g_project, META_CATEGORY_LAYER, i);
+	}
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		meta_object_set(g_project->_->paint_objects->buffer[i], import_arm_meta(g_project, META_CATEGORY_OBJECT, i));
+	}
 	g_project->metas = NULL; // The entries point into the file blob
 
 	// Fill layers and path layers materials
@@ -1348,7 +1364,7 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, true);
 		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
-			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
+			g_project->_->assets->buffer[assets_before]->meta = import_arm_meta(project, META_CATEGORY_TEXTURE, i);
 		}
 	}
 
@@ -1358,7 +1374,7 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 		ui_node_canvas_t *c = util_clone_canvas(project->brush_nodes->buffer[i]);
 		import_arm_init_nodes(c->nodes);
 		g_context->brush       = slot_brush_create(c);
-		g_context->brush->meta = project_format_load_meta(project, META_CATEGORY_BRUSH, i);
+		g_context->brush->meta = import_arm_meta(project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		any_array_push(imported, g_context->brush);
 		make_material_parse_brush();

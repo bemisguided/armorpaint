@@ -217,7 +217,7 @@ void tab_textures_draw_context_menu() {
 		}
 	}
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(META_CATEGORY_TEXTURE, _tab_textures_draw_i);
+		box_asset_details_show(META_CATEGORY_TEXTURE, _tab_textures_draw_i);
 	}
 	if (ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_textures_delete_selected();
@@ -377,7 +377,7 @@ void tab_textures_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		ui_row(ui_asset_tray_row(META_CATEGORY_TEXTURE, 3, -100, -200, !string_equals(tab_textures_search, "")));
+		ui_row(ui_asset_tags_tray_row(META_CATEGORY_TEXTURE, 3, -100, -200, !string_equals(tab_textures_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			ui_files_show(string_array_join(path_texture_formats(), ","), false, true, &tab_textures_draw_import);

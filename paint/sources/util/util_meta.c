@@ -1,3 +1,4 @@
+
 #include "../global.h"
 
 static any_imap_t *meta_objects = NULL; // Object uid to meta_t, mesh_object_t is an engine type
@@ -85,24 +86,8 @@ void meta_objects_reset() {
 }
 
 i32 meta_count(meta_category_t category) {
-	switch (category) {
-	case META_CATEGORY_TEXTURE:
-		return g_project->_->assets->length;
-	case META_CATEGORY_MATERIAL:
-		return g_project->_->materials->length;
-	case META_CATEGORY_BRUSH:
-		return g_project->_->brushes->length;
-	case META_CATEGORY_FONT:
-		return g_project->_->fonts->length;
-	case META_CATEGORY_SOUND:
-		return g_project->_->sounds->length;
-	case META_CATEGORY_LAYER:
-		return g_project->_->layers->length;
-	case META_CATEGORY_OBJECT:
-		return g_project->_->paint_objects->length;
-	default:
-		return 0;
-	}
+	any_array_t *items = meta_category_items(category);
+	return items != NULL ? items->length : 0;
 }
 
 static meta_t **meta_slot(meta_category_t category, i32 index) {
@@ -212,74 +197,17 @@ void meta_remove_tag(meta_t *m, char *tag) {
 }
 
 void *meta_item(meta_category_t category, i32 index) {
-	if (index < 0 || index >= meta_count(category)) {
-		return NULL;
-	}
-	switch (category) {
-	case META_CATEGORY_TEXTURE:
-		return g_project->_->assets->buffer[index];
-	case META_CATEGORY_MATERIAL:
-		return g_project->_->materials->buffer[index];
-	case META_CATEGORY_BRUSH:
-		return g_project->_->brushes->buffer[index];
-	case META_CATEGORY_FONT:
-		return g_project->_->fonts->buffer[index];
-	case META_CATEGORY_SOUND:
-		return g_project->_->sounds->buffer[index];
-	case META_CATEGORY_LAYER:
-		return g_project->_->layers->buffer[index];
-	case META_CATEGORY_OBJECT:
-		return g_project->_->paint_objects->buffer[index];
-	default:
-		return NULL;
-	}
+	return index >= 0 && index < meta_count(category) ? meta_category_items(category)->buffer[index] : NULL;
 }
 
 i32 meta_item_index(meta_category_t category, void *item) {
-	if (item == NULL) {
-		return -1;
-	}
-	i32 count = meta_count(category);
-	for (i32 i = 0; i < count; ++i) {
-		if (meta_item(category, i) == item) {
-			return i;
-		}
-	}
-	return -1;
+	any_array_t *items = meta_category_items(category);
+	return item != NULL && items != NULL ? array_index_of(items, item) : -1;
 }
 
 char *meta_item_name(meta_category_t category, i32 index) {
 	void *item = meta_item(category, index);
-	if (item == NULL) {
-		return "";
-	}
-	char *name = NULL;
-	switch (category) {
-	case META_CATEGORY_TEXTURE:
-		name = ((asset_t *)item)->name;
-		break;
-	case META_CATEGORY_MATERIAL:
-		name = ((slot_material_t *)item)->canvas != NULL ? ((slot_material_t *)item)->canvas->name : NULL;
-		break;
-	case META_CATEGORY_BRUSH:
-		name = ((slot_brush_t *)item)->canvas != NULL ? ((slot_brush_t *)item)->canvas->name : NULL;
-		break;
-	case META_CATEGORY_FONT:
-		name = ((slot_font_t *)item)->name;
-		break;
-	case META_CATEGORY_SOUND:
-		name = ((slot_sound_t *)item)->name;
-		break;
-	case META_CATEGORY_LAYER:
-		name = ((slot_layer_t *)item)->name;
-		break;
-	case META_CATEGORY_OBJECT:
-		name = ((mesh_object_t *)item)->base->name;
-		break;
-	default:
-		break;
-	}
-	return name != NULL ? name : "";
+	return item != NULL ? meta_category_item_name(category, item) : "";
 }
 
 static i32 meta_key_index(i32_array_t *keys, i32 values_length, i32 key) {

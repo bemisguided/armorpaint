@@ -24,7 +24,6 @@
 #include "io/import_text.c"
 #include "io/import_texture.c"
 #include "io/import_theme.c"
-#include "io/project_format.c"
 
 #include "nodes_brush/boolean_node.c"
 #include "nodes_brush/brush_output_node.c"
@@ -172,6 +171,7 @@
 #include "slots/slot_sound.c"
 
 #include "ui/box_append.c"
+#include "ui/box_asset_details.c"
 #include "ui/box_export.c"
 #include "ui/box_import_mesh.c"
 #include "ui/box_new_project.c"
@@ -191,7 +191,6 @@
 #include "ui/tab_swatches.c"
 #include "ui/tab_textures.c"
 #include "ui/tab_timeline.c"
-#include "ui/ui_asset_details.c"
 #include "ui/ui_asset_tags.c"
 #include "ui/ui_base.c"
 #include "ui/ui_box.c"

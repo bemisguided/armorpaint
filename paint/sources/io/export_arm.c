@@ -150,6 +150,27 @@ static void export_arm_free_buffer(buffer_t *b) {
 	}
 }
 
+static void export_arm_add_meta(meta_t_array_t *metas, meta_t *m, meta_category_t category, i32 index) {
+	if (meta_is_empty(m)) {
+		return;
+	}
+	m->category = category;
+	m->index    = index;
+	any_array_push(metas, m);
+}
+
+// The entries are the live metas, the list is dropped right after the encode
+static meta_t_array_t *export_arm_project_metas() {
+	meta_t_array_t *metas = any_array_create(0);
+	for (i32 category = 0; category < META_CATEGORY_COUNT; ++category) {
+		i32 first = category == META_CATEGORY_FONT ? 1 : 0; // The built-in font is not saved
+		for (i32 i = first; i < meta_count(category); ++i) {
+			export_arm_add_meta(metas, meta_peek(category, i), category, i - first);
+		}
+	}
+	return metas;
+}
+
 buffer_t *export_arm_encode_project(char *path) {
 	// Path is where the project is imported from, asset paths are relative to it
 
@@ -326,7 +347,7 @@ buffer_t *export_arm_encode_project(char *path) {
 		any_array_push(mesh_transforms, ar);
 	}
 	g_project->mesh_transforms = mesh_transforms;
-	project_format_save_prep(g_project);
+	g_project->metas           = export_arm_project_metas();
 	util_path_tool_export();
 
 	// Source mesh bytes
@@ -400,7 +421,8 @@ buffer_t *export_arm_encode_project(char *path) {
 
 	export_arm_progress(0.8);
 	buffer_t *buffer = util_encode_project(g_project);
-	project_format_save_done(g_project);
+	array_delete(g_project->metas);
+	g_project->metas = NULL;
 	nodes_mesh_export_end();
 
 	for (i32 i = 0; i < ld->length; ++i) {
@@ -510,9 +532,9 @@ packed_asset_t_array_t *export_arm_get_packed_assets(char *project_path, string_
 static meta_t_array_t *export_arm_metas(asset_t_array_t *assets, meta_category_t category, meta_t *item) {
 	meta_t_array_t *metas = any_array_create(0);
 	for (i32 i = 0; i < assets->length; ++i) {
-		project_format_add_entry(metas, assets->buffer[i]->meta, META_CATEGORY_TEXTURE, i);
+		export_arm_add_meta(metas, assets->buffer[i]->meta, META_CATEGORY_TEXTURE, i);
 	}
-	project_format_add_entry(metas, item, category, 0);
+	export_arm_add_meta(metas, item, category, 0);
 	return metas;
 }
 
