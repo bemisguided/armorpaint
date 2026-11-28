@@ -1040,7 +1040,7 @@ void layers_create_image_layers(asset_t_array_t *assets) {
 
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
-	if (l == NULL) { // Layer limit reached
+	if (l == NULL) {
 		return;
 	}
 	history_new_layer();
