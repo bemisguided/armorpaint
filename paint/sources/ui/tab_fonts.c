@@ -26,25 +26,24 @@ void tab_fonts_delete_font(slot_font_t *font) {
 	ui_dock_redraw(2);
 }
 
-// The built-in font always stays
 static void tab_fonts_delete_one(void *font) {
 	tab_fonts_delete_font(font);
 }
 
-static bool tab_fonts_can_delete(void *font) {
+// The built-in font has no file
+static bool tab_fonts_is_user_font(void *font) {
 	return !string_equals(((slot_font_t *)font)->file, "");
 }
 
 void tab_fonts_delete_selected() {
-	asset_tray_delete_selected(ASSET_TRAY_FONTS, &tab_fonts_delete_one, &tab_fonts_can_delete, 0, false);
+	asset_tray_delete_selected(META_CATEGORY_FONT, &tab_fonts_delete_one, &tab_fonts_is_user_font, 0, false);
 }
 
 void tab_fonts_draw_context_menu_draw() {
 	i32 i = _tab_fonts_draw_i;
-	if (i > 0 && ui_menu_button(tr("Details..."), "", ICON_EDIT)) { // The default font takes no metadata
-		ui_asset_details_show(MC_FONT, i);
+	if (i > 0 && ui_menu_button(tr("Details..."), "", ICON_EDIT)) { // The built-in font is not saved
+		ui_asset_details_show(META_CATEGORY_FONT, i);
 	}
-	// The built-in font is skipped by tab_fonts_can_delete, the rest of the selection is deleted
 	if (g_project->_->fonts->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
 		tab_fonts_delete_selected();
 	}
@@ -67,7 +66,7 @@ void tab_fonts_draw(i32 *htab) {
 
 		ui_begin_sticky();
 
-		ui_row(ui_asset_tray_row(MC_FONT, 2, -100, -200, !string_equals(tab_fonts_search, "")));
+		ui_row(ui_asset_tray_row(META_CATEGORY_FONT, 2, -100, -200, !string_equals(tab_fonts_search, "")));
 
 		if (ui_icon_button(tr("Import"), ICON_IMPORT, UI_ALIGN_CENTER)) {
 			project_import_asset("ttf,ttc,otf", true);
@@ -84,7 +83,7 @@ void tab_fonts_draw(i32 *htab) {
 		if (g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
 			ui_start_text_edit(&tab_fonts_search, UI_ALIGN_LEFT);
 		}
-		ui_asset_tags_filter(MC_FONT);
+		ui_asset_tags_filter(META_CATEGORY_FONT);
 		if (!string_equals(tab_fonts_search, "") && (ui_button(tr("X"), UI_ALIGN_CENTER, "") || g_ui->is_escape_down)) {
 			tab_fonts_search = "";
 		}
@@ -101,8 +100,8 @@ void tab_fonts_draw(i32 *htab) {
 			return;
 		}
 
-		i32_array_t *filtered = asset_tray_filter(ASSET_TRAY_FONTS, search, true);
-		asset_tray_begin(ASSET_TRAY_FONTS, search, filtered);
+		i32_array_t *filtered = asset_tray_filter(META_CATEGORY_FONT, search, true);
+		asset_tray_begin(META_CATEGORY_FONT, search, filtered);
 
 		bool drag_pos_set = false;
 		f32  uix          = 0.0;
@@ -137,11 +136,11 @@ void tab_fonts_draw(i32 *htab) {
 
 				gpu_texture_t *img = g_project->_->fonts->buffer[i]->image;
 
-				slot_font_t *font  = g_project->_->fonts->buffer[i];
-				i32          w     = 50 * a;
-				uix          = g_ui->_x;
-				uiy          = g_ui->_y;
-				asset_tray_plate_draw(ASSET_TRAY_FONTS, font, uix, uiy, -1, -1, w + 2, w + 2);
+				slot_font_t *font = g_project->_->fonts->buffer[i];
+				i32          w    = 50 * a;
+				uix               = g_ui->_x;
+				uiy               = g_ui->_y;
+				asset_tray_plate_draw(META_CATEGORY_FONT, font, uix, uiy, -1, -1, w + 2, w + 2);
 				asset_selection_marquee_cell(font, uix, uiy, imgw_val, imgw_val);
 				i32 tile = UI_SCALE() > 1 ? 100 : 50;
 
@@ -157,17 +156,17 @@ void tab_fonts_draw(i32 *htab) {
 				else {
 					state = ui_sub_image(resource_get("icons.k"), -1, imgw, tile * 6, tile, tile, tile);
 				}
-				asset_tray_ring_draw(ASSET_TRAY_FONTS, font, uix, uiy, -1, -1, w + 2, w + 2);
+				asset_tray_ring_draw(META_CATEGORY_FONT, font, uix, uiy, -1, -1, w + 2, w + 2);
 				g_ui->image_scroll_align = true;
 
-				if (state == UI_STATE_HOVERED && base_drag_font != NULL && string_equals(search, "") && !ui_asset_tags_active(MC_FONT)) {
+				if (state == UI_STATE_HOVERED && base_drag_font != NULL && string_equals(search, "") && !ui_asset_tags_active(META_CATEGORY_FONT)) {
 					tab_fonts_drag_pos = (mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
 					drag_pos_set       = true;
 				}
 
 				if (state == UI_STATE_STARTED) {
 					bool         can_drag;
-					slot_font_t *primary = asset_tray_press(ASSET_TRAY_FONTS, font, filtered, &can_drag);
+					slot_font_t *primary = asset_tray_press(META_CATEGORY_FONT, font, filtered, &can_drag);
 					if (g_context->font != primary) {
 						_tab_fonts_draw_i = array_index_of(g_project->_->fonts, primary);
 						sys_notify_on_next_frame(&tab_fonts_draw_select_font, NULL);
@@ -183,9 +182,9 @@ void tab_fonts_draw(i32 *htab) {
 					}
 				}
 				if (g_ui->is_hovered && g_ui->input_released_r) {
-					asset_selection_context(ASSET_TRAY_FONTS, font);
+					asset_selection_context(META_CATEGORY_FONT, font);
 					_tab_fonts_draw_i = i;
-					if (g_context->font != font) { // The right-clicked font becomes active, like in the other trays
+					if (g_context->font != font) {
 						sys_notify_on_next_frame(&tab_fonts_draw_select_font, NULL);
 					}
 					sys_notify_on_next_frame(&tab_fonts_draw_context_menu, NULL);
@@ -223,7 +222,7 @@ void tab_fonts_draw(i32 *htab) {
 			ui_fill(imgw_val + 1, -2, 2, imgw_val + 4, g_theme->HIGHLIGHT_COL);
 		}
 
-		asset_tray_end(ASSET_TRAY_FONTS);
+		asset_tray_end(META_CATEGORY_FONT);
 
 		if (!drag_pos_set) {
 			tab_fonts_drag_pos = -1;
@@ -258,6 +257,12 @@ void tab_fonts_accept_font_drop(slot_font_t *font) {
 		return;
 	}
 
-	any_array_t *moving = asset_selection_drag_items(ASSET_TRAY_FONTS, font, true);
+	any_array_t *moving = asset_selection_drag_items(META_CATEGORY_FONT, font, true);
+	for (i32 i = moving->length - 1; i >= 0; --i) {
+		if (!tab_fonts_is_user_font(moving->buffer[i])) {
+			array_splice(moving, i, 1);
+		}
+	}
 	asset_selection_reorder(g_project->_->fonts, moving, tab_fonts_drag_pos, NULL);
+	array_delete(moving);
 }
