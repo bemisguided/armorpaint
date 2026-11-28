@@ -37,7 +37,7 @@ static void *tab_materials_duplicate(void *source) {
 	ui_node_canvas_t *cloned    = util_clone_canvas(from->canvas);
 	cloned->name                = string_copy(slot_material_unique_name(cloned, cloned->name));
 	g_context->material->canvas = cloned;
-	g_context->material->meta   = from->meta != NULL ? meta_copy(from->meta) : NULL;
+	g_context->material->meta   = meta_copy_or_null(from->meta);
 	tab_materials_update_material();
 	history_duplicate_material();
 	return g_context->material;
@@ -48,7 +48,7 @@ static void tab_materials_set_active(void *material) {
 }
 
 void tab_materials_duplicate_selected(void *_) {
-	asset_tray_duplicate_selected(ASSET_TRAY_MATERIALS, &tab_materials_duplicate, &tab_materials_set_active);
+	asset_tray_duplicate_selected(META_CATEGORY_MATERIAL, &tab_materials_duplicate, &tab_materials_set_active);
 }
 
 void tab_materials_update_material_pointers(ui_node_t_array_t *nodes, i32 deleted) {
@@ -137,9 +137,8 @@ static void tab_materials_delete_one(void *material) {
 	tab_materials_delete_material(material);
 }
 
-// At least one material always stays, one undo step for all
 void tab_materials_delete_selected() {
-	asset_tray_delete_selected(ASSET_TRAY_MATERIALS, &tab_materials_delete_one, NULL, 1, true);
+	asset_tray_delete_selected(META_CATEGORY_MATERIAL, &tab_materials_delete_one, NULL, 1, true);
 }
 
 void tab_materials_delete_unused() {
@@ -181,12 +180,12 @@ void tab_materials_draw_slots_menu() {
 
 	if (ui_menu_button(tr("To Fill Layer"), "", ICON_SPHERE)) {
 		context_select_material(i);
-		layers_create_fill_layers(asset_selection_get(ASSET_TRAY_MATERIALS), UV_TYPE_UVMAP, mat4_nan(), -1);
+		layers_create_fill_layers(asset_selection_get(META_CATEGORY_MATERIAL), UV_TYPE_UVMAP, mat4_nan(), -1);
 	}
 
 	if (ui_menu_button(tr("Export"), "", ICON_EXPORT)) {
 		context_select_material(i);
-		box_export_show_material(asset_selection_get(ASSET_TRAY_MATERIALS));
+		box_export_show_material(asset_selection_get(META_CATEGORY_MATERIAL));
 	}
 
 	if (ui_menu_button(tr("Bake"), "", ICON_BAKE)) {
@@ -199,7 +198,7 @@ void tab_materials_draw_slots_menu() {
 	}
 
 	if (ui_menu_button(tr("Details..."), "", ICON_EDIT)) {
-		ui_asset_details_show(MC_MATERIAL, i);
+		ui_asset_details_show(META_CATEGORY_MATERIAL, i);
 	}
 
 	if (g_project->_->materials->length > 1 && ui_menu_button(tr("Delete"), "delete", ICON_DELETE)) {
@@ -256,15 +255,15 @@ void tab_materials_draw_slots(bool mini) {
 		return;
 	}
 
-	// Indices of the materials passing the tag filter (the mini view has no filter combo and shows all)
-	bool         tag_filter = !mini && ui_asset_tags_active(MC_MATERIAL);
-	i32_array_t *filtered   = asset_tray_filter(ASSET_TRAY_MATERIALS, NULL, !mini);
+	// The mini view has no filter combo
+	bool         tag_filter = !mini && ui_asset_tags_active(META_CATEGORY_MATERIAL);
+	i32_array_t *filtered   = asset_tray_filter(META_CATEGORY_MATERIAL, NULL, !mini);
 
 	bool drag_pos_set = false;
 	f32  uix          = 0.0;
 	f32  uiy          = 0.0;
 	i32  imgw_val     = math_floor(50 * a * UI_SCALE());
-	asset_tray_begin(ASSET_TRAY_MATERIALS, NULL, filtered);
+	asset_tray_begin(META_CATEGORY_MATERIAL, NULL, filtered);
 
 	for (i32 row = 0; row < math_floor(math_ceil(filtered->length / (float)num)); ++row) {
 		i32          mult = g_config->show_asset_names ? 2 : 1;
@@ -294,7 +293,6 @@ void tab_materials_draw_slots(bool mini) {
 			gpu_texture_t *img      = UI_SCALE() > 1 ? g_project->_->materials->buffer[i]->image : g_project->_->materials->buffer[i]->image_icon;
 			gpu_texture_t *img_full = g_project->_->materials->buffer[i]->image;
 
-			// Selection plate behind the icon, the ring follows after it
 			slot_material_t *material = g_project->_->materials->buffer[i];
 			uix                       = g_ui->_x;
 			uiy                       = g_ui->_y;
@@ -303,7 +301,7 @@ void tab_materials_draw_slots(bool mini) {
 			i32 cell_w                = 50 * a;
 			f32 frame_w               = mini ? g_ui->_w / (float)UI_SCALE() - 2 : cell_w + 2;
 			f32 frame_h               = mini ? g_ui->_w / (float)UI_SCALE() - 4 : cell_w + 2;
-			asset_tray_plate_draw(ASSET_TRAY_MATERIALS, material, uix, uiy, frame_x, frame_y, frame_w, frame_h);
+			asset_tray_plate_draw(META_CATEGORY_MATERIAL, material, uix, uiy, frame_x, frame_y, frame_w, frame_h);
 
 			// Draw material icon
 			i32 tile = UI_SCALE() > 1 ? 100 : 50;
@@ -319,7 +317,7 @@ void tab_materials_draw_slots(bool mini) {
 			                               ? ui_image(img, 0xffffffff, imgh)
 			                               : ui_sub_image(resource_get("icons.k"), 0xffffffff, imgh, tile, tile, tile, tile);
 			g_ui->image_scroll_align = true;
-			asset_tray_ring_draw(ASSET_TRAY_MATERIALS, material, uix, uiy, frame_x, frame_y, frame_w, frame_h);
+			asset_tray_ring_draw(META_CATEGORY_MATERIAL, material, uix, uiy, frame_x, frame_y, frame_w, frame_h);
 
 			if (state == UI_STATE_HOVERED && base_drag_material != NULL && !tag_filter) {
 				tab_materials_drag_pos = (mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
@@ -343,7 +341,7 @@ void tab_materials_draw_slots(bool mini) {
 			// Select material
 			if (state == UI_STATE_STARTED && g_ui->input_y > g_ui->_window_y) {
 				bool             can_drag;
-				slot_material_t *primary = asset_tray_press(ASSET_TRAY_MATERIALS, material, filtered, &can_drag);
+				slot_material_t *primary = asset_tray_press(META_CATEGORY_MATERIAL, material, filtered, &can_drag);
 				if (g_context->material != primary) {
 					context_set_material(primary);
 					if (g_context->tool == TOOL_TYPE_MATERIAL) {
@@ -364,7 +362,7 @@ void tab_materials_draw_slots(bool mini) {
 
 			// Context menu
 			if (g_ui->is_hovered && g_ui->input_released_r) {
-				asset_selection_context(ASSET_TRAY_MATERIALS, material);
+				asset_selection_context(META_CATEGORY_MATERIAL, material);
 				context_select_material(i);
 				_tab_materials_draw_slots = i;
 				ui_menu_draw(&tab_materials_draw_slots_menu, -1, -1);
@@ -409,7 +407,7 @@ void tab_materials_draw_slots(bool mini) {
 		ui_fill(imgw_val + 1, -2, 2, imgw_val + 4, g_theme->HIGHLIGHT_COL);
 	}
 
-	asset_tray_end(ASSET_TRAY_MATERIALS);
+	asset_tray_end(META_CATEGORY_MATERIAL);
 
 	if (!drag_pos_set) {
 		tab_materials_drag_pos = -1;
@@ -475,14 +473,14 @@ void tab_materials_draw_edit() {
 void tab_materials_draw_full(i32 *htab) {
 	if (ui_tab(htab, tr("Materials"), false, -1, false)) {
 		ui_begin_sticky();
-		ui_row(ui_asset_tray_row(MC_MATERIAL, 3, -64, 0, false));
+		ui_row(ui_asset_tray_row(META_CATEGORY_MATERIAL, 3, -64, 0, false));
 
 		tab_materials_button_new(tr("New"));
 		tab_materials_button_nodes();
 		if (ui_icon_button(tr("Edit"), ICON_EDIT, UI_ALIGN_CENTER)) {
 			ui_menu_draw(&tab_materials_draw_edit, -1, -1);
 		}
-		ui_asset_tags_filter(MC_MATERIAL);
+		ui_asset_tags_filter(META_CATEGORY_MATERIAL);
 
 		ui_end_sticky();
 		ui_separator(3, false);
@@ -501,7 +499,7 @@ void tab_materials_accept_material_drop(slot_material_t *material) {
 		return;
 	}
 
-	any_array_t *moving = asset_selection_drag_items(ASSET_TRAY_MATERIALS, material, true);
+	any_array_t *moving = asset_selection_drag_items(META_CATEGORY_MATERIAL, material, true);
 	asset_selection_reorder(g_project->_->materials, moving, tab_materials_drag_pos, &tab_meshes_on_material_reordered);
 }
 
