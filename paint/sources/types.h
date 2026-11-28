@@ -29,7 +29,7 @@ typedef struct slot_brush {
 	struct gpu_texture    *image_wave; // Stroke preview, generated at runtime
 	bool                   preview_ready;
 	i32                    id;
-	struct meta           *meta; // NULL = empty
+	struct meta           *meta;
 } slot_brush_t;
 
 typedef struct mesh_nodes {
@@ -113,7 +113,7 @@ typedef struct slot_font {
 	struct draw_font   *font;
 	char               *name;
 	char               *file;
-	struct meta        *meta; // NULL = empty
+	struct meta        *meta;
 } slot_font_t;
 
 typedef struct slot_sound {
@@ -122,7 +122,7 @@ typedef struct slot_sound {
 	sound_t            *sound;
 	char               *name;
 	char               *file;
-	struct meta        *meta; // NULL = empty
+	struct meta        *meta;
 } slot_sound_t;
 
 typedef struct config {
@@ -227,7 +227,7 @@ typedef struct slot_material {
 	bool                   paint_height;
 	bool                   paint_emis;
 	bool                   paint_subs;
-	struct meta           *meta; // NULL = empty
+	struct meta           *meta;
 } slot_material_t;
 
 typedef struct tab_draw {
@@ -620,12 +620,12 @@ typedef struct history_step {
 	i32                          merge_length;
 	i32                          undo_slots; // Undo layers written for this step
 	bool                         with_prev;  // Undone and redone together with the previous step
-	i32                          asset_category;  // Rename or Edit Details: meta_category_t of the item, found again by history_asset_index
-	i32                          asset_index;     // Index of the item in its category list when the step was made
-	void                        *asset_ref;       // The item (asset_t, slot_font_t, slot_sound_t, slot_material_t, slot_brush_t) when the step was made
-	char                        *asset_item_name; // Name the item has whenever the step is undone or redone
-	char                        *asset_name;      // Rename of a material or brush: the name on the other side of the step
-	meta_t                      *meta; // Edit of tags or bake keys: the metadata on the other side of the step. Material or brush slot removed by a step: its metadata
+	struct meta                 *meta;
+	meta_category_t              asset_category;
+	void                        *asset_ref;
+	i32                          asset_index;
+	char                        *asset_expected_name; // Name the item has whenever the step is undone or redone
+	char                        *asset_swap_name;
 } history_step_t;
 
 typedef struct logic_node {
@@ -743,7 +743,7 @@ typedef struct asset {
 	char          *name;
 	char          *file;
 	gpu_texture_t *image;
-	struct meta   *meta; // NULL = empty
+	struct meta   *meta;
 } asset_t;
 
 typedef struct packed_asset {
