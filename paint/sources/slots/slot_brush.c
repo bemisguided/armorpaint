@@ -27,16 +27,16 @@ char *slot_brush_unique_name(ui_node_canvas_t *self, char *name) {
 }
 
 bool slot_brush_rename(slot_brush_t *raw, char *name) {
-	while (name[0] == ' ') {
-		name++;
+	if (string_equals(name, "")) {
+		return false;
 	}
-	name = slot_brush_unique_name(raw->canvas, trim_end(name));
-	if (string_equals(name, "") || string_equals(name, raw->canvas->name)) {
+	name = slot_brush_unique_name(raw->canvas, name);
+	if (string_equals(name, raw->canvas->name)) {
 		return false;
 	}
 	char *prev        = raw->canvas->name;
 	raw->canvas->name = string_copy(name);
-	history_rename_asset(CANVAS_TYPE_BRUSH, raw, array_index_of(g_project->_->brushes, raw), prev);
+	history_rename_asset(META_CATEGORY_BRUSH, raw, array_index_of(g_project->_->brushes, raw), prev);
 	return true;
 }
 
