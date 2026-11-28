@@ -537,7 +537,7 @@ void box_export_show_mesh() {
 	ui_box_show_custom(&box_export_show_mesh_box, 420, 260, NULL, true, tr("Export"));
 }
 
-static any_array_t *_box_export_slots = NULL; // Materials or brushes, each exported under its own name when several
+static any_array_t *_box_export_slots = NULL;
 static char        *_box_export_folder;
 
 void box_export_show_material_export_on_next_frame(char *path) {
@@ -582,7 +582,6 @@ void box_export_show_material_box() {
 	}
 }
 
-// Several materials are exported into the picked folder, one file each
 void box_export_show_material(any_array_t *materials) {
 	_box_export_slots = materials;
 	ui_box_show_custom(&box_export_show_material_box, 400, 200, NULL, true, "");
@@ -629,7 +628,6 @@ void box_export_show_brush_box() {
 	}
 }
 
-// Several brushes are exported into the picked folder, one file each
 void box_export_show_brush(any_array_t *brushes) {
 	_box_export_slots = brushes;
 	ui_box_show_custom(&box_export_show_brush_box, 400, 200, NULL, true, "");
