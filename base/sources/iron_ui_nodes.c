@@ -41,6 +41,22 @@ bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
 int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
 
+char *(*ui_nodes_on_dot_label)(ui_node_t *)                      = NULL;
+int (*ui_nodes_on_dot_state)(ui_node_t *)                        = NULL;
+void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *)                = NULL;
+void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *)              = NULL;
+void (*ui_nodes_on_dot_label_double_click)(ui_node_t *)          = NULL;
+void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *)        = NULL;
+void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int) = NULL;
+
+static int    ui_dot_click_id      = -1;
+static double ui_dot_click_time    = 0.0;
+static bool   ui_dot_label_pressed = false;
+static int    ui_dot_edit_id       = -1;
+static bool   ui_dot_edit_pending  = false;
+static char  *ui_dot_edit_text     = NULL;
+static char  *ui_dot_edit_original = NULL;
+
 int ui_popup_x                                    = 0;
 int ui_popup_y                                    = 0;
 int ui_popup_w                                    = 0;
@@ -90,8 +106,17 @@ float UI_LINE_H() {
 	return current_nodes->ELEMENT_H * UI_NODES_SCALE();
 }
 
+static float UI_DOT_SIZE() {
+	return UI_LINE_H() * 0.7;
+}
+
+// Clear of the selection ring: ring (half the icon + 6), socket radius (6), gap (2)
+static float UI_DOT_STEM() {
+	return UI_DOT_SIZE() / 2.0 + 14.0 * UI_NODES_SCALE();
+}
+
 float UI_BUTTONS_H(ui_node_t *node) {
-	if (node->flags & UI_NODE_FLAG_COLLAPSED)
+	if (node->flags & (UI_NODE_FLAG_COLLAPSED | UI_NODE_FLAG_DOT))
 		return 0.0;
 	float h = 0.0;
 	for (int i = 0; i < node->buttons->length; ++i) {
@@ -114,7 +139,7 @@ float UI_BUTTONS_H(ui_node_t *node) {
 }
 
 float UI_OUTPUTS_H(ui_node_t *node, int length) {
-	if (node->flags & UI_NODE_FLAG_COLLAPSED)
+	if (node->flags & (UI_NODE_FLAG_COLLAPSED | UI_NODE_FLAG_DOT))
 		return 0.0;
 	float h = 0.0;
 	for (int i = 0; i < (length < 0 ? node->outputs->length : length); ++i) {
@@ -147,12 +172,16 @@ float UI_INPUTS_H(ui_node_canvas_t *canvas, ui_node_socket_t **sockets, int sock
 }
 
 float UI_NODE_H(ui_node_canvas_t *canvas, ui_node_t *node) {
+	if (node->flags & UI_NODE_FLAG_DOT)
+		return UI_DOT_SIZE();
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 1.2;
 	return UI_LINE_H() * 1.2 + UI_INPUTS_H(canvas, node->inputs->buffer, node->inputs->length, -1) + UI_OUTPUTS_H(node, -1) + UI_BUTTONS_H(node);
 }
 
 float UI_NODE_W(ui_node_t *node) {
+	if (node->flags & UI_NODE_FLAG_DOT)
+		return UI_DOT_SIZE() / 2.0 + UI_DOT_STEM();
 	return (node->width != 0 ? node->width : 140.0) * UI_NODES_SCALE();
 }
 
@@ -165,12 +194,16 @@ float UI_NODE_Y(ui_node_t *node) {
 }
 
 float UI_INPUT_Y(ui_node_canvas_t *canvas, ui_node_t *node, int pos) {
+	if (node->flags & UI_NODE_FLAG_DOT)
+		return UI_DOT_SIZE() / 2.0;
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 0.5;
 	return UI_LINE_H() * 1.62 + UI_INPUTS_H(canvas, node->inputs->buffer, node->inputs->length, pos);
 }
 
 float UI_OUTPUT_Y(ui_node_t *node, int pos) {
+	if (node->flags & UI_NODE_FLAG_DOT)
+		return UI_DOT_SIZE() / 2.0;
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 0.5;
 	return UI_LINE_H() * 1.62 + UI_OUTPUTS_H(node, pos);
@@ -293,6 +326,55 @@ void ui_draw_link(float x1, float y1, float x2, float y2, bool highlight) {
 		xa.buffer       = x;
 		ya.buffer       = y;
 		draw_cubic_bezier(&xa, &ya, 30, highlight ? 2.0 : 1.0);
+	}
+}
+
+void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color) {
+	ui_t *current = ui_get_current();
+	float px[49];
+	float py[49];
+	int   n = 1;
+	px[0]   = x1;
+	py[0]   = y1;
+	if (current->ops->theme->LINK_STYLE == UI_LINK_STYLE_CUBIC_BEZIER) {
+		float bx[] = {x1, x1 + fabs(x1 - x2) / 2.0, x2 - fabs(x1 - x2) / 2.0, x2};
+		float by[] = {y1, y1, y2, y2};
+		n          = 49;
+		for (int i = 1; i < n; ++i) {
+			float t = i / (float)(n - 1);
+			float u = 1.0 - t;
+			px[i]   = u * u * u * bx[0] + 3 * u * u * t * bx[1] + 3 * u * t * t * bx[2] + t * t * t * bx[3];
+			py[i]   = u * u * u * by[0] + 3 * u * u * t * by[1] + 3 * u * t * t * by[2] + t * t * t * by[3];
+		}
+	}
+	else {
+		px[1] = x2;
+		py[1] = y2;
+		n     = 2;
+	}
+	draw_set_color(color);
+	float dash = ui_p(6);
+	float gap  = ui_p(5);
+	float pos  = 0.0;
+	bool  on   = true;
+	for (int i = 0; i < n - 1; ++i) {
+		float dx  = px[i + 1] - px[i];
+		float dy  = py[i + 1] - py[i];
+		float len = sqrtf(dx * dx + dy * dy);
+		float at  = 0.0;
+		while (at < len) {
+			float part = (on ? dash : gap) - pos;
+			float end  = at + part < len ? at + part : len;
+			if (on) {
+				draw_line_aa(px[i] + dx * at / len, py[i] + dy * at / len, px[i] + dx * end / len, py[i] + dy * end / len, ui_p(1.5));
+			}
+			pos += end - at;
+			at = end;
+			if (pos >= (on ? dash : gap) - 0.001) {
+				pos = 0.0;
+				on  = !on;
+			}
+		}
 	}
 }
 
@@ -839,6 +921,230 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	current->input_started = current_nodes->_input_started;
 }
 
+static char *ui_dot_label(ui_node_t *node) {
+	char *text = ui_nodes_on_dot_label != NULL ? ui_nodes_on_dot_label(node) : NULL;
+	return text != NULL ? text : node->name;
+}
+
+static float ui_dot_ring_radius() {
+	return UI_DOT_SIZE() / 2.0 + ui_p(6);
+}
+
+void ui_node_dot_center(ui_node_t *node, float *x, float *y) {
+	*x = node->outputs->length > 0 ? UI_NODE_X(node) + UI_DOT_SIZE() / 2.0 : UI_NODE_X(node) + UI_NODE_W(node) - UI_DOT_SIZE() / 2.0;
+	*y = UI_NODE_Y(node) + UI_NODE_H(NULL, node) / 2.0;
+}
+
+static bool ui_dot_hit(ui_node_t *node) {
+	ui_t *current = ui_get_current();
+	float cx;
+	float cy;
+	ui_node_dot_center(node, &cx, &cy);
+	float dx = current->input_x - current->_window_x - cx;
+	float dy = current->input_y - current->_window_y - cy;
+	float r  = ui_dot_ring_radius();
+	return dx * dx + dy * dy <= r * r;
+}
+
+ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas) {
+	ui_t *current = ui_get_current();
+	for (int i = 0; i < canvas->nodes->length; ++i) {
+		ui_node_t *node = canvas->nodes->buffer[i];
+		if (!(node->flags & UI_NODE_FLAG_DOT) &&
+		    ui_input_in_rect(current->_window_x + UI_NODE_X(node), current->_window_y + UI_NODE_Y(node), UI_NODE_W(node), UI_NODE_H(canvas, node))) {
+			return node;
+		}
+	}
+	for (int i = 0; i < canvas->nodes->length; ++i) {
+		ui_node_t *node = canvas->nodes->buffer[i];
+		if ((node->flags & UI_NODE_FLAG_DOT) && ui_dot_hit(node)) {
+			return node;
+		}
+	}
+	return NULL;
+}
+
+static void ui_dot_label_rect(ui_node_t *node, char *text, float *x, float *y, float *w, float *h) {
+	ui_t *current = ui_get_current();
+	float cx;
+	float cy;
+	ui_node_dot_center(node, &cx, &cy);
+	*w = draw_string_width(current->ops->font, current->font_size, text);
+	*h = draw_font_height(current->ops->font, current->font_size);
+	*y = cy - *h / 2.0;
+	*x = node->outputs->length > 0 ? cx - ui_dot_ring_radius() - ui_p(1) - *w : cx + ui_dot_ring_radius() + ui_p(1);
+}
+
+void ui_nodes_dot_edit_label(ui_node_t *node) {
+	ui_dot_edit_id       = node->id;
+	ui_dot_edit_pending  = true;
+	ui_dot_edit_original = string_copy(ui_dot_label(node));
+	ui_dot_edit_text     = string_copy(ui_dot_edit_original);
+}
+
+static void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
+	int k = 0;
+	for (int i = 0; i < length; ++i) {
+		if (nodes[i]->flags & UI_NODE_FLAG_DOT) {
+			order[k++] = i;
+		}
+	}
+	for (int i = 0; i < length; ++i) {
+		if (!(nodes[i]->flags & UI_NODE_FLAG_DOT)) {
+			order[k++] = i;
+		}
+	}
+}
+
+static bool ui_regular_node_in_rect(ui_node_canvas_t *canvas, float x, float y, float w, float h) {
+	for (int i = 0; i < canvas->nodes->length; ++i) {
+		ui_node_t *n = canvas->nodes->buffer[i];
+		if (n->flags & UI_NODE_FLAG_DOT) {
+			continue;
+		}
+		if (UI_NODE_X(n) < x + w && UI_NODE_X(n) + UI_NODE_W(n) > x && UI_NODE_Y(n) < y + h && UI_NODE_Y(n) + UI_NODE_H(canvas, n) > y) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool ui_mouse_over_regular_node(ui_node_canvas_t *canvas) {
+	ui_t *current = ui_get_current();
+	return ui_regular_node_in_rect(canvas, current->input_x - current->_window_x, current->input_y - current->_window_y, 0.01, 0.01);
+}
+
+static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool overlay_pass) {
+	ui_t *current = ui_get_current();
+	float wx      = current->_window_x;
+	float wy      = current->_window_y;
+	float cx;
+	float cy;
+	ui_node_dot_center(node, &cx, &cy);
+	float r        = UI_DOT_SIZE() / 2.0;
+	bool  receiver = node->outputs->length > 0;
+	bool  editing  = ui_dot_edit_id == node->id;
+	bool  selected = ui_is_selected(node);
+	if (overlay_pass && editing) {
+		return;
+	}
+
+	ui_node_socket_t *soc   = receiver ? node->outputs->buffer[0] : node->inputs->length > 0 ? node->inputs->buffer[0] : NULL;
+	int               state = ui_nodes_on_dot_state != NULL ? ui_nodes_on_dot_state(node) : 0;
+	uint32_t          color = (state & UI_DOT_ERROR) ? 0xffd23c3c : soc != NULL ? soc->color : current->ops->theme->LABEL_COL;
+
+	char *text = ui_dot_label(node);
+	float lx;
+	float ly;
+	float lw;
+	float lh;
+	ui_dot_label_rect(node, text, &lx, &ly, &lw, &lh);
+	if (overlay_pass) {
+		float rr  = ui_dot_ring_radius();
+		float bx  = lx < cx - rr ? lx : cx - rr;
+		float bx2 = lx + lw > cx + rr ? lx + lw : cx + rr;
+		float by  = ly < cy - rr ? ly : cy - rr;
+		float by2 = ly + lh > cy + rr ? ly + lh : cy + rr;
+		if (UI_NODE_X(node) < bx) {
+			bx = UI_NODE_X(node);
+		}
+		if (UI_NODE_X(node) + UI_NODE_W(node) > bx2) {
+			bx2 = UI_NODE_X(node) + UI_NODE_W(node);
+		}
+		if (ui_regular_node_in_rect(canvas, bx, by, bx2 - bx, by2 - by)) {
+			return;
+		}
+	}
+	if (!editing) {
+		if (selected || (state & UI_DOT_PARTNER)) {
+			// Hides the selection lines under the label
+			draw_set_color(current->ops->theme->WINDOW_BG_COL);
+			draw_filled_rect(lx - ui_p(2), ly - ui_p(1), lw + ui_p(4), lh + ui_p(2));
+		}
+		draw_set_color((state & UI_DOT_ERROR) ? color : current->ops->theme->LABEL_COL);
+		draw_string(text, lx, ly);
+		if (!overlay_pass && current->input_enabled && current->input_started && ui_input_in_rect(wx + lx, wy + ly, lw, lh) &&
+		    !ui_mouse_over_regular_node(canvas)) {
+			ui_dot_label_pressed = true;
+			double now           = iron_time();
+			if (ui_dot_click_id == node->id && now - ui_dot_click_time < 0.4) {
+				ui_dot_click_id = -1;
+				if (ui_nodes_on_dot_label_double_click != NULL) {
+					ui_nodes_on_dot_label_double_click(node);
+				}
+			}
+			else {
+				ui_dot_click_id   = node->id;
+				ui_dot_click_time = now;
+			}
+		}
+	}
+
+	{
+		float sx = receiver ? UI_NODE_X(node) + UI_NODE_W(node) : UI_NODE_X(node);
+		float sy = cy;
+		draw_set_color(color);
+		draw_line_aa(receiver ? cx + r - ui_p(1.6) : cx, cy, sx, sy, ui_p(2.5));
+		if (soc != NULL) {
+			draw_set_color(soc->color);
+			draw_scaled_image(&ui_socket_image, sx - ui_p(6), sy - ui_p(6), ui_p(12), ui_p(12));
+		}
+	}
+
+	if (receiver) {
+		float ro = r;
+		float ri = r - ui_p(3.2);
+		int   n  = 16;
+		draw_set_color(color);
+		for (int i = 0; i < n; ++i) {
+			float a0 = -3.14159265f / 2.0f + 3.14159265f * i / n;
+			float a1 = -3.14159265f / 2.0f + 3.14159265f * (i + 1) / n;
+			draw_filled_triangle(cx + cosf(a0) * ro, cy + sinf(a0) * ro, cx + cosf(a1) * ro, cy + sinf(a1) * ro, cx + cosf(a0) * ri, cy + sinf(a0) * ri);
+			draw_filled_triangle(cx + cosf(a0) * ri, cy + sinf(a0) * ri, cx + cosf(a1) * ro, cy + sinf(a1) * ro, cx + cosf(a1) * ri, cy + sinf(a1) * ri);
+		}
+	}
+	else {
+		draw_set_color(color);
+		draw_filled_circle(cx, cy, r, 0);
+		draw_set_color(0xff141414);
+		draw_circle(cx, cy, r - ui_p(1.5), 0, ui_p(1.5));
+	}
+	if (selected || (state & UI_DOT_PARTNER)) {
+		draw_set_color(current->ops->theme->HIGHLIGHT_COL);
+		draw_circle(cx, cy, ui_dot_ring_radius() - ui_p(1), 0, selected ? ui_p(2) : ui_p(1.2));
+	}
+
+	if (editing && !overlay_pass) {
+		float _x    = current->_x;
+		float _y    = current->_y;
+		float _w    = current->_w;
+		float fw    = lw + ui_p(30) > ui_p(110) ? lw + ui_p(30) : ui_p(110);
+		current->_x = receiver ? lx + lw - fw : lx;
+		current->_y = cy - UI_ELEMENT_H() / 2.0;
+		current->_w = fw;
+		if (ui_dot_edit_pending) {
+			ui_dot_edit_pending = false;
+			ui_start_text_edit(&ui_dot_edit_text, UI_ALIGN_LEFT);
+		}
+		ui_text_input(&ui_dot_edit_text, "", UI_ALIGN_LEFT, true, false);
+		current->_x = _x;
+		current->_y = _y;
+		current->_w = _w;
+		if (current->text_selected_id != ui_widget_id(&ui_dot_edit_text, UI_ID_TEXT)) {
+			ui_dot_edit_id = -1;
+			if (strcmp(ui_dot_edit_text, ui_dot_edit_original) != 0 && ui_nodes_on_dot_label_edited != NULL) {
+				ui_nodes_on_dot_label_edited(node, ui_dot_edit_text);
+			}
+		}
+	}
+}
+
+static bool ui_node_culled(ui_node_canvas_t *canvas, ui_node_t *node) {
+	ui_t *current = ui_get_current();
+	return UI_NODE_X(node) > current->_window_w || UI_NODE_X(node) + UI_NODE_W(node) < 0 || UI_NODE_Y(node) > current->_window_h ||
+	       UI_NODE_Y(node) + UI_NODE_H(canvas, node) < 0;
+}
+
 bool ui_is_node_type_excluded(char *type) {
 	for (int i = 0; i < ui_nodes_exclude_remove->length; ++i) {
 		if (strcmp(ui_nodes_exclude_remove->buffer[i], type) == 0) {
@@ -867,6 +1173,11 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	current->input_enabled        = _input_enabled && ui_popup_commands == NULL;
 	ui_canvas_control_t *controls = ui_nodes_on_canvas_control != NULL ? ui_nodes_on_canvas_control() : ui_on_default_canvas_control();
 	ui_nodes_socket_released      = false;
+	ui_dot_label_pressed          = false;
+	if (ui_dot_edit_id != -1 && ui_get_node(canvas->nodes, ui_dot_edit_id) == NULL) {
+		ui_dot_edit_id = -1;
+		ui_deselect_text(current);
+	}
 
 	// Pan canvas
 	if (current->input_enabled && (controls->pan_x != 0.0 || controls->pan_y != 0.0)) {
@@ -935,6 +1246,9 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				float      ry     = wy + UI_NODE_Y(node) - UI_LINE_H() / 2;
 				float      rw     = UI_NODE_W(node) + UI_LINE_H();
 				float      rh     = node_h + UI_LINE_H();
+				if ((node->flags & UI_NODE_FLAG_DOT) && ui_mouse_over_regular_node(canvas)) {
+					continue;
+				}
 				if (ui_input_in_rect(rx, ry, rw, rh)) {
 					if (from == NULL && node->id != to->id) { // Snap to output
 						for (int k = 0; k < node->outputs->length; ++k) {
@@ -982,7 +1296,20 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		ui_draw_link(from_x - wx, from_y - wy, to_x - wx, to_y - wy, selected);
 	}
 
-	for (int i = 0; i < canvas->nodes->length; ++i) {
+	if (ui_nodes_on_dot_frame != NULL) {
+		ui_nodes_on_dot_frame(canvas);
+	}
+	// Dot nodes behind the regular nodes, the same order draws and takes input
+	static int *draw_order     = NULL;
+	static int  draw_order_cap = 0;
+	if (canvas->nodes->length > draw_order_cap) {
+		free(draw_order);
+		draw_order_cap = canvas->nodes->length * 2;
+		draw_order     = (int *)malloc(draw_order_cap * sizeof(int));
+	}
+	ui_node_draw_order(canvas->nodes->buffer, canvas->nodes->length, draw_order);
+	for (int oi = 0; oi < canvas->nodes->length; ++oi) {
+		int        i    = draw_order[oi];
 		ui_node_t *node = canvas->nodes->buffer[i];
 
 		// Cull
@@ -997,8 +1324,10 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		// Resize node
 		float node_h = UI_NODE_H(canvas, node);
 		float top_h  = UI_LINE_H() + UI_OUTPUTS_H(node, -1) + ui_p(5);
-		if (current->input_enabled && (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
-		                               ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
+		bool  is_dot = (node->flags & UI_NODE_FLAG_DOT) != 0;
+		if (!is_dot && current->input_enabled &&
+		    (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
+		     ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
 
 			iron_mouse_set_cursor(IRON_CURSOR_SIZEWE);
 			if (current->input_started) {
@@ -1007,8 +1336,9 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 
 		// Drag node
-		if (current->input_enabled && node_resize == NULL &&
-		    ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H())) {
+		bool grab = is_dot ? (ui_dot_hit(node) && !ui_mouse_over_regular_node(canvas))
+		                   : ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H());
+		if (current->input_enabled && node_resize == NULL && grab) {
 			if (current->input_started) {
 				if (current->is_shift_down || current->is_ctrl_down) {
 					// Add to selection or deselect
@@ -1035,7 +1365,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			}
 		}
 
-		if (current->input_started && !(node->flags & UI_NODE_FLAG_COLLAPSED) &&
+		if (current->input_started && !(node->flags & UI_NODE_FLAG_COLLAPSED) && !(is_dot && grab) && !(is_dot && ui_mouse_over_regular_node(canvas)) &&
 		    ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2, wy + UI_NODE_Y(node) - UI_LINE_H() / 2, UI_NODE_W(node) + UI_LINE_H(),
 		                     node_h + UI_LINE_H())) {
 			// Check sockets
@@ -1148,7 +1478,23 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			node->y = ui_nodes_snap(node->y) / UI_NODES_SCALE();
 		}
 
-		ui_node_draw(node, canvas);
+		if (is_dot) {
+			ui_node_draw_dot(canvas, node, false);
+		}
+		else {
+			ui_node_draw(node, canvas);
+		}
+	}
+
+	// Dot nodes not covered by a regular node are drawn again over the selection lines
+	if (ui_nodes_on_dot_overlay != NULL) {
+		ui_nodes_on_dot_overlay(canvas);
+	}
+	for (int i = 0; i < canvas->nodes->length; ++i) {
+		ui_node_t *node = canvas->nodes->buffer[i];
+		if ((node->flags & UI_NODE_FLAG_DOT) && (!ui_node_culled(canvas, node) || ui_is_selected(node))) {
+			ui_node_draw_dot(canvas, node, true);
+		}
 	}
 
 	if (ui_nodes_on_canvas_released != NULL && current->input_enabled && (current->input_released || current->input_released_r) && !ui_nodes_socket_released) {
@@ -1176,7 +1522,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			draw_set_color(0xffffffff);
 		}
 		if (current->input_enabled && current->input_started && !current->is_alt_down && current_nodes->link_drag_id == -1 && !current_nodes->nodes_drag &&
-		    !current->changed && ui_input_in_rect(current->_window_x, current->_window_y, current->_window_w, current->_window_h)) {
+		    !current->changed && !ui_dot_label_pressed && ui_input_in_rect(current->_window_x, current->_window_y, current->_window_w, current->_window_h)) {
 
 			if (ui_touch_control) {
 				ui_touch_drag = true;
@@ -1349,6 +1695,9 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				n->x += offset_x;
 				n->y += offset_y;
 				any_array_push(canvas->nodes, n);
+			}
+			if (ui_nodes_on_paste != NULL) {
+				ui_nodes_on_paste(canvas, paste_canvas->nodes->buffer, paste_canvas->nodes->length);
 			}
 			current_nodes->nodes_drag                = true;
 			current_nodes->nodes_selected_id->length = 0;
