@@ -832,7 +832,7 @@ static f32 bake_rays_id_hash(f32 a, f32 b) {
 }
 
 static u8 bake_rays_unorm(f32 f) {
-	return (u8)floorf(bake_rays_fmin(bake_rays_fmax(f, 0.0), 1.0) * 255.0);
+	return (u8)(bake_rays_fmin(bake_rays_fmax(f, 0.0), 1.0) * 255.0 + 0.5);
 }
 
 static void bake_rays_store(u8 *o, f32 r, f32 g, f32 b) {
@@ -1178,7 +1178,7 @@ static void bake_rays_blur() {
 					n++;
 				}
 			}
-			u8  v = (u8)(sum / n);
+			u8  v = (u8)((sum + n / 2) / n);
 			u8 *o = bake_rays_out + (y * w + x) * 4;
 			o[0] = o[1] = o[2] = v;
 		}
