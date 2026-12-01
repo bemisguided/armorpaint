@@ -1,5 +1,4 @@
 #include "iron_draw.h"
-#include "iron_system.h"
 #include "iron_ui.h"
 #include <math.h>
 #include <stdbool.h>
@@ -11,10 +10,7 @@ static float ui_stops_clamp(float pos) {
 	return pos > 1.0f ? 1.0f : pos;
 }
 
-// Stop under the mouse, -1 for none. Stops within radius (pixels along the bar) are candidates, the nearest ones (within
-// 1 px of the nearest) are tied. If the active stop is one of several tied stops the next tied stop is returned, so a
-// click on the same spot cycles through overlapping handles, else the tied stop with the highest index (drawn on top).
-static int ui_stops_hit(ui_stops_get_pos_t get_pos, void *data, int count, float mouse_x, float bar_x, float bar_w, float radius, int active) {
+static int ui_stops_hit(float (*get_pos)(void *, int), void *data, int count, float mouse_x, float bar_x, float bar_w, float radius, int active) {
 	float nearest = radius + 1.0f;
 	for (int i = 0; i < count; ++i) {
 		float d = fabsf(bar_x + ui_stops_clamp(get_pos(data, i)) * bar_w - mouse_x);
@@ -27,7 +23,7 @@ static int ui_stops_hit(ui_stops_get_pos_t get_pos, void *data, int count, float
 	}
 	int  tied_count  = 0;
 	int  last_tied   = -1;
-	int  next_tied   = -1; // First tied stop after active
+	int  next_tied   = -1;
 	int  first_tied  = -1;
 	bool active_tied = false;
 	for (int i = 0; i < count; ++i) {
@@ -47,6 +43,7 @@ static int ui_stops_hit(ui_stops_get_pos_t get_pos, void *data, int count, float
 			next_tied = i;
 		}
 	}
+	// Repeated clicks on overlapping handles cycle through them
 	if (active_tied) {
 		if (tied_count == 1) {
 			return active;
@@ -56,27 +53,6 @@ static int ui_stops_hit(ui_stops_get_pos_t get_pos, void *data, int count, float
 	return last_tied;
 }
 
-// Active index after stop removed was deleted, count_after stops are left
-int ui_stops_after_remove(int active, int removed, int count_after) {
-	if (active > removed) {
-		active--;
-	}
-	if (active >= count_after) {
-		active = count_after - 1;
-	}
-	return active < 0 ? 0 : active;
-}
-
-bool ui_stops_can_add(int count, int max_count) {
-	return count < max_count;
-}
-
-bool ui_stops_can_remove(int count, int min_count) {
-	return count > min_count;
-}
-
-// Marker geometry: every size derives from marker_h (the handle row, it includes UI scale and node zoom) and snaps to
-// whole pixels, so the drawing and the hit test (ui_stops_pin_extent) agree.
 static int ui_stops_round(float v) {
 	return (int)floorf(v + 0.5f);
 }
@@ -85,15 +61,12 @@ static int ui_stops_clamp_int(int v, int lo, int hi) {
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
-// Width of the marker box, odd so it is centred on one pixel column
 static int ui_stops_pin_w(float marker_h) {
 	int w = ui_stops_round(0.8f * marker_h);
 	return w % 2 == 0 ? w + 1 : w;
 }
 
-// Black outline and grey frame of the marker box in pixels, both inside the silhouette (ui_stops_pin_w wide). The frame
-// shrinks first when the fill would get less than 3 px (1 px at pin_w 3, no outline at pin_w 1).
-void ui_stops_pin_rings(float marker_h, int *outline, int *frame) { // Fork only: not static, Levels uses it
+void ui_stops_pin_rings(float marker_h, int *outline, int *frame) {
 	*outline = ui_stops_clamp_int(ui_stops_round(0.075f * marker_h), 1, 8);
 	*frame   = *outline;
 	int w    = ui_stops_pin_w(marker_h);
@@ -106,15 +79,11 @@ void ui_stops_pin_rings(float marker_h, int *outline, int *frame) { // Fork only
 	}
 }
 
-// How far a marker reaches sideways past its position (half the silhouette). The consumer insets bar and track by it on
-// both sides, so the markers at 0 and 1 stay inside the control.
 int ui_stops_pin_extent(float marker_h) {
 	return (int)ceilf((float)ui_stops_pin_w(marker_h) * 0.5f);
 }
 
-// Stop at the end of the bar (the lowest position for the left end, the highest for the right end, on a tie the higher
-// index, the one drawn on top), -1 without stops. A press on the margin next to an end marker selects it.
-static int ui_stops_end(ui_stops_get_pos_t get_pos, void *data, int count, bool right) {
+static int ui_stops_end(float (*get_pos)(void *, int), void *data, int count, bool right) {
 	int   best     = -1;
 	float best_pos = 0.0f;
 	for (int i = 0; i < count; ++i) {
@@ -144,8 +113,6 @@ typedef struct ui_stops_colors {
 	uint32_t roof_active;
 } ui_stops_colors_t;
 
-// Marker colours from the theme (bg_col: node background, text_col: text colour), so they keep their contrast in every
-// theme: black outline, a frame between text and background colour, the inactive roof as the frame, the active roof bright.
 static void ui_stops_pin_colors(uint32_t bg_col, uint32_t text_col, ui_stops_colors_t *colors) {
 	colors->outline     = 0xff000000;
 	colors->frame       = ui_stops_mix(text_col, bg_col, 0.55f);
@@ -153,17 +120,15 @@ static void ui_stops_pin_colors(uint32_t bg_col, uint32_t text_col, ui_stops_col
 	colors->roof_active = ui_stops_mix(text_col, bg_col, 0.10f);
 }
 
-// A marker is a house like Blender's color ramp handle: a roof over a box with the stop colour. Geometry and colours are
-// the same for all markers of a control.
 typedef struct ui_stops_house {
-	bool              flipped; // Fork only: the house is mirrored about the roof tip y, it extends up from it (handles on top of a bar)
-	float             w; // Silhouette width, odd
+	bool              flipped; // Fork only: mirrored about the roof tip y, the house extends up from it
+	float             w;
 	float             half;
-	float             roof; // Height of the 45 degree roof
+	float             roof;
 	float             box_h;
-	float             d;     // Outline
-	float             g;     // Frame
-	float             inset; // Vertical room of the roof outline at the apex
+	float             d;
+	float             g;
+	float             inset;
 	ui_stops_colors_t colors;
 } ui_stops_house_t;
 
@@ -179,16 +144,15 @@ static void ui_stops_house_init(ui_stops_house_t *h, float marker_h) {
 	h->d     = (float)outline;
 	h->g     = (float)frame;
 	h->inset = 1.4142f * h->d;
-	if (h->inset > h->roof - 1.0f) { // Keep a roof of at least 1 px at the smallest sizes
+	if (h->inset > h->roof - 1.0f) {
 		h->inset = h->roof > 1.0f ? h->roof - 1.0f : 0.0f;
 	}
 }
 
-// The box: black outline, grey frame on all four sides, then the stop colour. cx: pixel centre of the position, y: bar bottom.
 static void ui_stops_draw_box(const ui_stops_house_t *h, float cx, float y, uint32_t fill) {
 	float left = cx - h->half;
 	float top  = y + h->roof;
-#define UI_STOPS_FY(ty, rh) (h->flipped ? 2.0f * y - (ty) - (rh) : (ty)) // Fork only: rect of the normal house mirrored about y
+#define UI_STOPS_FY(ty, rh) (h->flipped ? 2.0f * y - (ty) - (rh) : (ty))
 	draw_set_color(h->colors.outline);
 	draw_filled_rect(left, UI_STOPS_FY(top, h->box_h), h->w, h->box_h);
 	draw_set_color(h->colors.frame);
@@ -198,11 +162,10 @@ static void ui_stops_draw_box(const ui_stops_house_t *h, float cx, float y, uint
 #undef UI_STOPS_FY
 }
 
-// The roof: black outline over a grey roof, the select grey when active. It lies in the rows above the box.
 static void ui_stops_draw_roof(const ui_stops_house_t *h, float cx, float y, bool active) {
 	float left = cx - h->half;
 	float top  = y + h->roof;
-#define UI_STOPS_PY(py) (h->flipped ? 2.0f * y - (py) : (py)) // Fork only: point mirrored about y
+#define UI_STOPS_PY(py) (h->flipped ? 2.0f * y - (py) : (py))
 	draw_set_color(h->colors.outline);
 	draw_filled_triangle(cx, y, left, UI_STOPS_PY(top), cx + h->half, UI_STOPS_PY(top));
 	draw_set_color(active ? h->colors.roof_active : h->colors.roof);
@@ -210,8 +173,6 @@ static void ui_stops_draw_roof(const ui_stops_house_t *h, float cx, float y, boo
 #undef UI_STOPS_PY
 }
 
-// Position line across the bar at a stop: 1 px wide at ordinary sizes, dashes alternating light and dark (readable on any
-// bar colour), dimmer when inactive. These colours sit on the bar content, not on the node background: fixed, not themed.
 static void ui_stops_draw_line(float cx, float y, float bar_h, float marker_h, bool active) {
 	int      line_w = ui_stops_clamp_int(ui_stops_round(0.035f * marker_h), 1, 8);
 	int      dash   = ui_stops_clamp_int(ui_stops_round(0.14f * marker_h), 2, 4);
@@ -227,14 +188,12 @@ static void ui_stops_draw_line(float cx, float y, float bar_h, float marker_h, b
 	}
 }
 
-// Pixel column of a position, snapped to the pixel grid and kept inside the track
 static float ui_stops_snap_x(float x, float w, float pos) {
 	float col  = floorf(x + ui_stops_clamp(pos) * w);
 	float last = ceilf(x + w) - 1.0f;
 	return (col > last ? last : col) + 0.5f;
 }
 
-// Drawing order: every stop except the active one, then the active one (on top)
 static int ui_stops_draw_order(int k, int n, int active) {
 	if (k == n - 1) {
 		return active;
@@ -242,9 +201,6 @@ static int ui_stops_draw_order(int k, int n, int active) {
 	return k < active ? k : k + 1;
 }
 
-// Position lines, then all boxes, then all roofs: the roofs are the only triangles, so the draw batch switches the pipeline
-// once for the whole control. The roof rows lie above the box rows and the lines above both, so nothing overlaps between
-// the passes and the picture is that of drawing one marker after the other.
 static void ui_stops_draw(const ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *l) {
 	int n = ops->count(data);
 	if (n <= 0) {
@@ -252,14 +208,14 @@ static void ui_stops_draw(const ui_stops_t *s, const ui_stops_ops_t *ops, void *
 	}
 	ui_stops_house_t h;
 	ui_stops_house_init(&h, l->marker_h);
-	h.flipped    = ops->flipped; // Fork only
+	h.flipped    = ops->flipped;
 	float line_y = floorf(l->y); // Whole pixels: the triangles are not truncated like the rects
-	float pin_y  = floorf(ops->flipped ? l->y : l->y + l->bar_h); // The roof tips touch the bar: its bottom, its top when flipped
+	float pin_y  = floorf(ops->flipped ? l->y : l->y + l->bar_h);
 	for (int k = 0; k < n; ++k) {
 		int i = ui_stops_draw_order(k, n, s->active);
 		ui_stops_draw_line(ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), line_y, l->bar_h, l->marker_h, i == s->active);
 	}
-	ui_stops_house_t dim = h; // Fork only: the house of a stop the consumer holds fixed (a linked value) is dimmed towards the background
+	ui_stops_house_t dim = h; // Fork only: a locked stop is dimmed towards the background
 	uint32_t         bg  = (uint32_t)ui_get_current()->ops->theme->WINDOW_BG_COL;
 	dim.colors.outline   = ui_stops_mix(h.colors.outline, bg, 0.5f);
 	dim.colors.frame     = ui_stops_mix(h.colors.frame, bg, 0.6f);
@@ -278,11 +234,6 @@ static void ui_stops_draw(const ui_stops_t *s, const ui_stops_ops_t *ops, void *
 	draw_set_color(0xffffffff);
 }
 
-// One frame of the control. The layout is the track (the consumer insets its bar by ui_stops_pin_extent(marker_h) on both
-// sides, so the markers at 0 and 1 stay inside), the bar_h tall bar, the marker_h tall row of markers below it and the hit_h
-// tall click zone (at least marker_h); a press counts within the track plus the pin extent. A press on a handle selects it
-// and starts a drag, a press on the bar adds a stop there and drags it, a press on the margin
-// beside the track selects the end stop (it never adds one).
 int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout) {
 	ui_t *ui    = ui_get_current();
 	int   flags = 0;
@@ -309,7 +260,7 @@ int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const 
 
 	bool can_start = ui->enabled && ui->input_enabled && ui->input_started && !s->drag &&
 	                 (ui->current_window == NULL || ui_input_in_rect(ui->_window_x, ui->_window_y, ui->_window_w, ui->_window_h));
-	float zone_top = ops->flipped ? y - hit_h : y; // Fork only: the press zone is the bar and the hit_h tall row of handles (above the bar when flipped)
+	float zone_top = ops->flipped ? y - hit_h : y; // Fork only: the handle row is above the bar when flipped
 	float zone_end = ops->flipped ? y + bar_h : y + bar_h + hit_h;
 	if (can_start && mx >= x - extent && mx <= x + w + extent && my >= zone_top && my < zone_end) {
 		flags |= UI_STOPS_CONSUMED;
@@ -335,7 +286,7 @@ int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const 
 			s->moved  = false;
 			s->grab   = ui_stops_clamp(ops->get_pos(data, hit)) - (mx - x) / w;
 		}
-		else if (in_bar && !margin && ui_stops_can_add(n, ops->max_count)) {
+		else if (in_bar && !margin) {
 			int added = ops->add(data, ui_stops_clamp((mx - x) / w));
 			if (added >= 0) {
 				s->active = added;
@@ -352,7 +303,7 @@ int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const 
 	if (s->drag) {
 		if (ui->input_down) {
 			float pos = ui_stops_clamp((mx - x) / w + s->grab);
-			if (fabsf(pos - ui_stops_clamp(ops->get_pos(data, s->active))) > 1e-6f) { // A press without movement changes nothing
+			if (fabsf(pos - ui_stops_clamp(ops->get_pos(data, s->active))) > 1e-6f) {
 				ops->set_pos(data, s->active, pos);
 				s->moved = true;
 			}
