@@ -663,45 +663,36 @@ int             ui_next_link_id(ui_node_link_array_t *links);
 ui_node_t      *ui_get_node(ui_node_array_t *nodes, int id);
 int             ui_next_node_id(ui_node_array_t *nodes);
 
-// Stops control: handles on a 0..1 bar that are selected, dragged and added (iron_ui_stops.c).
-// The consumer owns the data (through ui_stops_ops_t) and draws the bar, the control draws the handles.
-#define UI_STOPS_CHANGED  1 // Data changed (ui->changed is set as well)
-#define UI_STOPS_SELECTED 2 // Active stop changed
-#define UI_STOPS_CONSUMED 4 // The press was used, the caller should not pass it on
+#define UI_STOPS_CHANGED  1
+#define UI_STOPS_SELECTED 2
+#define UI_STOPS_CONSUMED 4
 
 typedef struct ui_stops {
-	int   active; // Index of the active stop
-	bool  drag;   // The active stop is held
-	bool  moved;  // The drag moved the stop
-	float grab;   // Stop position minus mouse position at the press
+	int   active;
+	bool  drag;
+	bool  moved;
+	float grab;
 } ui_stops_t;
-
-typedef float (*ui_stops_get_pos_t)(void *data, int i);
 
 typedef struct ui_stops_ops {
 	int (*count)(void *data);
-	ui_stops_get_pos_t get_pos;
+	float (*get_pos)(void *data, int i);
 	void (*set_pos)(void *data, int i, float pos);
-	int (*add)(void *data, float pos);   // Inserts a stop and returns its index, or -1
-	uint32_t (*fill)(void *data, int i); // Colour of the handle of a stop
-	bool (*is_locked)(void *data, int i); // Optional (NULL: no stop is locked): a locked stop can be selected but not dragged, it is drawn dimmed
-	int max_count;
-	bool flipped; // The handles sit ABOVE the bar (houses with the roof pointing down, their tip on the top edge of the bar, ui_stops_draw_pin_flipped): the press zone is the hit_h tall row above the bar
+	int (*add)(void *data, float pos);
+	uint32_t (*fill)(void *data, int i);
+	bool (*is_locked)(void *data, int i); // Fork only, optional: a locked stop is selected but not dragged, drawn dimmed
+	bool flipped;                         // Fork only: the handles sit above the bar, roofs pointing down
 } ui_stops_ops_t;
 
-// The track and its rows in window coordinates
 typedef struct ui_stops_layout {
-	float x; // Track, the consumer insets it by ui_stops_pin_extent(marker_h) on both sides
-	float y; // Top of the bar
+	float x;
+	float y;
 	float w;
-	float bar_h; // Height of the bar, the handles are drawn in the marker_h tall row below it
+	float bar_h;
 	float marker_h;
-	float hit_h; // Click zone of the handles, at least marker_h
+	float hit_h;
 } ui_stops_layout_t;
 
-int  ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
-int  ui_stops_pin_extent(float marker_h);
-int  ui_stops_after_remove(int active, int removed, int count_after);
-bool ui_stops_can_add(int count, int max_count);
-bool ui_stops_can_remove(int count, int min_count);
+int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
+int ui_stops_pin_extent(float marker_h);
 void ui_stops_pin_rings(float marker_h, int *outline, int *frame); // Fork only: Levels lays out its histogram frame with it

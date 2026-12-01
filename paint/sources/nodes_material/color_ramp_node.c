@@ -142,14 +142,13 @@ char *color_ramp_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 	return string_tmp("%s.w", store_var);
 }
 
-// Stops control of the node: the ramp data and its interpolation, positions are buffer[i * 5 + 4]
 typedef struct color_ramp_stops {
 	f32_array_t *vals;
 	i32          interp;
 } color_ramp_stops_t;
 
 #define COLOR_RAMP_MIN_STOPS 1
-// Blender's limit (MAXCOLORBAND): + adds nothing and is greyed at it. A file with more stops still loads and draws all of them.
+// Blender's limit
 #define COLOR_RAMP_MAX_STOPS 32
 
 static i32 color_ramp_stops_count(void *data) {
@@ -164,7 +163,6 @@ static void color_ramp_stops_set_pos(void *data, i32 i, f32 pos) {
 	((color_ramp_stops_t *)data)->vals->buffer[i * 5 + 4] = pos;
 }
 
-// Adds a stop at pos with the colour and alpha the ramp has there, returns its index or -1
 static i32 color_ramp_stops_add(void *data, f32 pos) {
 	color_ramp_stops_t *ramp = data;
 	i32                 len  = (i32)(ramp->vals->length / 5);
@@ -195,12 +193,19 @@ static void color_ramp_stops_remove(void *data, i32 i) {
 	vals->length -= 5;
 }
 
+static bool color_ramp_stops_can_add(i32 count) {
+	return count < COLOR_RAMP_MAX_STOPS;
+}
+
+static bool color_ramp_stops_can_remove(i32 count) {
+	return count > COLOR_RAMP_MIN_STOPS;
+}
+
 static u32 color_ramp_stops_fill(void *data, i32 i) {
 	f32_array_t *vals = ((color_ramp_stops_t *)data)->vals;
 	return color_from_floats(vals->buffer[i * 5 + 0], vals->buffer[i * 5 + 1], vals->buffer[i * 5 + 2], 1.0);
 }
 
-// Rank of stop i in position order (0 is the lowest position, equal positions keep their order, like color_ramp_sort)
 static i32 color_ramp_stops_rank(color_ramp_stops_t *ramp, i32 i) {
 	i32 len  = (i32)(ramp->vals->length / 5);
 	f32 pos  = ramp->vals->buffer[i * 5 + 4];
@@ -214,7 +219,6 @@ static i32 color_ramp_stops_rank(color_ramp_stops_t *ramp, i32 i) {
 	return rank;
 }
 
-// Stop of a rank in position order
 static i32 color_ramp_stops_at_rank(color_ramp_stops_t *ramp, i32 rank) {
 	i32 len = (i32)(ramp->vals->length / 5);
 	i32 sorted[len > 0 ? len : 1];
@@ -224,35 +228,31 @@ static i32 color_ramp_stops_at_rank(color_ramp_stops_t *ramp, i32 rank) {
 	return sorted[rank < 0 ? 0 : (rank > len - 1 ? len - 1 : rank)];
 }
 
-// Position of the stop the + button adds, as in Blender's color ramp: the middle between the active stop and the stop before
-// it in position order (the one after it for the first stop), 0.5 for fewer than two stops
 static f32 color_ramp_stops_add_pos(color_ramp_stops_t *ramp, i32 active) {
 	i32 len = (i32)(ramp->vals->length / 5);
 	if (len < 2) {
 		return 0.5f;
 	}
-	active     = active < 0 ? 0 : (active > len - 1 ? len - 1 : active);
-	i32 rank   = color_ramp_stops_rank(ramp, active);
+	active   = active < 0 ? 0 : (active > len - 1 ? len - 1 : active);
+	i32 rank = color_ramp_stops_rank(ramp, active);
+	// As in Blender: halfway to the stop before, the stop after for the first one
 	i32 other  = color_ramp_stops_at_rank(ramp, rank > 0 ? rank - 1 : 1);
 	f32 middle = (ramp->vals->buffer[active * 5 + 4] + ramp->vals->buffer[other * 5 + 4]) * 0.5f;
 	return middle < 0.0f ? 0.0f : (middle > 1.0f ? 1.0f : middle);
 }
 
-static const ui_stops_ops_t color_ramp_stops_ops = {.count     = color_ramp_stops_count,
-                                                    .get_pos   = color_ramp_stops_get_pos,
-                                                    .set_pos   = color_ramp_stops_set_pos,
-                                                    .add       = color_ramp_stops_add,
-                                                    .fill      = color_ramp_stops_fill,
-                                                    .max_count = COLOR_RAMP_MAX_STOPS};
+static const ui_stops_ops_t color_ramp_stops_ops = {.count   = color_ramp_stops_count,
+                                                    .get_pos = color_ramp_stops_get_pos,
+                                                    .set_pos = color_ramp_stops_set_pos,
+                                                    .add     = color_ramp_stops_add,
+                                                    .fill    = color_ramp_stops_fill};
 
-// Two quick releases inside the selected node open its 2D view (ui_nodes.c); a handle press or a click on a button of this node must not count.
+// A press on these controls must not count toward the node double click that opens the 2D view
 static void color_ramp_node_clear_double_click(ui_nodes_t *nodes) {
 	nodes->_input_started  = false;
 	g_context->select_time = 0;
 }
 
-// A press or release over the next element counts as a click on this node's controls, also when the control is greyed (a greyed
-// control returns false, so its own result cannot clear the timer)
 static void color_ramp_node_clear_double_click_over_element(ui_nodes_t *nodes) {
 	if (!(g_ui->input_started || g_ui->input_released) || !g_ui->input_enabled) {
 		return;
@@ -260,6 +260,19 @@ static void color_ramp_node_clear_double_click_over_element(ui_nodes_t *nodes) {
 	if (g_ui->input_x >= g_ui->_window_x + g_ui->_x && g_ui->input_x < g_ui->_window_x + g_ui->_x + g_ui->_w && g_ui->input_y >= g_ui->_window_y + g_ui->_y &&
 	    g_ui->input_y < g_ui->_window_y + g_ui->_y + UI_ELEMENT_H()) {
 		color_ramp_node_clear_double_click(nodes);
+	}
+}
+
+// A typed value not yet submitted belongs to the stop that was active
+static void color_ramp_node_cancel_text_edit(ui_nodes_editor_state_t *state) {
+	ui_id_t ids[] = {ui_widget_id(&state->x, UI_ID_SLIDER), ui_widget_id(&state->index[0], UI_ID_SLIDER)};
+	for (i32 i = 0; i < 2; i++) {
+		if (g_ui->text_selected_id == ids[i]) {
+			ui_deselect_text(g_ui);
+		}
+		if (g_ui->submit_text_id == ids[i]) {
+			g_ui->submit_text_id = 0;
+		}
 	}
 }
 
@@ -275,6 +288,9 @@ void nodes_material_color_ramp_button(i32 node_id) {
 	i32                      len    = (i32)(vals->length / 5);
 	i32                      interp = but->data->buffer[0];
 
+	// Saved nodes keep the height of older versions
+	but->height = 5.0f;
+
 	// Sort stops by position for preview
 	i32 sorted[len > 0 ? len : 1];
 	for (i32 i = 0; i < len; i++)
@@ -283,10 +299,10 @@ void nodes_material_color_ramp_button(i32 node_id) {
 
 	// Gradient preview
 	f32 bar_h    = UI_LINE_H() - 2 * UI_NODES_SCALE();
-	f32 marker_h = UI_LINE_H() * 0.5f;                 // Drawn handle row
-	f32 hit_h    = UI_LINE_H() * 0.7f;                 // Click zone of the handles, larger than the drawn handle
-	f32 gap_h    = UI_LINE_H() * 0.3f;                 // Space between the handles and the controls below
-	f32 extent   = (f32)ui_stops_pin_extent(marker_h); // Bar and track are inset so the handles at 0 and 1 stay in the node
+	f32 marker_h = UI_LINE_H() * 0.5f;
+	f32 hit_h    = UI_LINE_H() * 0.7f;
+	f32 gap_h    = UI_LINE_H() * 0.3f;
+	f32 extent   = (f32)ui_stops_pin_extent(marker_h);
 	f32 inset    = extent / UI_NODES_SCALE();
 	f32 bar_w    = sw - 2 * inset;
 	i32 slices   = 64;
@@ -298,20 +314,22 @@ void nodes_material_color_ramp_button(i32 node_id) {
 		}
 		i32 col     = color_from_floats(r, g, b, 1.0);
 		f32 slice_w = bar_w / (f32)slices + 1.0f / UI_NODES_SCALE();
-		ui_fill(inset + t * bar_w, 0, slice_w, bar_h / UI_SCALE(), col);
+		ui_fill(inset + t * bar_w, 0, slice_w, bar_h / UI_NODES_SCALE(), col);
 	}
 
-	// Handles below the bar: select, drag, add on the bar
 	color_ramp_stops_t ramp   = {.vals = vals, .interp = interp};
 	ui_stops_layout_t  layout = {.x = g_ui->_x + extent, .y = g_ui->_y, .w = g_ui->_w - 2 * extent, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
 	i32                hit    = ui_stops_update(&state->stops, &color_ramp_stops_ops, &ramp, &layout);
 	if (hit & UI_STOPS_CONSUMED) {
 		color_ramp_node_clear_double_click(nodes);
 	}
+	if (hit & (UI_STOPS_SELECTED | UI_STOPS_CHANGED)) {
+		color_ramp_node_cancel_text_edit(state);
+	}
 	g_ui->_y += UI_LINE_H() + marker_h + gap_h;
 
 	// Edit controls
-	f32_array_t *row = f32_array_create_from_raw_tmp(
+	f32_array_t *row = f32_array_create_from_raw(
 	    (f32[]){
 	        1 / 4.0,
 	        1 / 4.0,
@@ -320,30 +338,27 @@ void nodes_material_color_ramp_button(i32 node_id) {
 	    3);
 	ui_row(row);
 	bool enabled  = g_ui->enabled;
-	g_ui->enabled = enabled && ui_stops_can_add(color_ramp_stops_count(&ramp), COLOR_RAMP_MAX_STOPS);
+	g_ui->enabled = enabled && color_ramp_stops_can_add(color_ramp_stops_count(&ramp));
 	color_ramp_node_clear_double_click_over_element(nodes);
 	bool add_stop = ui_button("+", UI_ALIGN_CENTER, "");
 	if (g_ui->is_hovered) {
 		ui_tooltip(tr("Add color stop"));
 	}
 	g_ui->enabled = enabled;
-	if (add_stop) {
-		i32 added = color_ramp_stops_add(&ramp, color_ramp_stops_add_pos(&ramp, state->stops.active));
-		if (added >= 0) {
-			state->stops.active = added;
-		}
+	if (add_stop && color_ramp_stops_can_add(color_ramp_stops_count(&ramp))) {
+		state->stops.active = color_ramp_stops_add(&ramp, color_ramp_stops_add_pos(&ramp, state->stops.active));
+		color_ramp_node_cancel_text_edit(state);
 	}
-	g_ui->enabled = enabled && ui_stops_can_remove(color_ramp_stops_count(&ramp), COLOR_RAMP_MIN_STOPS);
+	g_ui->enabled = enabled && color_ramp_stops_can_remove(color_ramp_stops_count(&ramp));
 	color_ramp_node_clear_double_click_over_element(nodes);
 	bool delete_stop = ui_button("-", UI_ALIGN_CENTER, "");
 	if (g_ui->is_hovered) {
 		ui_tooltip(tr("Delete active color stop"));
 	}
 	g_ui->enabled = enabled;
-	if (delete_stop && ui_stops_can_remove(color_ramp_stops_count(&ramp), COLOR_RAMP_MIN_STOPS)) {
-		i32 active = state->stops.active;
-		color_ramp_stops_remove(&ramp, active);
-		state->stops.active = ui_stops_after_remove(active, active, color_ramp_stops_count(&ramp));
+	if (delete_stop && color_ramp_stops_can_remove(color_ramp_stops_count(&ramp))) {
+		color_ramp_stops_remove(&ramp, state->stops.active);
+		color_ramp_node_cancel_text_edit(state);
 	}
 	state->interp                     = but->data->buffer[0];
 	string_array_t *interpolate_combo = any_array_create_from_raw_tmp(
@@ -359,7 +374,6 @@ void nodes_material_color_ramp_button(i32 node_id) {
 		return; // An empty ramp from a file: only + can do something
 	}
 
-	// Active stop: position and colour
 	f32_array_t *row2 = f32_array_create_from_raw_tmp(
 	    (f32[]){
 	        3 / 4.0,
@@ -387,7 +401,6 @@ void nodes_material_color_ramp_button(i32 node_id) {
 		ui_nodes_rgba_popup(&state->color_state, vals->buffer + i * 5, math_floor(rx), math_floor(ry + UI_ELEMENT_H()));
 	}
 
-	// Active stop by number in position order: < n >. Choosing a stop is not an edit (no undo step, no recompile).
 	f32_array_t *row3 = f32_array_create_from_raw_tmp(
 	    (f32[]){
 	        1 / 5.0,
@@ -396,6 +409,7 @@ void nodes_material_color_ramp_button(i32 node_id) {
 	    },
 	    3);
 	ui_row(row3);
+	// Choosing a stop is not an edit: no undo step, no recompile
 	bool changed  = g_ui->changed;
 	i32  rank     = color_ramp_stops_rank(&ramp, i);
 	g_ui->enabled = enabled && rank > 0;
@@ -425,10 +439,11 @@ void nodes_material_color_ramp_button(i32 node_id) {
 	}
 	g_ui->enabled = enabled;
 	g_ui->changed = changed;
-	i32 target    = previous ? rank - 1 : (next ? rank + 1 : typed_rank);
+	i32 target    = previous ? typed_rank - 1 : (next ? typed_rank + 1 : typed_rank);
 	target        = target < 0 ? 0 : (target > count - 1 ? count - 1 : target);
 	if (target != rank) {
 		state->stops.active = color_ramp_stops_at_rank(&ramp, target);
+		color_ramp_node_cancel_text_edit(state);
 	}
 }
 
@@ -436,65 +451,65 @@ void color_ramp_node_init() {
 
 	ui_node_t *color_ramp_node_def =
 	    ALLOC_INIT(ui_node_t, {.id     = 0,
-	                           .name   = _tr("Color Ramp"),
-	                           .type   = "VALTORGB",
-	                           .x      = 0,
-	                           .y      = 0,
-	                           .color  = 0xff62676d,
-	                           .inputs = any_array_create_from_raw(
+		                       .name   = _tr("Color Ramp"),
+		                       .type   = "VALTORGB",
+		                       .x      = 0,
+		                       .y      = 0,
+		                       .color  = 0xff62676d,
+		                       .inputs = any_array_create_from_raw(
 	                               (void *[]){
 	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                                                 .node_id       = 0,
-	                                                                 .name          = _tr("Factor"),
-	                                                                 .type          = "VALUE",
-	                                                                 .color         = 0xffa1a1a1,
-	                                                                 .default_value = f32_array_create_x(0.5),
-	                                                                 .min           = 0.0,
-	                                                                 .max           = 1.0,
-	                                                                 .precision     = 100,
-	                                                                 .display       = 0}),
+									                                 .node_id       = 0,
+									                                 .name          = _tr("Factor"),
+									                                 .type          = "VALUE",
+									                                 .color         = 0xffa1a1a1,
+									                                 .default_value = f32_array_create_x(0.5),
+									                                 .min           = 0.0,
+									                                 .max           = 1.0,
+									                                 .precision     = 100,
+									                                 .display       = 0}),
 	                               },
 	                               1),
-	                           .outputs = any_array_create_from_raw(
+		                       .outputs = any_array_create_from_raw(
 	                               (void *[]){
 	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                                                 .node_id       = 0,
-	                                                                 .name          = _tr("Color"),
-	                                                                 .type          = "RGBA",
-	                                                                 .color         = 0xffc7c729,
-	                                                                 .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
-	                                                                 .min           = 0.0,
-	                                                                 .max           = 1.0,
-	                                                                 .precision     = 100,
-	                                                                 .display       = 0}),
+									                                 .node_id       = 0,
+									                                 .name          = _tr("Color"),
+									                                 .type          = "RGBA",
+									                                 .color         = 0xffc7c729,
+									                                 .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
+									                                 .min           = 0.0,
+									                                 .max           = 1.0,
+									                                 .precision     = 100,
+									                                 .display       = 0}),
 	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                                                 .node_id       = 0,
-	                                                                 .name          = _tr("Alpha"),
-	                                                                 .type          = "VALUE",
-	                                                                 .color         = 0xffa1a1a1,
-	                                                                 .default_value = f32_array_create_x(0.0),
-	                                                                 .min           = 0.0,
-	                                                                 .max           = 1.0,
-	                                                                 .precision     = 100,
-	                                                                 .display       = 0}),
+									                                 .node_id       = 0,
+									                                 .name          = _tr("Alpha"),
+									                                 .type          = "VALUE",
+									                                 .color         = 0xffa1a1a1,
+									                                 .default_value = f32_array_create_x(0.0),
+									                                 .min           = 0.0,
+									                                 .max           = 1.0,
+									                                 .precision     = 100,
+									                                 .display       = 0}),
 	                               },
 	                               2),
-	                           .buttons = any_array_create_from_raw(
+		                       .buttons = any_array_create_from_raw(
 	                               (void *[]){
 	                                   ALLOC_INIT(ui_node_button_t,
-	                                              {.name          = "nodes_material_color_ramp_button",
-	                                               .type          = "CUSTOM",
-	                                               .output        = 0,
-	                                               .default_value = f32_array_create_from_raw((f32[]){0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0}, 10),
-	                                               .data          = u8_array_create(1),
-	                                               .min           = 0.0,
-	                                               .max           = 1.0,
-	                                               .precision     = 100,
-	                                               .height        = 5.0}),
+									              {.name          = "nodes_material_color_ramp_button",
+									               .type          = "CUSTOM",
+									               .output        = 0,
+									               .default_value = f32_array_create_from_raw((f32[]){0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0}, 10),
+									               .data          = u8_array_create(1),
+									               .min           = 0.0,
+									               .max           = 1.0,
+									               .precision     = 100,
+									               .height        = 5.0}),
 	                               },
 	                               1),
-	                           .width = 0,
-	                           .flags = 0});
+		                       .width = 0,
+		                       .flags = 0});
 
 	any_array_push(nodes_material_color, color_ramp_node_def);
 	any_map_set(parser_material_node_vectors, "VALTORGB", color_ramp_node_vector);
