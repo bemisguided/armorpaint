@@ -586,6 +586,8 @@ Véletlenszerűség
 Tartomány
 Arány
 
+
+
 Legutóbbi
 Mégsem von vissza: {step}
 Visszatükröződés

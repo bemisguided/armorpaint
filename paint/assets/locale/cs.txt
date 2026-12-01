@@ -586,6 +586,8 @@ Náhodnost
 Rozsah
 Poměr
 
+
+
 Nedávné
 Znovu {step}
 Odrážet

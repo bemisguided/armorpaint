@@ -27,7 +27,7 @@ static ui_node_link_t *parser_material_find_input_link(ui_node_socket_t *inp) {
 	return NULL;
 }
 
-// A link out of a Receiver node stands for the input link of its Sender node, the shader only sees real links
+// A Receiver stands for the input link of its Sender
 ui_node_link_t *parser_material_get_input_link(ui_node_socket_t *inp) {
 	return sender_receiver_resolve_link(parser_material_nodes, parser_material_links, parser_material_find_input_link(inp));
 }

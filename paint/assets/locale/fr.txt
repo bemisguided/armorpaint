@@ -586,6 +586,8 @@ Caractère aléatoire
 Plage
 Ratio
 
+
+
 Récent
 Refaire {step}
 Refléter

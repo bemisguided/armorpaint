@@ -1,7 +1,5 @@
 #include "../global.h"
 
-// Sender Node: publishes the link on its input under a Name, drawn as a dot with the Name next to it (see sender_receiver.c)
-
 void sender_node_init() {
 
 	ui_node_t *sender_node_def = ALLOC_INIT(ui_node_t, {.id     = 0,

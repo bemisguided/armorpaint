@@ -40,18 +40,19 @@ void (*ui_nodes_on_node_remove)(ui_node_t *)             = NULL;
 void (*ui_nodes_on_node_changed)(ui_node_t *)            = NULL;
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
-char *(*ui_nodes_on_dot_label)(ui_node_t *)                       = NULL; // Label of a dot node, NULL for the node name
-int (*ui_nodes_on_dot_state)(ui_node_t *)                         = NULL; // ui_dot_state_t flags of a dot node
-void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *)                = NULL; // Before the nodes are drawn: state of the dot nodes for this frame
-void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *)              = NULL; // Draw over the nodes, under the dot nodes
-void (*ui_nodes_on_dot_label_double_click)(ui_node_t *)           = NULL;
-void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *)         = NULL; // Text accepted by ui_nodes_dot_edit_label
-void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int) = NULL; // Nodes just pasted into the canvas
 
-static int    ui_dot_click_id      = -1; // Last dot label press, for the double click
+char *(*ui_nodes_on_dot_label)(ui_node_t *)                      = NULL;
+int (*ui_nodes_on_dot_state)(ui_node_t *)                        = NULL;
+void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *)                = NULL;
+void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *)              = NULL;
+void (*ui_nodes_on_dot_label_double_click)(ui_node_t *)          = NULL;
+void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *)        = NULL;
+void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int) = NULL;
+
+static int    ui_dot_click_id      = -1;
 static double ui_dot_click_time    = 0.0;
 static bool   ui_dot_label_pressed = false;
-static int    ui_dot_edit_id       = -1; // Dot node whose label is edited
+static int    ui_dot_edit_id       = -1;
 static bool   ui_dot_edit_pending  = false;
 static char  *ui_dot_edit_text     = NULL;
 static char  *ui_dot_edit_original = NULL;
@@ -105,13 +106,12 @@ float UI_LINE_H() {
 	return current_nodes->ELEMENT_H * UI_NODES_SCALE();
 }
 
-float UI_DOT_SIZE() {
+static float UI_DOT_SIZE() {
 	return UI_LINE_H() * 0.7;
 }
 
-// Dot nodes: the icon (solid circle for a Sender, cup for a Receiver) has a short stem and a standard socket at its end. This is the distance
-// from the icon centre to the socket centre, the same for both: the selection ring radius (half the icon plus 6) plus the socket radius (6) plus a gap (2).
-float UI_DOT_STEM() {
+// Clear of the selection ring: ring (half the icon + 6), socket radius (6), gap (2)
+static float UI_DOT_STEM() {
 	return UI_DOT_SIZE() / 2.0 + 14.0 * UI_NODES_SCALE();
 }
 
@@ -181,7 +181,7 @@ float UI_NODE_H(ui_node_canvas_t *canvas, ui_node_t *node) {
 
 float UI_NODE_W(ui_node_t *node) {
 	if (node->flags & UI_NODE_FLAG_DOT)
-		return UI_DOT_SIZE() / 2.0 + UI_DOT_STEM(); // Half the icon, the stem to the socket (an input sits on the left edge, an output on the right edge)
+		return UI_DOT_SIZE() / 2.0 + UI_DOT_STEM();
 	return (node->width != 0 ? node->width : 140.0) * UI_NODES_SCALE();
 }
 
@@ -329,7 +329,6 @@ void ui_draw_link(float x1, float y1, float x2, float y2, bool highlight) {
 	}
 }
 
-// Dashed link in a single color, same path as ui_draw_link (theme LINK_STYLE)
 void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color) {
 	ui_t *current = ui_get_current();
 	float px[49];
@@ -340,7 +339,7 @@ void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color)
 	if (current->ops->theme->LINK_STYLE == UI_LINK_STYLE_CUBIC_BEZIER) {
 		float bx[] = {x1, x1 + fabs(x1 - x2) / 2.0, x2 - fabs(x1 - x2) / 2.0, x2};
 		float by[] = {y1, y1, y2, y2};
-		n = 49;
+		n          = 49;
 		for (int i = 1; i < n; ++i) {
 			float t = i / (float)(n - 1);
 			float u = 1.0 - t;
@@ -356,7 +355,7 @@ void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color)
 	draw_set_color(color);
 	float dash = ui_p(6);
 	float gap  = ui_p(5);
-	float pos  = 0.0; // Position in the current dash or gap
+	float pos  = 0.0;
 	bool  on   = true;
 	for (int i = 0; i < n - 1; ++i) {
 		float dx  = px[i + 1] - px[i];
@@ -920,20 +919,16 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	current->input_started = current_nodes->_input_started;
 }
 
-// Dot nodes: a socket dot (one input) or a cup (one output) with a label, no header and no body
-
 static char *ui_dot_label(ui_node_t *node) {
 	char *text = ui_nodes_on_dot_label != NULL ? ui_nodes_on_dot_label(node) : NULL;
 	return text != NULL ? text : node->name;
 }
 
-// Selection ring radius, also the hit zone
 static float ui_dot_ring_radius() {
 	return UI_DOT_SIZE() / 2.0 + ui_p(6);
 }
 
 void ui_node_dot_center(ui_node_t *node, float *x, float *y) {
-	// A Receiver (output) has the icon at the left end and the socket on the right edge, a Sender (input) the socket on the left edge and the icon at the right end
 	*x = node->outputs->length > 0 ? UI_NODE_X(node) + UI_DOT_SIZE() / 2.0 : UI_NODE_X(node) + UI_NODE_W(node) - UI_DOT_SIZE() / 2.0;
 	*y = UI_NODE_Y(node) + UI_NODE_H(NULL, node) / 2.0;
 }
@@ -949,8 +944,6 @@ static bool ui_dot_hit(ui_node_t *node) {
 	return dx * dx + dy * dy <= r * r;
 }
 
-// The node under the mouse for a click handler outside the editor pass: regular nodes first (canvas order, the node rect), then the dot nodes by
-// their ring. A dot node a regular node covers is never returned.
 ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas) {
 	ui_t *current = ui_get_current();
 	for (int i = 0; i < canvas->nodes->length; ++i) {
@@ -969,7 +962,6 @@ ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas) {
 	return NULL;
 }
 
-// Label rect in window space: right of a dot with an input, left of a cup with an output
 static void ui_dot_label_rect(ui_node_t *node, char *text, float *x, float *y, float *w, float *h) {
 	ui_t *current = ui_get_current();
 	float cx;
@@ -988,9 +980,7 @@ void ui_nodes_dot_edit_label(ui_node_t *node) {
 	ui_dot_edit_text     = string_copy(ui_dot_edit_original);
 }
 
-// Draw and hit order: all dot nodes first (behind), then the regular nodes, each group in canvas order.
-// order[k] is the canvas index of the k-th node to process.
-void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
+static void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
 	int k = 0;
 	for (int i = 0; i < length; ++i) {
 		if (nodes[i]->flags & UI_NODE_FLAG_DOT) {
@@ -1004,7 +994,6 @@ void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
 	}
 }
 
-// A regular node covers the window space rect (a dot node is behind every regular node)
 static bool ui_regular_node_in_rect(ui_node_canvas_t *canvas, float x, float y, float w, float h) {
 	for (int i = 0; i < canvas->nodes->length; ++i) {
 		ui_node_t *n = canvas->nodes->buffer[i];
@@ -1018,13 +1007,11 @@ static bool ui_regular_node_in_rect(ui_node_canvas_t *canvas, float x, float y, 
 	return false;
 }
 
-// The mouse is over a regular node: it takes the input, not a dot node behind it
 static bool ui_mouse_over_regular_node(ui_node_canvas_t *canvas) {
 	ui_t *current = ui_get_current();
 	return ui_regular_node_in_rect(canvas, current->input_x - current->_window_x, current->input_y - current->_window_y, 0.01, 0.01);
 }
 
-// overlay_pass: the second drawing over the selection lines, only for a dot node no regular node covers; no input, no editing
 static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool overlay_pass) {
 	ui_t *current = ui_get_current();
 	float wx      = current->_window_x;
@@ -1044,7 +1031,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 	int               state = ui_nodes_on_dot_state != NULL ? ui_nodes_on_dot_state(node) : 0;
 	uint32_t          color = (state & UI_DOT_ERROR) ? 0xffd23c3c : soc != NULL ? soc->color : current->ops->theme->LABEL_COL;
 
-	// Label
 	char *text = ui_dot_label(node);
 	float lx;
 	float ly;
@@ -1052,10 +1038,10 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 	float lh;
 	ui_dot_label_rect(node, text, &lx, &ly, &lw, &lh);
 	if (overlay_pass) {
-		float rr = ui_dot_ring_radius();
-		float bx = lx < cx - rr ? lx : cx - rr;
+		float rr  = ui_dot_ring_radius();
+		float bx  = lx < cx - rr ? lx : cx - rr;
 		float bx2 = lx + lw > cx + rr ? lx + lw : cx + rr;
-		float by = ly < cy - rr ? ly : cy - rr;
+		float by  = ly < cy - rr ? ly : cy - rr;
 		float by2 = ly + lh > cy + rr ? ly + lh : cy + rr;
 		if (UI_NODE_X(node) < bx) {
 			bx = UI_NODE_X(node);
@@ -1064,12 +1050,12 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 			bx2 = UI_NODE_X(node) + UI_NODE_W(node);
 		}
 		if (ui_regular_node_in_rect(canvas, bx, by, bx2 - bx, by2 - by)) {
-			return; // Covered by a regular node: stays behind it, under the lines too
+			return;
 		}
 	}
 	if (!editing) {
 		if (selected || (state & UI_DOT_PARTNER)) {
-			// Knockout, hides the selection lines under the name
+			// Hides the selection lines under the label
 			draw_set_color(current->ops->theme->WINDOW_BG_COL);
 			draw_filled_rect(lx - ui_p(2), ly - ui_p(1), lw + ui_p(4), lh + ui_p(2));
 		}
@@ -1092,7 +1078,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		}
 	}
 
-	// Stem and socket: a standard socket at the end of the stem (the link end, the drag handle of a Receiver, the snap target of a Sender)
 	{
 		float sx = receiver ? UI_NODE_X(node) + UI_NODE_W(node) : UI_NODE_X(node);
 		float sy = cy;
@@ -1104,9 +1089,7 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		}
 	}
 
-	// Icon
 	if (receiver) {
-		// Cup, open to the side of the Senders, flat ends
 		float ro = r;
 		float ri = r - ui_p(3.2);
 		int   n  = 16;
@@ -1129,12 +1112,11 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		draw_circle(cx, cy, ui_dot_ring_radius() - ui_p(1), 0, selected ? ui_p(2) : ui_p(1.2));
 	}
 
-	// Inline label edit
 	if (editing && !overlay_pass) {
-		float _x = current->_x;
-		float _y = current->_y;
-		float _w = current->_w;
-		float fw = lw + ui_p(30) > ui_p(110) ? lw + ui_p(30) : ui_p(110);
+		float _x    = current->_x;
+		float _y    = current->_y;
+		float _w    = current->_w;
+		float fw    = lw + ui_p(30) > ui_p(110) ? lw + ui_p(30) : ui_p(110);
 		current->_x = receiver ? lx + lw - fw : lx;
 		current->_y = cy - UI_ELEMENT_H() / 2.0;
 		current->_w = fw;
@@ -1147,7 +1129,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		current->_y = _y;
 		current->_w = _w;
 		if (current->text_selected_id != ui_widget_id(&ui_dot_edit_text, UI_ID_TEXT)) {
-			// Enter or a click elsewhere accepts, Esc keeps the original
 			ui_dot_edit_id = -1;
 			if (strcmp(ui_dot_edit_text, ui_dot_edit_original) != 0 && ui_nodes_on_dot_label_edited != NULL) {
 				ui_nodes_on_dot_label_edited(node, ui_dot_edit_text);
@@ -1192,7 +1173,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	ui_nodes_socket_released      = false;
 	ui_dot_label_pressed          = false;
 	if (ui_dot_edit_id != -1 && ui_get_node(canvas->nodes, ui_dot_edit_id) == NULL) {
-		ui_dot_edit_id = -1; // Edited node is gone
+		ui_dot_edit_id = -1;
 		ui_deselect_text(current);
 	}
 
@@ -1258,14 +1239,14 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 
 			for (int j = 0; j < canvas->nodes->length; ++j) {
 				ui_node_t *node   = canvas->nodes->buffer[j];
-				if ((node->flags & UI_NODE_FLAG_DOT) && ui_mouse_over_regular_node(canvas)) {
-					continue; // A dot node is behind the regular node under the mouse
-				}
 				float      node_h = UI_NODE_H(canvas, node);
 				float      rx     = wx + UI_NODE_X(node) - UI_LINE_H() / 2;
 				float      ry     = wy + UI_NODE_Y(node) - UI_LINE_H() / 2;
 				float      rw     = UI_NODE_W(node) + UI_LINE_H();
 				float      rh     = node_h + UI_LINE_H();
+				if ((node->flags & UI_NODE_FLAG_DOT) && ui_mouse_over_regular_node(canvas)) {
+					continue;
+				}
 				if (ui_input_in_rect(rx, ry, rw, rh)) {
 					if (from == NULL && node->id != to->id) { // Snap to output
 						for (int k = 0; k < node->outputs->length; ++k) {
@@ -1316,7 +1297,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	if (ui_nodes_on_dot_frame != NULL) {
 		ui_nodes_on_dot_frame(canvas);
 	}
-	// Dot nodes behind, then the regular nodes: the same order draws and takes input (the later covers the earlier)
+	// Dot nodes behind the regular nodes, the same order draws and takes input
 	static int *draw_order     = NULL;
 	static int  draw_order_cap = 0;
 	if (canvas->nodes->length > draw_order_cap) {
@@ -1341,9 +1322,10 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		// Resize node
 		float node_h = UI_NODE_H(canvas, node);
 		float top_h  = UI_LINE_H() + UI_OUTPUTS_H(node, -1) + ui_p(5);
-		bool is_dot = (node->flags & UI_NODE_FLAG_DOT) != 0;
-		if (!is_dot && current->input_enabled && (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
-		                               ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
+		bool  is_dot = (node->flags & UI_NODE_FLAG_DOT) != 0;
+		if (!is_dot && current->input_enabled &&
+		    (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
+		     ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
 
 			iron_mouse_set_cursor(IRON_CURSOR_SIZEWE);
 			if (current->input_started) {
@@ -1352,7 +1334,8 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 
 		// Drag node
-		bool grab = is_dot ? (ui_dot_hit(node) && !ui_mouse_over_regular_node(canvas)) : ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H());
+		bool grab = is_dot ? (ui_dot_hit(node) && !ui_mouse_over_regular_node(canvas))
+		                   : ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H());
 		if (current->input_enabled && node_resize == NULL && grab) {
 			if (current->input_started) {
 				if (current->is_shift_down || current->is_ctrl_down) {
@@ -1501,7 +1484,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 	}
 
-	// Selection lines over the nodes; the dot nodes no regular node covers are drawn again over them
+	// Dot nodes not covered by a regular node are drawn again over the selection lines
 	if (ui_nodes_on_dot_overlay != NULL) {
 		ui_nodes_on_dot_overlay(canvas);
 	}

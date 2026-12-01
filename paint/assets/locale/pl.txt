@@ -586,6 +586,8 @@ Losowość
 Zakres
 Współczynnik
 
+
+
 Ostatnie
 Powtórz {step}
 Odbij

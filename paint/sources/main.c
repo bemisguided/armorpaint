@@ -91,6 +91,8 @@
 #include "nodes_material/separate_color_node.c"
 #include "nodes_material/separate_xyz_node.c"
 #include "nodes_material/shader_node.c"
+#include "nodes_material/sky_texture_node.c"
+#include "nodes_material/terrain_node.c"
 #include "nodes_material/text_texture_node.c"
 #include "nodes_material/texture_coordinate_node.c"
 #include "nodes_material/tilesheet_animation_node.c"
@@ -112,6 +114,7 @@
 #include "nodes_mesh/mesh_cloth_node.c"
 #include "nodes_mesh/mesh_decimate_node.c"
 #include "nodes_mesh/mesh_displace_node.c"
+#include "nodes_mesh/mesh_fire_node.c"
 #include "nodes_mesh/mesh_fluid_node.c"
 #include "nodes_mesh/mesh_fracture_node.c"
 #include "nodes_mesh/mesh_group_node.c"
@@ -123,6 +126,7 @@
 #include "nodes_mesh/mesh_mirror_node.c"
 #include "nodes_mesh/mesh_object_node.c"
 #include "nodes_mesh/mesh_output_node.c"
+#include "nodes_mesh/mesh_scatter_node.c"
 #include "nodes_mesh/mesh_script_node.c"
 #include "nodes_mesh/mesh_shape_node.c"
 #include "nodes_mesh/mesh_smoke_node.c"
@@ -412,7 +416,7 @@ void _kickstart() {
 	ui_sidebar_w_mini             = ui_sidebar_default_w_mini;
 	console_last_traces           = any_array_create(0);
 	ui_box_hwnd                   = ui_window_create();
-	render_path_raytrace_f32a     = f32_array_create(24);
+	render_path_raytrace_f32a     = f32_array_create(32);
 	render_path_raytrace_help_mat = mat4_identity();
 	neural_node_results           = any_imap_create();
 
