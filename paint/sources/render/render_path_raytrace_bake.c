@@ -8,8 +8,7 @@ i32            render_path_raytrace_bake_last_bake_type  = 0;
 i32            render_path_raytrace_bake_last_bake_type2 = 0;
 static bool    render_path_raytrace_bake_env_sampling    = false;
 
-// The targets that hold the running mean of the samples are 32 bit float, 16 bit float drifts. Vulkan keeps 16 bit float: the
-// bake shaders are compiled for a 16 bit storage image (regenerating them with rgba32f needs the Linux or Windows shader tools)
+// The running mean of the samples drifts darker in 16 bit float; the Vulkan bake shaders are compiled for a 16 bit storage image
 #if defined(IRON_VULKAN)
 #define BAKE_ACCUM_FORMAT         "RGBA64"
 #define BAKE_ACCUM_TEXTURE_FORMAT GPU_TEXTURE_FORMAT_RGBA64
@@ -493,10 +492,6 @@ static void lightmap_write(lightmap_job_t *job) {
 		px[i] = render_path_raytrace_half_to_float(h[i]);
 	}
 #else
-	if (b == NULL || (size_t)b->length < sizeof(f32) * 4 * res * res) {
-		free(px);
-		return;
-	}
 	memcpy(px, b->buffer, sizeof(f32) * 4 * res * res);
 #endif
 	u8 *m = lightmap_mask;
