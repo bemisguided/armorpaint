@@ -15,6 +15,7 @@ O programu...
 Absolutní
 Přidat
 Přidat animaci
+
 Přidat vzorek
 Přidat nový vzorek
 Přidat vybranou barvu do vzorků
@@ -597,6 +598,7 @@ Znovu importovat síť
 Znovu importovat textury
 Relativní posun
 Odstranit
+
 Přejmenovat vrstvu
 Renderovací engine
 Přeorientováno
