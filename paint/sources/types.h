@@ -776,6 +776,7 @@ typedef struct project {
 	struct i32_array                            *mesh_nodes_objects; // Object paint id (mesh_object_t.paint_id) for each mesh_nodes canvas
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
+	struct buffer                               *rigs;
 	struct meta_t_array                         *metas;          // Item metadata, sparse entries, see io/project_format.c
 	i32                                          next_object_id; // Saved by io/project_format.c, see there
 	struct i32_array                            *mesh_ids;       // Persistent paint id per mesh_datas entry

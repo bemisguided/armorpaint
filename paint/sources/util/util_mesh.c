@@ -2755,7 +2755,9 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 }
 
 void util_mesh_duplicate() {
-	mesh_object_t *dup = util_mesh_duplicate_object(g_context->paint_object);
+	mesh_object_t *dup = rig_index_of_object(g_context->paint_object) >= 0
+	                         ? (rig_duplicate(rig_index_of_object(g_context->paint_object)), g_context->paint_object)
+	                         : util_mesh_duplicate_object(g_context->paint_object);
 	if (dup != NULL) {
 		meta_object_set(dup, meta_copy_or_null(meta_object(g_context->paint_object)));
 		g_context->paint_object   = dup;
