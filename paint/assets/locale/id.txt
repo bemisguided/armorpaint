@@ -670,6 +670,8 @@ Keacakan
 Rentang
 Rasio
 
+
+
 Terbaru
 Ulangi {step}
 Refleksikan

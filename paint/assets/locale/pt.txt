@@ -670,6 +670,8 @@ Aleatoriedade
 Intervalo
 Proporção
 
+
+
 Recente
 Refazer {step}
 Refletir

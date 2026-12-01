@@ -43,18 +43,19 @@ const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *) = NULL; // The sec
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
 int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
-char *(*ui_nodes_on_dot_label)(ui_node_t *)                       = NULL; // Label of a dot node, NULL for the node name
-int (*ui_nodes_on_dot_state)(ui_node_t *)                         = NULL; // ui_dot_state_t flags of a dot node
-void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *)                = NULL; // Before the nodes are drawn: state of the dot nodes for this frame
-void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *)              = NULL; // Draw over the nodes, under the dot nodes
-void (*ui_nodes_on_dot_label_double_click)(ui_node_t *)           = NULL;
-void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *)         = NULL; // Text accepted by ui_nodes_dot_edit_label
-void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int) = NULL; // Nodes just pasted into the canvas
 
-static int    ui_dot_click_id      = -1; // Last dot label press, for the double click
+char *(*ui_nodes_on_dot_label)(ui_node_t *)                      = NULL;
+int (*ui_nodes_on_dot_state)(ui_node_t *)                        = NULL;
+void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *)                = NULL;
+void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *)              = NULL;
+void (*ui_nodes_on_dot_label_double_click)(ui_node_t *)          = NULL;
+void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *)        = NULL;
+void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int) = NULL;
+
+static int    ui_dot_click_id      = -1;
 static double ui_dot_click_time    = 0.0;
 static bool   ui_dot_label_pressed = false;
-static int    ui_dot_edit_id       = -1; // Dot node whose label is edited
+static int    ui_dot_edit_id       = -1;
 static bool   ui_dot_edit_pending  = false;
 static char  *ui_dot_edit_text     = NULL;
 static char  *ui_dot_edit_original = NULL;
@@ -108,13 +109,12 @@ float UI_LINE_H() {
 	return current_nodes->ELEMENT_H * UI_NODES_SCALE();
 }
 
-float UI_DOT_SIZE() {
+static float UI_DOT_SIZE() {
 	return UI_LINE_H() * 0.7;
 }
 
-// Dot nodes: the icon (solid circle for a Sender, cup for a Receiver) has a short stem and a standard socket at its end. This is the distance
-// from the icon centre to the socket centre, the same for both: the selection ring radius (half the icon plus 6) plus the socket radius (6) plus a gap (2).
-float UI_DOT_STEM() {
+// Clear of the selection ring: ring (half the icon + 6), socket radius (6), gap (2)
+static float UI_DOT_STEM() {
 	return UI_DOT_SIZE() / 2.0 + 14.0 * UI_NODES_SCALE();
 }
 
@@ -309,7 +309,7 @@ float UI_NODE_H(ui_node_canvas_t *canvas, ui_node_t *node) {
 
 float UI_NODE_W(ui_node_t *node) {
 	if (node->flags & UI_NODE_FLAG_DOT)
-		return UI_DOT_SIZE() / 2.0 + UI_DOT_STEM(); // Half the icon, the stem to the socket (an input sits on the left edge, an output on the right edge)
+		return UI_DOT_SIZE() / 2.0 + UI_DOT_STEM();
 	return (node->width != 0 ? node->width : 140.0) * UI_NODES_SCALE();
 }
 
@@ -510,7 +510,6 @@ void ui_draw_link(float x1, float y1, float x2, float y2, bool highlight) {
 	}
 }
 
-// Dashed link in a single color, same path as ui_draw_link (theme LINK_STYLE)
 void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color) {
 	ui_t *current = ui_get_current();
 	float px[49];
@@ -521,7 +520,7 @@ void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color)
 	if (current->ops->theme->LINK_STYLE == UI_LINK_STYLE_CUBIC_BEZIER) {
 		float bx[] = {x1, x1 + fabs(x1 - x2) / 2.0, x2 - fabs(x1 - x2) / 2.0, x2};
 		float by[] = {y1, y1, y2, y2};
-		n = 49;
+		n          = 49;
 		for (int i = 1; i < n; ++i) {
 			float t = i / (float)(n - 1);
 			float u = 1.0 - t;
@@ -537,7 +536,7 @@ void ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color)
 	draw_set_color(color);
 	float dash = ui_p(6);
 	float gap  = ui_p(5);
-	float pos  = 0.0; // Position in the current dash or gap
+	float pos  = 0.0;
 	bool  on   = true;
 	for (int i = 0; i < n - 1; ++i) {
 		float dx  = px[i + 1] - px[i];
@@ -592,7 +591,7 @@ void ui_remove_node(ui_node_t *n, ui_node_canvas_t *canvas) {
 			i++;
 		}
 	}
-	ui_frame_leave(canvas, n->id); // The frames it was in shrink
+	ui_frame_leave(canvas, n->id);
 	ui_remove_node_at(canvas, ui_get_node_index(canvas->nodes->buffer, canvas->nodes->length, n->id));
 	if (ui_nodes_on_node_remove != NULL) {
 		(*ui_nodes_on_node_remove)(n);
@@ -1060,7 +1059,6 @@ void ui_node_draw_body(ui_node_t *node, ui_node_canvas_t *canvas, float nx, floa
 	ny = ui_node_draw_buttons(node, canvas, nx, ny, true);
 }
 
-// A press or release on the header of a node (or a frame): select it and start dragging the selection
 static void ui_node_header_click(ui_node_t *node) {
 	ui_t *current = ui_get_current();
 	if (current->input_started) {
@@ -1107,13 +1105,13 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	current_nodes->_input_started = current->input_started;
 	if (current->input_started) {
 		for (int i = ui_get_node_index(canvas->nodes->buffer, canvas->nodes->length, node->id) + 1; i < canvas->nodes->length; ++i) {
-			ui_node_t *n = canvas->nodes->buffer[i];
+			ui_node_t *n    = canvas->nodes->buffer[i];
+			float      ix   = current->input_x - current->_window_x;
+			float      iy   = current->input_y - current->_window_y;
+			float      half = lineh / 2.0;
 			if (ui_node_is_frame(n)) {
-				continue; // A frame is a background
+				continue;
 			}
-			float ix   = current->input_x - current->_window_x;
-			float iy   = current->input_y - current->_window_y;
-			float half = lineh / 2.0;
 			if (UI_NODE_X(n) - half < ix && UI_NODE_X(n) + UI_NODE_W(n) + half > ix && UI_NODE_Y(n) - half < iy &&
 			    UI_NODE_Y(n) + UI_NODE_H(canvas, n) + half > iy) {
 				current->input_started = false;
@@ -1217,20 +1215,16 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	current->input_started = current_nodes->_input_started;
 }
 
-// Dot nodes: a socket dot (one input) or a cup (one output) with a label, no header and no body
-
 static char *ui_dot_label(ui_node_t *node) {
 	char *text = ui_nodes_on_dot_label != NULL ? ui_nodes_on_dot_label(node) : NULL;
 	return text != NULL ? text : node->name;
 }
 
-// Selection ring radius, also the hit zone
 static float ui_dot_ring_radius() {
 	return UI_DOT_SIZE() / 2.0 + ui_p(6);
 }
 
 void ui_node_dot_center(ui_node_t *node, float *x, float *y) {
-	// A Receiver (output) has the icon at the left end and the socket on the right edge, a Sender (input) the socket on the left edge and the icon at the right end
 	*x = node->outputs->length > 0 ? UI_NODE_X(node) + UI_DOT_SIZE() / 2.0 : UI_NODE_X(node) + UI_NODE_W(node) - UI_DOT_SIZE() / 2.0;
 	*y = UI_NODE_Y(node) + UI_NODE_H(NULL, node) / 2.0;
 }
@@ -1246,8 +1240,6 @@ static bool ui_dot_hit(ui_node_t *node) {
 	return dx * dx + dy * dy <= r * r;
 }
 
-// The node under the mouse for a click handler outside the editor pass: regular nodes first (canvas order, the node rect), then the dot nodes by
-// their ring, then the frames by header and edge. A dot node a regular node covers is never returned.
 ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas) {
 	ui_t *current = ui_get_current();
 	for (int i = 0; i < canvas->nodes->length; ++i) {
@@ -1263,20 +1255,9 @@ ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas) {
 			return node;
 		}
 	}
-	// A frame (a background box) last: only its header and edge hit, the body is click through
-	float px = current->input_x - current->_window_x;
-	float py = current->input_y - current->_window_y;
-	for (int i = canvas->nodes->length - 1; i >= 0; --i) {
-		ui_node_t *node = canvas->nodes->buffer[i];
-		if (ui_node_is_frame(node) && ui_frame_hit(UI_NODE_X(node), UI_NODE_Y(node), UI_NODE_W(node), UI_NODE_H(canvas, node), px, py, ui_p(UI_FRAME_HEADER),
-		                                           ui_p(8)) != UI_FRAME_HIT_NONE) {
-			return node;
-		}
-	}
 	return NULL;
 }
 
-// Label rect in window space: right of a dot with an input, left of a cup with an output
 static void ui_dot_label_rect(ui_node_t *node, char *text, float *x, float *y, float *w, float *h) {
 	ui_t *current = ui_get_current();
 	float cx;
@@ -1295,9 +1276,7 @@ void ui_nodes_dot_edit_label(ui_node_t *node) {
 	ui_dot_edit_text     = string_copy(ui_dot_edit_original);
 }
 
-// Draw and hit order: all dot nodes first (behind), then the regular nodes, each group in canvas order.
-// order[k] is the canvas index of the k-th node to process.
-void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
+static void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
 	int k = 0;
 	for (int i = 0; i < length; ++i) {
 		if (nodes[i]->flags & UI_NODE_FLAG_DOT) {
@@ -1311,7 +1290,6 @@ void ui_node_draw_order(ui_node_t **nodes, int length, int *order) {
 	}
 }
 
-// A regular node covers the window space rect (a dot node is behind every regular node, but in front of a frame: a frame is a background box)
 static bool ui_regular_node_in_rect(ui_node_canvas_t *canvas, float x, float y, float w, float h) {
 	for (int i = 0; i < canvas->nodes->length; ++i) {
 		ui_node_t *n = canvas->nodes->buffer[i];
@@ -1325,13 +1303,11 @@ static bool ui_regular_node_in_rect(ui_node_canvas_t *canvas, float x, float y, 
 	return false;
 }
 
-// The mouse is over a regular node: it takes the input, not a dot node behind it
 static bool ui_mouse_over_regular_node(ui_node_canvas_t *canvas) {
 	ui_t *current = ui_get_current();
 	return ui_regular_node_in_rect(canvas, current->input_x - current->_window_x, current->input_y - current->_window_y, 0.01, 0.01);
 }
 
-// overlay_pass: the second drawing over the selection lines, only for a dot node no regular node covers; no input, no editing
 static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool overlay_pass) {
 	ui_t *current = ui_get_current();
 	float wx      = current->_window_x;
@@ -1351,7 +1327,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 	int               state = ui_nodes_on_dot_state != NULL ? ui_nodes_on_dot_state(node) : 0;
 	uint32_t          color = (state & UI_DOT_ERROR) ? 0xffd23c3c : soc != NULL ? soc->color : current->ops->theme->LABEL_COL;
 
-	// Label
 	char *text = ui_dot_label(node);
 	float lx;
 	float ly;
@@ -1359,10 +1334,10 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 	float lh;
 	ui_dot_label_rect(node, text, &lx, &ly, &lw, &lh);
 	if (overlay_pass) {
-		float rr = ui_dot_ring_radius();
-		float bx = lx < cx - rr ? lx : cx - rr;
+		float rr  = ui_dot_ring_radius();
+		float bx  = lx < cx - rr ? lx : cx - rr;
 		float bx2 = lx + lw > cx + rr ? lx + lw : cx + rr;
-		float by = ly < cy - rr ? ly : cy - rr;
+		float by  = ly < cy - rr ? ly : cy - rr;
 		float by2 = ly + lh > cy + rr ? ly + lh : cy + rr;
 		if (UI_NODE_X(node) < bx) {
 			bx = UI_NODE_X(node);
@@ -1371,12 +1346,12 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 			bx2 = UI_NODE_X(node) + UI_NODE_W(node);
 		}
 		if (ui_regular_node_in_rect(canvas, bx, by, bx2 - bx, by2 - by)) {
-			return; // Covered by a regular node: stays behind it, under the lines too
+			return;
 		}
 	}
 	if (!editing) {
 		if (selected || (state & UI_DOT_PARTNER)) {
-			// Knockout, hides the selection lines under the name
+			// Hides the selection lines under the label
 			draw_set_color(current->ops->theme->WINDOW_BG_COL);
 			draw_filled_rect(lx - ui_p(2), ly - ui_p(1), lw + ui_p(4), lh + ui_p(2));
 		}
@@ -1399,7 +1374,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		}
 	}
 
-	// Stem and socket: a standard socket at the end of the stem (the link end, the drag handle of a Receiver, the snap target of a Sender)
 	{
 		float sx = receiver ? UI_NODE_X(node) + UI_NODE_W(node) : UI_NODE_X(node);
 		float sy = cy;
@@ -1411,9 +1385,7 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		}
 	}
 
-	// Icon
 	if (receiver) {
-		// Cup, open to the side of the Senders, flat ends
 		float ro = r;
 		float ri = r - ui_p(3.2);
 		int   n  = 16;
@@ -1436,12 +1408,11 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		draw_circle(cx, cy, ui_dot_ring_radius() - ui_p(1), 0, selected ? ui_p(2) : ui_p(1.2));
 	}
 
-	// Inline label edit
 	if (editing && !overlay_pass) {
-		float _x = current->_x;
-		float _y = current->_y;
-		float _w = current->_w;
-		float fw = lw + ui_p(30) > ui_p(110) ? lw + ui_p(30) : ui_p(110);
+		float _x    = current->_x;
+		float _y    = current->_y;
+		float _w    = current->_w;
+		float fw    = lw + ui_p(30) > ui_p(110) ? lw + ui_p(30) : ui_p(110);
 		current->_x = receiver ? lx + lw - fw : lx;
 		current->_y = cy - UI_ELEMENT_H() / 2.0;
 		current->_w = fw;
@@ -1454,7 +1425,6 @@ static void ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool ove
 		current->_y = _y;
 		current->_w = _w;
 		if (current->text_selected_id != ui_widget_id(&ui_dot_edit_text, UI_ID_TEXT)) {
-			// Enter or a click elsewhere accepts, Esc keeps the original
 			ui_dot_edit_id = -1;
 			if (strcmp(ui_dot_edit_text, ui_dot_edit_original) != 0 && ui_nodes_on_dot_label_edited != NULL) {
 				ui_nodes_on_dot_label_edited(node, ui_dot_edit_text);
@@ -1478,15 +1448,14 @@ bool ui_is_node_type_excluded(char *type) {
 	return false;
 }
 
-// Node frames: drawing and interaction (the data and the pure rules are in iron_ui_frames.c)
-
-static int               ui_frame_edit_id    = -1; // Frame whose label is being edited
+static int               ui_frame_edit_id    = -1;
 static bool              ui_frame_edit_start = false;
-static int               ui_frame_click_id   = -1; // Last header press, for the double click
+static int               ui_frame_click_id   = -1;
 static double            ui_frame_click_time = 0.0;
-static ui_node_canvas_t *ui_frame_canvas     = NULL; // Canvas of the last frame pass
+static ui_node_canvas_t *ui_frame_canvas     = NULL;
+static bool              ui_frame_placing    = false;
 
-// A label edit or a double click does not carry over to another canvas (the frame ids repeat there)
+// Frame ids repeat in other canvases
 static void ui_frame_canvas_switched(ui_node_canvas_t *canvas) {
 	if (canvas != ui_frame_canvas) {
 		ui_frame_canvas     = canvas;
@@ -1500,7 +1469,7 @@ static float ui_frame_node_h(ui_node_canvas_t *canvas, ui_node_t *node) {
 	return UI_NODE_H(canvas, node) / UI_NODES_SCALE();
 }
 
-// What a node draws above its top edge (its preview image), canvas units: the frame has to hold it
+// The preview is drawn above the node
 static float ui_frame_node_top(ui_node_canvas_t *canvas, ui_node_t *node) {
 	if (!(node->flags & UI_NODE_FLAG_PREVIEW) || ui_nodes_preview_texture == NULL) {
 		return 0.0;
@@ -1512,7 +1481,6 @@ static float ui_frame_node_top(ui_node_canvas_t *canvas, ui_node_t *node) {
 	return (node->width != 0 ? node->width : 140.0) * (image->height / (float)image->width);
 }
 
-// A node on top of a frame takes the press before the frame behind it
 static bool ui_frame_covered(ui_node_canvas_t *canvas, float px, float py) {
 	float half = UI_LINE_H() / 2.0;
 	for (int i = 0; i < canvas->nodes->length; ++i) {
@@ -1562,10 +1530,24 @@ static void ui_frame_open_color_popup(ui_node_t *f) {
 	ui_popup((int)(sx + current->_window_x), (int)(sy + ss + current->_window_y + 4), w, (int)(22.0 + 12.0), &ui_frame_color_popup, f, NULL);
 	ui_popup_handle_node_id        = f->id;
 	ui_popup_handle_node_socket_id = -1;
-	current_nodes->_input_started = current->input_started = false; // The popup takes this press
+	current_nodes->_input_started = current->input_started = false;
 }
 
-// Press on the header or an edge of a frame: select and drag it, double click edits the label, the swatch opens the colors
+static float ui_frame_label_canvas_size(ui_node_t *f, char *text, float *base) {
+	ui_t *current = ui_get_current();
+	float scale   = UI_NODES_SCALE();
+	*base         = current->ops->theme->FONT_SIZE;
+	int   bpx     = (int)(*base * scale + 0.5);
+	float tw      = draw_string_width(current->ops->font, bpx, text) / scale;
+	return ui_frame_label_size(*base, current_nodes->zoom, f->width, ui_frame_get_height(f), tw);
+}
+
+static float ui_frame_header_h(ui_node_t *f) {
+	float base;
+	float size = ui_frame_label_canvas_size(f, ui_tr(f->name), &base);
+	return ui_frame_header_band(UI_NODES_SCALE(), size);
+}
+
 static void ui_frame_interact(ui_node_t *f, ui_node_canvas_t *canvas, bool *taken) {
 	ui_t *current = ui_get_current();
 	if (*taken || !current->input_enabled || node_resize != NULL || ui_frame_edit_id == f->id) {
@@ -1573,7 +1555,7 @@ static void ui_frame_interact(ui_node_t *f, ui_node_canvas_t *canvas, bool *take
 	}
 	float          px  = current->input_x - current->_window_x;
 	float          py  = current->input_y - current->_window_y;
-	ui_frame_hit_t hit = ui_frame_hit(UI_NODE_X(f), UI_NODE_Y(f), UI_NODE_W(f), UI_NODE_H(canvas, f), px, py, ui_p(UI_FRAME_HEADER), ui_p(8));
+	ui_frame_hit_t hit = ui_frame_hit(UI_NODE_X(f), UI_NODE_Y(f), UI_NODE_W(f), UI_NODE_H(canvas, f), px, py, ui_frame_header_h(f), ui_p(8));
 	if (hit == UI_FRAME_HIT_NONE || ui_frame_covered(canvas, px, py)) {
 		return;
 	}
@@ -1599,14 +1581,13 @@ static void ui_frame_interact(ui_node_t *f, ui_node_canvas_t *canvas, bool *take
 	ui_node_header_click(f);
 }
 
-// The frame box, behind the links and the nodes
 static void ui_frame_draw(ui_node_t *f, ui_node_canvas_t *canvas, bool drop_target) {
 	ui_t *current = ui_get_current();
 	float x = UI_NODE_X(f), y = UI_NODE_Y(f), w = UI_NODE_W(f), h = UI_NODE_H(canvas, f);
 	if ((x > current->_window_w || x + w < 0 || y > current->_window_h || y + h < 0) && !ui_is_selected(f)) {
 		return;
 	}
-	float    r   = current->filled_round_corner_image.width * 2.0; // Twice the corner radius of a node
+	float    r   = current->filled_round_corner_image.width * 2.0;
 	uint32_t rgb = f->color & 0x00ffffff;
 	draw_set_color(((drop_target ? 0x70 : 0x40) << 24) | rgb);
 	ui_fill_round_rect(x, y, w, h, r);
@@ -1623,17 +1604,6 @@ static void ui_frame_draw(ui_node_t *f, ui_node_canvas_t *canvas, bool drop_targ
 	draw_set_color(0xffffffff);
 }
 
-// The label size of a frame in canvas units (the zoom aware stop), base is the label size at zoom 1
-static float ui_frame_label_canvas_size(ui_node_t *f, char *text, float *base) {
-	ui_t *current = ui_get_current();
-	float scale   = UI_NODES_SCALE();
-	*base         = current->ops->theme->FONT_SIZE;
-	int   bpx     = (int)(*base * scale + 0.5);
-	float tw      = draw_string_width(current->ops->font, bpx, text) / scale;
-	return ui_frame_label_size(*base, current_nodes->zoom, f->width, ui_frame_get_height(f), tw);
-}
-
-// Label and color swatch, part of the frame layer: behind every node, so a node is never covered by the label or its plate
 static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 	ui_t *current = ui_get_current();
 	float x = UI_NODE_X(f), y = UI_NODE_Y(f), w = UI_NODE_W(f), h = UI_NODE_H(canvas, f);
@@ -1646,7 +1616,6 @@ static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 	float    sx, sy, ss;
 	ui_frame_swatch_rect(f, &sx, &sy, &ss);
 
-	// Swatch
 	draw_set_color(f->color);
 	ui_fill_round_rect(sx, sy, ss, ss, ui_p(3));
 	draw_set_color(current->ops->theme->LABEL_COL);
@@ -1654,7 +1623,6 @@ static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 
 	float room = w - pad * 2.0 - ss - ui_p(10);
 	if (ui_frame_edit_id == f->id) {
-		// The field uses the size of the drawn label, not the size of a node text
 		float base;
 		float size = ui_frame_label_canvas_size(f, ui_tr(f->name), &base);
 		ui_set_scale(scale * size / base);
@@ -1692,14 +1660,12 @@ static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 		return;
 	}
 
-	// Label, the size follows the zoom in stops
 	char *text = ui_tr(f->name);
 	float base;
 	float size = ui_frame_label_canvas_size(f, text, &base);
-	int   px   = (int)(size * scale + 0.5);
-	if (px < 1) {
-		px = 1;
-	}
+	int   px;
+	float text_y, plate_y, plate_h;
+	ui_frame_label_plate(scale, size, &px, &text_y, &plate_y, &plate_h);
 	draw_set_font(current->ops->font, px);
 	char label[260];
 	snprintf(label, sizeof(label), "%.255s", text);
@@ -1710,7 +1676,7 @@ static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 		while (len > 0) {
 			len--;
 			while (len > 0 && ((unsigned char)label[len] & 0xc0) == 0x80) {
-				len--; // Not inside a UTF-8 sequence
+				len--;
 			}
 			char cutted[260];
 			snprintf(cutted, sizeof(cutted), "%.*s...", len, text);
@@ -1721,21 +1687,20 @@ static void ui_frame_draw_header(ui_node_t *f, ui_node_canvas_t *canvas) {
 		}
 	}
 	float lw = draw_string_width(current->ops->font, px, label);
-	float ly = y + ui_p(UI_FRAME_LABEL_PAD) * 0.6;
-	// Backing plate for an enlarged label, so it stays readable on the grid when zoomed out. It is drawn with the frame, behind the nodes
-	float plate_x = x + pad * 0.5, plate_y = ly - ui_p(2), plate_w = lw + pad, plate_h = px * 1.35;
+	float ly = y + text_y;
+	// Keeps an enlarged label readable on the grid
 	if (size > base * 1.01) {
 		draw_set_color(0x70000000 | rgb);
-		ui_fill_round_rect(plate_x, plate_y, plate_w, plate_h, ui_p(4));
+		ui_fill_round_rect(x + pad * 0.5, y + plate_y, lw + pad, plate_h, ui_p(4));
 	}
 	draw_set_color(current->ops->theme->TEXT_COL);
 	draw_string(label, x + pad, ly);
 	draw_set_font(current->ops->font, current->font_size);
 	draw_set_color(0xffffffff);
-	if (cut && current->input_enabled && ui_input_in_rect(current->_window_x + x, current->_window_y + y, w, ui_p(UI_FRAME_HEADER))) {
+	if (cut && current->input_enabled && ui_input_in_rect(current->_window_x + x, current->_window_y + y, w, ui_frame_header_h(f))) {
 		float _y    = current->_y;
 		current->_y = y;
-		ui_tooltip(text); // The full name of a truncated label
+		ui_tooltip(text);
 		current->_y = _y;
 	}
 }
@@ -1749,23 +1714,25 @@ static bool ui_frame_selection_has_frame(ui_node_canvas_t *canvas) {
 	return false;
 }
 
-// A point of the window in canvas coordinates
 static void ui_frame_to_canvas(float wx, float wy, float *x, float *y) {
 	*x = (wx - UI_NODES_PAN_X()) / UI_NODES_SCALE();
 	*y = (wy - UI_NODES_PAN_Y()) / UI_NODES_SCALE();
 }
 
-ui_node_t *ui_node_pick(ui_node_canvas_t *canvas, float px, float py) {
-	for (int i = 0; i < canvas->nodes->length; ++i) {
-		ui_node_t *node = canvas->nodes->buffer[i];
-		if (!ui_node_is_frame(node) && px > UI_NODE_X(node) && px < UI_NODE_X(node) + UI_NODE_W(node) && py > UI_NODE_Y(node) &&
-		    py < UI_NODE_Y(node) + UI_NODE_H(canvas, node)) {
-			return node;
-		}
+ui_node_t *ui_node_pick(ui_node_canvas_t *canvas) {
+	ui_t      *current = ui_get_current();
+	ui_node_t *hit     = ui_node_at_input(canvas);
+	if (hit != NULL) {
+		return hit;
 	}
+	if (!current->enabled || !current->input_enabled) {
+		return NULL;
+	}
+	float px = current->input_x - current->_window_x;
+	float py = current->input_y - current->_window_y;
 	for (int i = canvas->nodes->length - 1; i >= 0; --i) {
 		ui_node_t *node = canvas->nodes->buffer[i];
-		if (ui_node_is_frame(node) && ui_frame_hit(UI_NODE_X(node), UI_NODE_Y(node), UI_NODE_W(node), UI_NODE_H(canvas, node), px, py, ui_p(UI_FRAME_HEADER),
+		if (ui_node_is_frame(node) && ui_frame_hit(UI_NODE_X(node), UI_NODE_Y(node), UI_NODE_W(node), UI_NODE_H(canvas, node), px, py, ui_frame_header_h(node),
 		                                           ui_p(8)) != UI_FRAME_HIT_NONE) {
 			return node;
 		}
@@ -1773,7 +1740,7 @@ ui_node_t *ui_node_pick(ui_node_canvas_t *canvas, float px, float py) {
 	return NULL;
 }
 
-// Box select: a node is picked when the box touches it, a frame (a box in the background) only when the box holds it whole
+// A frame is box selected only when the box holds it whole
 static bool ui_node_in_box(ui_node_canvas_t *canvas, ui_node_t *n, float left, float top, float right, float bottom) {
 	float x = UI_NODE_X(n), y = UI_NODE_Y(n), w = UI_NODE_W(n), h = UI_NODE_H(canvas, n);
 	if (ui_node_is_frame(n)) {
@@ -1803,7 +1770,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	ui_nodes_socket_released      = false;
 	ui_dot_label_pressed          = false;
 	if (ui_dot_edit_id != -1 && ui_get_node(canvas->nodes, ui_dot_edit_id) == NULL) {
-		ui_dot_edit_id = -1; // Edited node is gone
+		ui_dot_edit_id = -1;
 		ui_deselect_text(current);
 	}
 
@@ -1837,12 +1804,14 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	current->elements_baked = true;
 	draw_set_font(current->ops->font, current->font_size);
 
-	// Dragged nodes move with the members of the frames dragged with them, then the frames fit their members and are drawn behind everything
+	if (current->input_started) {
+		ui_frame_placing = current_nodes->nodes_drag;
+	}
 	int  drag_set[UI_FRAME_MAX_MEMBERS];
-	int  frame_order[UI_FRAME_MAX_MEMBERS];
 	int  drag_n        = 0;
 	bool group_drag    = false;
-	bool drop_check    = current_nodes->nodes_drag && current_nodes->dragged && current->input_released && current->input_enabled;
+	bool moved         = current_nodes->dragged || ui_frame_placing;
+	bool drop_check    = current_nodes->nodes_drag && moved && current->input_released && current->input_enabled;
 	bool dragging_link = current_nodes->link_drag_id != -1;
 	if (current_nodes->nodes_drag) {
 		group_drag = ui_frame_selection_has_frame(canvas);
@@ -1862,7 +1831,6 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				}
 			}
 			else {
-				// No frame in the selection: the selected nodes move, as upstream, without a size limit
 				for (int i = 0; i < canvas->nodes->length; ++i) {
 					ui_node_t *n = canvas->nodes->buffer[i];
 					if (ui_is_selected(n)) {
@@ -1876,27 +1844,33 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	}
 	ui_frame_canvas_switched(canvas);
 	ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top);
-	ui_node_t *frame_drop = NULL; // Frame under the dragged selection
-	if (current_nodes->nodes_drag && current_nodes->dragged && !dragging_link) {
+	ui_node_t *frame_drop = NULL;
+	if (current_nodes->nodes_drag && moved && !dragging_link) {
 		float cx, cy;
 		ui_frame_to_canvas(current->input_x - wx, current->input_y - wy, &cx, &cy);
 		frame_drop = ui_frame_drop_target(canvas, cx, cy, current_nodes->nodes_selected_id->buffer, current_nodes->nodes_selected_id->length);
 	}
 	if (drop_check && frame_drop != NULL) {
-		// Drop the dragged selection on a frame to add it: the frame takes it in before it is drawn, so it fits the node at once
+		// Joined before drawing, so the frame fits the node on the drop itself
 		ui_frame_join(canvas, frame_drop, current_nodes->nodes_selected_id->buffer, current_nodes->nodes_selected_id->length);
 		current->changed = true;
 		ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top);
 	}
-	int  frames      = ui_frame_draw_order(canvas, frame_order, UI_FRAME_MAX_MEMBERS);
-	bool frame_taken = false;
-	for (int i = frames - 1; i >= 0; --i) {
-		ui_frame_interact(canvas->nodes->buffer[frame_order[i]], canvas, &frame_taken);
+	if (current->input_released) {
+		ui_frame_placing = false;
 	}
-	for (int i = 0; i < frames; ++i) {
-		ui_node_t *f = canvas->nodes->buffer[frame_order[i]];
-		ui_frame_draw(f, canvas, f == frame_drop);
-		ui_frame_draw_header(f, canvas);
+	bool frame_taken = false;
+	for (int i = canvas->nodes->length - 1; i >= 0; --i) {
+		if (ui_node_is_frame(canvas->nodes->buffer[i])) {
+			ui_frame_interact(canvas->nodes->buffer[i], canvas, &frame_taken);
+		}
+	}
+	for (int i = 0; i < canvas->nodes->length; ++i) {
+		ui_node_t *f = canvas->nodes->buffer[i];
+		if (ui_node_is_frame(f)) {
+			ui_frame_draw(f, canvas, f == frame_drop);
+			ui_frame_draw_header(f, canvas);
+		}
 	}
 
 	for (int i = 0; i < canvas->links->length; ++i) {
@@ -1931,14 +1905,14 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 
 			for (int j = 0; j < canvas->nodes->length; ++j) {
 				ui_node_t *node   = canvas->nodes->buffer[j];
-				if ((node->flags & UI_NODE_FLAG_DOT) && ui_mouse_over_regular_node(canvas)) {
-					continue; // A dot node is behind the regular node under the mouse
-				}
 				float      node_h = UI_NODE_H(canvas, node);
 				float      rx     = wx + UI_NODE_X(node) - UI_LINE_H() / 2;
 				float      ry     = wy + UI_NODE_Y(node) - UI_LINE_H() / 2;
 				float      rw     = UI_NODE_W(node) + UI_LINE_H();
 				float      rh     = node_h + UI_LINE_H();
+				if ((node->flags & UI_NODE_FLAG_DOT) && ui_mouse_over_regular_node(canvas)) {
+					continue;
+				}
 				if (ui_input_in_rect(rx, ry, rw, rh)) {
 					if (from == NULL && node->id != to->id) { // Snap to output
 						for (int k = 0; k < node->outputs->length; ++k) {
@@ -1995,7 +1969,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	if (ui_nodes_on_dot_frame != NULL) {
 		ui_nodes_on_dot_frame(canvas);
 	}
-	// Dot nodes behind, then the regular nodes: the same order draws and takes input (the later covers the earlier)
+	// Dot nodes behind the regular nodes, the same order draws and takes input
 	static int *draw_order     = NULL;
 	static int  draw_order_cap = 0;
 	if (canvas->nodes->length > draw_order_cap) {
@@ -2011,7 +1985,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			if (current->input_released && !dragging_link) {
 				current_nodes->nodes_drag = false;
 			}
-			continue; // Frames are drawn and handled above
+			continue;
 		}
 
 		// Cull
@@ -2026,9 +2000,10 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		// Resize node
 		float node_h = UI_NODE_H(canvas, node);
 		float top_h  = UI_LINE_H() + UI_OUTPUTS_H(canvas, node, -1) + ui_p(5);
-		bool is_dot  = (node->flags & UI_NODE_FLAG_DOT) != 0;
-		if (!is_dot && current->input_enabled && (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
-		                               ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
+		bool  is_dot = (node->flags & UI_NODE_FLAG_DOT) != 0;
+		if (!is_dot && current->input_enabled &&
+		    (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
+		     ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
 
 			iron_mouse_set_cursor(IRON_CURSOR_SIZEWE);
 			if (current->input_started) {
@@ -2037,7 +2012,8 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 
 		// Drag node
-		bool grab = is_dot ? (ui_dot_hit(node) && !ui_mouse_over_regular_node(canvas)) : ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H());
+		bool grab = is_dot ? (ui_dot_hit(node) && !ui_mouse_over_regular_node(canvas))
+		                   : ui_input_in_rect(wx + UI_NODE_X(node) - UI_LINE_H() / 2.0, wy + UI_NODE_Y(node), UI_NODE_W(node) + UI_LINE_H(), UI_LINE_H());
 		if (current->input_enabled && node_resize == NULL && grab) {
 			ui_node_header_click(node);
 		}
@@ -2159,7 +2135,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 	}
 
-	// Selection lines over the nodes; the dot nodes no regular node covers are drawn again over them
+	// Dot nodes not covered by a regular node are drawn again over the selection lines
 	if (ui_nodes_on_dot_overlay != NULL) {
 		ui_nodes_on_dot_overlay(canvas);
 	}
@@ -2170,8 +2146,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 	}
 
-	if (current->input_released && ui_nodes_grid_snap && group_drag && current_nodes->dragged) {
-		// A dragged frame snaps as a whole, the members keep their places in it
+	if (current->input_released && ui_nodes_grid_snap && group_drag && moved) {
 		for (int i = 0; i < current_nodes->nodes_selected_id->length; ++i) {
 			ui_node_t *f = ui_get_node(canvas->nodes, current_nodes->nodes_selected_id->buffer[i]);
 			if (ui_node_is_frame(f)) {
@@ -2253,9 +2228,8 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			ui_node_t **nodes       = malloc(sizeof(ui_node_t *) * (canvas->nodes->length + 1));
 			int         nodes_count = 0;
 			for (int j = 0; j < canvas->nodes->length; ++j) {
-				ui_node_t *n      = canvas->nodes->buffer[j];
-				bool       inside = ui_node_in_box(canvas, n, left, top, right, bottom);
-				if (inside) {
+				ui_node_t *n = canvas->nodes->buffer[j];
+				if (ui_node_in_box(canvas, n, left, top, right, bottom)) {
 					nodes[nodes_count] = n;
 					nodes_count++;
 				}
@@ -2363,17 +2337,20 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				l->id = ui_next_link_id(canvas->links);
 				any_array_push(canvas->links, l);
 			}
-			int  offset_x      = (int)(((int)(current->input_x / UI_SCALE()) * UI_NODES_SCALE() - wx - UI_NODES_PAN_X()) / UI_NODES_SCALE()) -
-			                     paste_canvas->nodes->buffer[paste_canvas->nodes->length - 1]->x;
-			int  offset_y      = (int)(((int)(current->input_y / UI_SCALE()) * UI_NODES_SCALE() - wy - UI_NODES_PAN_Y()) / UI_NODES_SCALE()) -
-			                     paste_canvas->nodes->buffer[paste_canvas->nodes->length - 1]->y;
-			int *paste_old_ids = malloc(sizeof(int) * (paste_canvas->nodes->length + 1));
+			int offset_x = (int)(((int)(current->input_x / UI_SCALE()) * UI_NODES_SCALE() - wx - UI_NODES_PAN_X()) / UI_NODES_SCALE()) -
+			               paste_canvas->nodes->buffer[paste_canvas->nodes->length - 1]->x;
+			int offset_y = (int)(((int)(current->input_y / UI_SCALE()) * UI_NODES_SCALE() - wy - UI_NODES_PAN_Y()) / UI_NODES_SCALE()) -
+			               paste_canvas->nodes->buffer[paste_canvas->nodes->length - 1]->y;
+
+			int *old_ids = malloc(sizeof(int) * (paste_canvas->nodes->length + 1));
+			for (int i = 0; i < paste_canvas->nodes->length; ++i) {
+				old_ids[i] = paste_canvas->nodes->buffer[i]->id;
+			}
 			for (int i = 0; i < paste_canvas->nodes->length; ++i) {
 				ui_node_t *n = paste_canvas->nodes->buffer[i];
 				// Assign unique node id
-				int old_id       = n->id;
-				paste_old_ids[i] = old_id;
-				n->id            = ui_next_node_id(canvas->nodes);
+				int old_id = n->id;
+				n->id      = ui_next_node_id(canvas->nodes);
 
 				for (int j = 0; j < n->inputs->length; ++j) {
 					ui_node_socket_t *soc = n->inputs->buffer[j];
@@ -2399,20 +2376,18 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			if (ui_nodes_on_paste != NULL) {
 				ui_nodes_on_paste(canvas, paste_canvas->nodes->buffer, paste_canvas->nodes->length);
 			}
-			// A pasted frame keeps the members that were pasted with it
 			int *new_ids = malloc(sizeof(int) * (paste_canvas->nodes->length + 1));
 			for (int i = 0; i < paste_canvas->nodes->length; ++i) {
 				new_ids[i] = paste_canvas->nodes->buffer[i]->id;
 			}
 			for (int i = 0; i < paste_canvas->nodes->length; ++i) {
 				if (ui_node_is_frame(paste_canvas->nodes->buffer[i])) {
-					ui_frame_remap_members(paste_canvas->nodes->buffer[i], paste_old_ids, new_ids, paste_canvas->nodes->length);
+					ui_frame_remap_members(paste_canvas->nodes->buffer[i], old_ids, new_ids, paste_canvas->nodes->length);
 				}
 			}
 			free(new_ids);
-			free(paste_old_ids);
+			free(old_ids);
 			current_nodes->nodes_drag                = true;
-			current_nodes->dragged                   = true; // Dropping the pasted nodes on a frame adds them
 			current_nodes->nodes_selected_id->length = 0;
 			for (int i = 0; i < paste_canvas->nodes->length; ++i) {
 				i32_array_push(current_nodes->nodes_selected_id, paste_canvas->nodes->buffer[i]->id);
@@ -2797,29 +2772,29 @@ char *ui_node_canvas_to_json(ui_node_canvas_t *canvas) {
 	return json_encode_end();
 }
 
-ui_node_t *ui_frame_create(ui_node_canvas_t *canvas, float x, float y) {
-	ui_node_t *f = ui_frame_new(ui_next_node_id(canvas->nodes), x, y);
-	any_array_push((any_array_t *)canvas->nodes, f);
-	return f;
-}
-
 ui_node_t *ui_frame_add(ui_nodes_t *nodes, ui_node_canvas_t *canvas, float x, float y) {
 	int ids[UI_FRAME_MAX_MEMBERS];
 	int count    = ui_frame_free_nodes(canvas, nodes->nodes_selected_id->buffer,
 	                                   nodes->nodes_selected_id->length < UI_FRAME_MAX_MEMBERS ? nodes->nodes_selected_id->length : UI_FRAME_MAX_MEMBERS, ids);
-	ui_node_t *f = ui_frame_create(canvas, x, y); // With members the fit moves it around them
+	ui_node_t *f = ui_frame_new(ui_next_node_id(canvas->nodes), x, y);
+	any_array_push((any_array_t *)canvas->nodes, f);
 	ui_frame_join(canvas, f, ids, count);
 	nodes->nodes_selected_id->length = 0;
 	i32_array_push(nodes->nodes_selected_id, f->id);
 	return f;
 }
 
-void ui_frame_pick_up(ui_nodes_t *nodes, ui_node_canvas_t *canvas, int id) {
+void ui_frame_pick_up(ui_nodes_t *nodes, ui_node_canvas_t *canvas, int id, float x, float y) {
+	ui_node_t *n = ui_get_node(canvas->nodes, id);
+	if (n == NULL) {
+		return;
+	}
+	n->x = x;
+	n->y = y;
 	ui_frame_leave(canvas, id);
 	nodes->nodes_selected_id->length = 0;
 	i32_array_push(nodes->nodes_selected_id, id);
-	nodes->nodes_drag = true; // As a new node: it follows the cursor until the next click puts it down
-	nodes->dragged    = true;
+	nodes->nodes_drag = true;
 }
 
 ////

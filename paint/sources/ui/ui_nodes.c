@@ -394,10 +394,9 @@ void ui_viewnodes_on_socket_released_group_menu(void *_) {
 	ui_menu_draw(&ui_viewnodes_on_socket_released_group_menu_draw, -1, -1);
 }
 
-static i32 _ui_nodes_context_x = 0; // Where the context menu was opened, in node canvas coordinates
-static i32 _ui_nodes_context_y = 0;
-
-static i32 _ui_nodes_context_node_id = -1; // Node the context menu was opened on
+static i32 _ui_nodes_context_x       = 0;
+static i32 _ui_nodes_context_y       = 0;
+static i32 _ui_nodes_context_node_id = -1;
 
 static void ui_nodes_add_frame(void *_) {
 	ui_nodes_push_undo(NULL);
@@ -407,7 +406,7 @@ static void ui_nodes_add_frame(void *_) {
 
 static void ui_nodes_remove_from_frame(void *_) {
 	ui_nodes_push_undo(NULL);
-	ui_frame_pick_up(ui_nodes_get_nodes(), ui_nodes_get_canvas(true), _ui_nodes_context_node_id);
+	ui_frame_pick_up(ui_nodes_get_nodes(), ui_nodes_get_canvas(true), _ui_nodes_context_node_id, ui_nodes_get_node_x(), ui_nodes_get_node_y());
 	ui_nodes_hwnd->redraws = 2;
 }
 
@@ -451,7 +450,7 @@ void ui_viewnodes_on_canvas_context_menu() {
 			make_image_node_regenerate();
 		}
 	}
-	g_ui->enabled = !is_protected && !ui_node_is_frame(selected); // A frame has no output
+	g_ui->enabled = !is_protected && !ui_node_is_frame(selected);
 	if (ui_nodes_canvas_type != CANVAS_TYPE_MESH && ui_menu_button(tr("Capture Output"), "", ICON_PHOTO)) {
 		sys_notify_on_next_frame(&ui_viewnodes_on_canvas_capture_output, NULL);
 	}
@@ -479,7 +478,7 @@ void ui_viewnodes_on_canvas_released() {
 		// Node selection
 		ui_nodes_t       *nodes    = ui_nodes_get_nodes();
 		ui_node_canvas_t *canvas   = ui_nodes_get_canvas(true);
-		ui_node_t        *selected = ui_node_at_input(canvas);
+		ui_node_t        *selected = ui_node_pick(canvas);
 		if (selected == NULL) {
 			nodes->nodes_selected_id = i32_array_create_from_raw((i32[]){}, 0);
 		}
@@ -503,8 +502,8 @@ void ui_viewnodes_on_canvas_released() {
 	if (g_ui->input_released) {
 		ui_nodes_t       *nodes  = ui_nodes_get_nodes();
 		ui_node_canvas_t *canvas = ui_nodes_get_canvas(true);
-		ui_node_t *node = ui_node_at_input(canvas);
-		if (node != NULL && !ui_node_is_frame(node) && nodes->nodes_selected_id->length > 0 && node->id == nodes->nodes_selected_id->buffer[0]) { // A frame has no 2D view
+		ui_node_t        *node   = ui_node_at_input(canvas);
+		if (node != NULL && nodes->nodes_selected_id->length > 0 && node->id == nodes->nodes_selected_id->buffer[0]) {
 			ui_view2d_hwnd->redraws = 2;
 			if (sys_time() - g_context->select_time < 0.2 && ui_nodes_canvas_type != CANVAS_TYPE_MESH)
 				ui_base_show_2d_view(VIEW_2D_TYPE_NODE);
@@ -1209,7 +1208,6 @@ void ui_nodes_update(void *_) {
 				    },
 				    1);
 				nodes->nodes_drag = true;
-				nodes->dragged    = true; // A frame under the node takes it when it is placed
 			}
 			// Next column
 			if (g_ui->_y - ui_nodes_wy + UI_ELEMENT_H() / 2.0 > ui_nodes_wh) {

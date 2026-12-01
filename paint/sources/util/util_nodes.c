@@ -2,20 +2,14 @@
 #include "../global.h"
 
 void ui_nodes_get_linked_nodes(ui_node_t_array_t *linked_nodes, ui_node_t *n, ui_node_canvas_t *c) {
-	static i32 depth = 0; // A Sender and its Receivers can make a loop
-	if (depth > c->nodes->length) {
-		return;
-	}
-	if (array_index_of(linked_nodes, n) == -1 && (n->flags & UI_NODE_FLAG_PREVIEW)) {
+	if (array_index_of(linked_nodes, n) == -1 && (n->flags & UI_NODE_FLAG_PREVIEW) && !(n->flags & UI_NODE_FLAG_DOT)) {
 		any_array_push(linked_nodes, n);
 	}
-	depth++;
 	if (sender_receiver_is_sender(n)) {
-		for (i32 i = 0; i < c->nodes->length; ++i) {
-			ui_node_t *r = c->nodes->buffer[i];
-			if (sender_receiver_is_receiver(r) && string_equals(sender_receiver_name(r), sender_receiver_name(n))) {
-				ui_nodes_get_linked_nodes(linked_nodes, r, c);
-			}
+		i32 *receivers;
+		i32  count = sender_receiver_followed_receivers(c->nodes, c->links, n, &receivers);
+		for (i32 i = 0; i < count; ++i) {
+			ui_nodes_get_linked_nodes(linked_nodes, c->nodes->buffer[receivers[i]], c);
 		}
 	}
 	for (i32 i = 0; i < c->links->length; ++i) {
@@ -27,7 +21,6 @@ void ui_nodes_get_linked_nodes(ui_node_t_array_t *linked_nodes, ui_node_t *n, ui
 			}
 		}
 	}
-	depth--;
 }
 
 node_group_t_array_t *ui_nodes_groups() {

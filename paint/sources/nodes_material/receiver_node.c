@@ -1,18 +1,17 @@
 #include "../global.h"
 
-// Receiver Node: outputs what the Sender of its Name receives. The parser resolves it to the real link (parser_material_get_input_link),
-// the callbacks below only serve a Receiver that is parsed itself, as the start node of a preview.
+// Only used when a Receiver is the start node of a preview
 
 static char *receiver_node_resolve(ui_node_t *node, bool vector) {
 	ui_node_link_t  self = {.id = 99998, .from_id = node->id, .from_socket = 0, .to_id = -1, .to_socket = -1};
 	ui_node_link_t *l    = sender_receiver_resolve_link(parser_material_nodes, parser_material_links, &self);
-	if (l == NULL) {
+	ui_node_t      *from = l != NULL ? parser_material_get_node(l->from_id) : NULL;
+	if (from == NULL) {
 		return vector ? "float3(0.0, 0.0, 0.0)" : "0.0";
 	}
-	ui_node_t *from   = parser_material_get_node(l->from_id);
-	char      *res    = parser_material_write_result(l);
-	char      *type   = from->outputs->buffer[l->from_socket]->type;
-	bool       is_vec = string_equals(type, "RGB") || string_equals(type, "RGBA") || string_equals(type, "VECTOR");
+	char *res    = parser_material_write_result(l);
+	char *type   = from->outputs->buffer[l->from_socket]->type;
+	bool  is_vec = string_equals(type, "RGB") || string_equals(type, "RGBA") || string_equals(type, "VECTOR");
 	if (vector) {
 		return is_vec ? res : parser_material_to_vec3(res);
 	}

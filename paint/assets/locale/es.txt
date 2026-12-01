@@ -670,6 +670,8 @@ Aleatoriedad
 Rango
 Proporción
 
+
+
 Reciente
 Rehacer {step}
 Reflejar

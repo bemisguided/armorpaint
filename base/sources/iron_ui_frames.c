@@ -1,19 +1,24 @@
-// Node frames: a labelled, coloured box that groups nodes in the node editor.
-//
-// A frame is an ordinary node of the type FRAME without sockets. Nothing is added to the saved node struct: the label is the node name, the colour is
-// the node colour, x, y and width are the frame rectangle. The height and the member node ids live in the data of one hidden button of the frame, as
-// the text "<height> <id> <id> ..." (a project saved by a build without frames shows an empty node and keeps the data).
-// The rectangle is derived from the members (ui_frame_fit), so x, y and width are always equal to the computed values.
-// Frames do not nest: a frame is never a member of a frame (a file that says so is ignored and healed), a node is a member of at most one frame.
+// A frame is a node of type FRAME. Its height and member ids are kept as the text "<height> <id> <id> ..." in a hidden button,
+// so the saved node format does not change.
 
 #include "iron_ui.h"
 
+#include "iron_string.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define UI_FRAME_BUTTON_TYPE "FRAME"
+#define UI_FRAME_TYPE             "FRAME"
+#define UI_FRAME_MAX_SIZE         1.0e6f
+#define UI_FRAME_DEFAULT_COLOR    2
+#define UI_FRAME_DEFAULT_W        360.0f
+#define UI_FRAME_DEFAULT_H        240.0f
+#define UI_FRAME_MARGIN           24.0f
+#define UI_FRAME_LABEL_STOP       1.25f
+#define UI_FRAME_LABEL_MIN_SCREEN 1.0f
+#define UI_FRAME_LABEL_MAX_H      0.25f
+#define UI_FRAME_LABEL_MIN_STOP   (-6)
 
 const uint32_t ui_frame_palette[UI_FRAME_PALETTE_COUNT] = {
     0xff4982a0, // Blue
@@ -24,13 +29,6 @@ const uint32_t ui_frame_palette[UI_FRAME_PALETTE_COUNT] = {
     0xffc78a29, // Orange
     0xff3a9a96, // Teal
 };
-
-static char *ui_frame_strdup(const char *s) {
-	size_t n = strlen(s) + 1;
-	char  *r = malloc(n);
-	memcpy(r, s, n);
-	return r;
-}
 
 bool ui_node_is_frame(ui_node_t *n) {
 	return n != NULL && n->type != NULL && strcmp(n->type, UI_FRAME_TYPE) == 0;
@@ -51,14 +49,13 @@ static ui_node_button_t *ui_frame_button(ui_node_t *f) {
 	}
 	for (int i = 0; i < f->buttons->length; ++i) {
 		ui_node_button_t *b = f->buttons->buffer[i];
-		if (b->type != NULL && strcmp(b->type, UI_FRAME_BUTTON_TYPE) == 0) {
+		if (b->type != NULL && strcmp(b->type, UI_FRAME_TYPE) == 0) {
 			return b;
 		}
 	}
 	return NULL;
 }
 
-// Reads the hidden text, ids are written to ids (at most max), returns the member count and the height through height (0 when missing)
 static int ui_frame_read(ui_node_t *f, int *ids, int max, float *height) {
 	if (height != NULL) {
 		*height = 0.0f;
@@ -92,7 +89,7 @@ static int ui_frame_read(ui_node_t *f, int *ids, int max, float *height) {
 			first = false;
 			if (height != NULL) {
 				float h = (float)atof(tok);
-				*height = (isfinite(h) && h > 0.0f && h < UI_FRAME_MAX_SIZE) ? h : 0.0f; // From a file: nan, inf and absurd heights read as missing
+				*height = (isfinite(h) && h > 0.0f && h < UI_FRAME_MAX_SIZE) ? h : 0.0f;
 			}
 		}
 		else if (ids != NULL && count < max) {
@@ -105,22 +102,18 @@ static int ui_frame_read(ui_node_t *f, int *ids, int max, float *height) {
 	return count;
 }
 
-int ui_frame_get_members(ui_node_t *f, int *ids, int max) {
-	return ui_frame_read(f, ids, max, NULL);
-}
-
 float ui_frame_get_height(ui_node_t *f) {
 	float h = 0.0f;
 	ui_frame_read(f, NULL, 0, &h);
 	return h;
 }
 
-void ui_frame_set_data(ui_node_t *f, const int *ids, int count, float height) {
+static void ui_frame_set_data(ui_node_t *f, const int *ids, int count, float height) {
 	ui_node_button_t *b = ui_frame_button(f);
 	if (b == NULL) {
 		b                = calloc(1, sizeof(ui_node_button_t));
-		b->name          = ui_frame_strdup("frame");
-		b->type          = ui_frame_strdup(UI_FRAME_BUTTON_TYPE);
+		b->name          = string_copy("frame");
+		b->type          = string_copy(UI_FRAME_TYPE);
 		b->output        = -1;
 		b->default_value = f32_array_create_x(0.0f);
 		if (f->buttons == NULL) {
@@ -134,11 +127,23 @@ void ui_frame_set_data(ui_node_t *f, const int *ids, int count, float height) {
 	for (int i = 0; i < count; ++i) {
 		len += snprintf(buf + len, cap - len, " %d", ids[i]);
 	}
-	b->data = u8_array_create_from_raw((uint8_t *)buf, (uint32_t)len + 1); // Includes the terminator, the copy encodes as a JSON string
+	// With the terminator: copy and paste encode it as a string
+	uint32_t size = (uint32_t)len + 1;
+	// Capacity 0: the buffer points into an armpack blob
+	if (b->data != NULL && b->data->capacity > 0) {
+		if (b->data->capacity < size) {
+			u8_array_resize(b->data, size);
+		}
+		memcpy(b->data->buffer, buf, size);
+		b->data->length = size;
+	}
+	else {
+		b->data = u8_array_create_from_raw((uint8_t *)buf, size);
+	}
 	free(buf);
 }
 
-bool ui_frame_has_member(ui_node_t *f, int id) {
+static bool ui_frame_has_member(ui_node_t *f, int id) {
 	int ids[UI_FRAME_MAX_MEMBERS];
 	int n = ui_frame_read(f, ids, UI_FRAME_MAX_MEMBERS, NULL);
 	for (int i = 0; i < n; ++i) {
@@ -149,23 +154,7 @@ bool ui_frame_has_member(ui_node_t *f, int id) {
 	return false;
 }
 
-void ui_frame_add_member(ui_node_t *f, int id) {
-	int   ids[UI_FRAME_MAX_MEMBERS];
-	float h = 0.0f;
-	int   n = ui_frame_read(f, ids, UI_FRAME_MAX_MEMBERS, &h);
-	for (int i = 0; i < n; ++i) {
-		if (ids[i] == id) {
-			return;
-		}
-	}
-	if (n >= UI_FRAME_MAX_MEMBERS) {
-		return;
-	}
-	ids[n++] = id;
-	ui_frame_set_data(f, ids, n, h);
-}
-
-void ui_frame_remove_member(ui_node_t *f, int id) {
+static void ui_frame_remove_member(ui_node_t *f, int id) {
 	int   ids[UI_FRAME_MAX_MEMBERS];
 	float h = 0.0f;
 	int   n = ui_frame_read(f, ids, UI_FRAME_MAX_MEMBERS, &h);
@@ -188,7 +177,7 @@ void ui_frame_remap_members(ui_node_t *f, const int *old_ids, const int *new_ids
 	for (int i = 0; i < n; ++i) {
 		for (int j = 0; j < count; ++j) {
 			if (old_ids[j] == ids[i]) {
-				ids[k++] = new_ids[j]; // Members that were not copied with the frame are dropped
+				ids[k++] = new_ids[j];
 				break;
 			}
 		}
@@ -199,8 +188,8 @@ void ui_frame_remap_members(ui_node_t *f, const int *old_ids, const int *new_ids
 ui_node_t *ui_frame_new(int id, float x, float y) {
 	ui_node_t *f = calloc(1, sizeof(ui_node_t));
 	f->id        = id;
-	f->name      = ui_frame_strdup("Frame");
-	f->type      = ui_frame_strdup(UI_FRAME_TYPE);
+	f->name      = string_copy("Frame");
+	f->type      = string_copy(UI_FRAME_TYPE);
 	f->x         = x;
 	f->y         = y;
 	f->color     = ui_frame_palette[UI_FRAME_DEFAULT_COLOR];
@@ -215,7 +204,7 @@ ui_node_t *ui_frame_new(int id, float x, float y) {
 
 ui_node_t *ui_frame_of(ui_node_canvas_t *c, int id) {
 	if (ui_node_is_frame(ui_frame_find(c, id))) {
-		return NULL; // A frame is in no frame
+		return NULL;
 	}
 	for (int i = 0; i < c->nodes->length; ++i) {
 		ui_node_t *f = c->nodes->buffer[i];
@@ -247,7 +236,8 @@ void ui_frame_leave(ui_node_canvas_t *c, int id) {
 int ui_frame_free_nodes(ui_node_canvas_t *c, const int *ids, int count, int *out) {
 	int n = 0;
 	for (int i = 0; i < count; ++i) {
-		if (ui_frame_find(c, ids[i]) != NULL && !ui_node_is_frame(ui_frame_find(c, ids[i])) && ui_frame_of(c, ids[i]) == NULL && !ui_frame_id_in(out, n, ids[i])) {
+		if (ui_frame_find(c, ids[i]) != NULL && !ui_node_is_frame(ui_frame_find(c, ids[i])) && ui_frame_of(c, ids[i]) == NULL &&
+		    !ui_frame_id_in(out, n, ids[i])) {
 			out[n++] = ids[i];
 		}
 	}
@@ -255,20 +245,49 @@ int ui_frame_free_nodes(ui_node_canvas_t *c, const int *ids, int count, int *out
 }
 
 void ui_frame_join(ui_node_canvas_t *c, ui_node_t *frame, const int *ids, int count) {
+	int   members[UI_FRAME_MAX_MEMBERS];
+	float h     = 0.0f;
+	int   n     = ui_frame_read(frame, members, UI_FRAME_MAX_MEMBERS, &h);
+	int   added = n;
+	int   moved[UI_FRAME_MAX_MEMBERS];
+	int   moved_n = 0;
 	for (int i = 0; i < count; ++i) {
 		int id = ids[i];
-		if (id == frame->id || ui_frame_find(c, id) == NULL || ui_node_is_frame(ui_frame_find(c, id))) {
-			continue; // Frames do not nest
+		if (id == frame->id || ui_frame_find(c, id) == NULL || ui_node_is_frame(ui_frame_find(c, id)) || ui_frame_id_in(moved, moved_n, id)) {
+			continue;
 		}
 		ui_node_t *parent = ui_frame_of(c, id);
 		if (parent != NULL && ui_frame_id_in(ids, count, parent->id)) {
-			continue; // It travels with its frame, which is part of the same group
+			continue; // Moves with its frame
 		}
-		if (!ui_frame_has_member(frame, id) && ui_frame_get_members(frame, NULL, 0) >= UI_FRAME_MAX_MEMBERS) {
-			continue; // Full: the node stays where it is
+		if (!ui_frame_id_in(members, n, id)) {
+			if (n >= UI_FRAME_MAX_MEMBERS) {
+				continue;
+			}
+			members[n++] = id;
 		}
-		ui_frame_leave(c, id);
-		ui_frame_add_member(frame, id);
+		moved[moved_n++] = id;
+	}
+	for (int i = 0; i < c->nodes->length && moved_n > 0; ++i) {
+		ui_node_t *f = c->nodes->buffer[i];
+		if (f == frame || !ui_node_is_frame(f)) {
+			continue;
+		}
+		int   others[UI_FRAME_MAX_MEMBERS];
+		float fh = 0.0f;
+		int   m  = ui_frame_read(f, others, UI_FRAME_MAX_MEMBERS, &fh);
+		int   k  = 0;
+		for (int j = 0; j < m; ++j) {
+			if (!ui_frame_id_in(moved, moved_n, others[j])) {
+				others[k++] = others[j];
+			}
+		}
+		if (k != m) {
+			ui_frame_set_data(f, others, k, fh);
+		}
+	}
+	if (n != added) {
+		ui_frame_set_data(frame, members, n, h);
 	}
 }
 
@@ -279,7 +298,6 @@ int ui_frame_drag_set(ui_node_canvas_t *c, const int *selected, int count, int *
 			out[n++] = selected[i];
 		}
 	}
-	// The members of the selected frames follow (only the frame's own, a frame has no frame inside)
 	int selected_n = n;
 	for (int i = 0; i < selected_n; ++i) {
 		ui_node_t *f = ui_frame_find(c, out[i]);
@@ -310,7 +328,7 @@ ui_node_t *ui_frame_drop_target(ui_node_canvas_t *c, float x, float y, const int
 			continue;
 		}
 		if (ui_frame_id_in(drag_ids, count, f->id)) {
-			continue; // A dragged frame is never a target (and never taken by one)
+			continue;
 		}
 		if (best == NULL || w * h < best_area) {
 			best      = f;
@@ -320,7 +338,6 @@ ui_node_t *ui_frame_drop_target(ui_node_canvas_t *c, float x, float y, const int
 	if (best == NULL) {
 		return NULL;
 	}
-	// Only nodes join, and only those that do not travel with a dragged frame: nothing to do when each of them is in the frame already
 	for (int j = 0; j < count; ++j) {
 		ui_node_t *n = ui_frame_find(c, drag_ids[j]);
 		if (n == NULL || ui_node_is_frame(n) || ui_frame_has_member(best, drag_ids[j])) {
@@ -344,55 +361,53 @@ static bool ui_frame_differs(float a, float b) {
 }
 
 void ui_frame_fit(ui_node_canvas_t *c, ui_frame_node_h_t node_h, ui_frame_node_h_t node_top) {
-	{
-		for (int i = 0; i < c->nodes->length; ++i) {
-			ui_node_t *f = c->nodes->buffer[i];
-			if (!ui_node_is_frame(f)) {
+	for (int i = 0; i < c->nodes->length; ++i) {
+		ui_node_t *f = c->nodes->buffer[i];
+		if (!ui_node_is_frame(f)) {
+			continue;
+		}
+		int   ids[UI_FRAME_MAX_MEMBERS];
+		float stored_h = 0.0f;
+		int   count    = ui_frame_read(f, ids, UI_FRAME_MAX_MEMBERS, &stored_h);
+		int   valid    = 0;
+		float minx = 0, miny = 0, maxx = 0, maxy = 0;
+		for (int j = 0; j < count; ++j) {
+			ui_node_t *m = ids[j] != f->id ? ui_frame_find(c, ids[j]) : NULL;
+			if (m == NULL || ui_node_is_frame(m)) {
 				continue;
 			}
-			int   ids[UI_FRAME_MAX_MEMBERS];
-			float stored_h = 0.0f;
-			int   count    = ui_frame_read(f, ids, UI_FRAME_MAX_MEMBERS, &stored_h);
-			int   valid    = 0;
-			float minx = 0, miny = 0, maxx = 0, maxy = 0;
-			for (int j = 0; j < count; ++j) {
-				ui_node_t *m = ids[j] != f->id ? ui_frame_find(c, ids[j]) : NULL;
-				if (m == NULL || ui_node_is_frame(m)) { // Missing nodes are pruned, a frame is never a member (a file can say so: healed here)
-					continue;
-				}
-				ids[valid++] = ids[j];
-				float mw     = ui_frame_node_w(m);
-				float mh     = node_h(c, m);
-				float mtop   = m->y - (node_top == NULL ? 0.0f : node_top(c, m));
-				if (valid == 1) {
-					minx = m->x;
-					miny = mtop;
-					maxx = m->x + mw;
-					maxy = m->y + mh;
-				}
-				else {
-					minx = fminf(minx, m->x);
-					miny = fminf(miny, mtop);
-					maxx = fmaxf(maxx, m->x + mw);
-					maxy = fmaxf(maxy, m->y + mh);
-				}
+			ids[valid++] = ids[j];
+			float mw     = ui_frame_node_w(m);
+			float mh     = node_h(c, m);
+			float mtop   = m->y - (node_top == NULL ? 0.0f : node_top(c, m));
+			if (valid == 1) {
+				minx = m->x;
+				miny = mtop;
+				maxx = m->x + mw;
+				maxy = m->y + mh;
 			}
-			float h = stored_h > 0.0f ? stored_h : UI_FRAME_DEFAULT_H;
-			if (valid > 0) {
-				float nx = minx - UI_FRAME_MARGIN;
-				float ny = miny - UI_FRAME_MARGIN - UI_FRAME_HEADER;
-				float nw = maxx - minx + UI_FRAME_MARGIN * 2.0f;
-				h        = maxy - miny + UI_FRAME_MARGIN * 2.0f + UI_FRAME_HEADER;
-				f->x     = nx;
-				f->y     = ny;
-				f->width = nw;
+			else {
+				minx = fminf(minx, m->x);
+				miny = fminf(miny, mtop);
+				maxx = fmaxf(maxx, m->x + mw);
+				maxy = fmaxf(maxy, m->y + mh);
 			}
-			else if (!(f->width > 0.0f && f->width < UI_FRAME_MAX_SIZE)) {
-				f->width = UI_FRAME_DEFAULT_W;
-			}
-			if (valid != count || ui_frame_differs(h, stored_h)) {
-				ui_frame_set_data(f, ids, valid, h); // Also drops members that are gone
-			}
+		}
+		float h = stored_h > 0.0f ? stored_h : UI_FRAME_DEFAULT_H;
+		if (valid > 0) {
+			float nx = minx - UI_FRAME_MARGIN;
+			float ny = miny - UI_FRAME_MARGIN - UI_FRAME_HEADER;
+			float nw = fminf(maxx - minx + UI_FRAME_MARGIN * 2.0f, UI_FRAME_MAX_SIZE - 1.0f);
+			h        = fminf(maxy - miny + UI_FRAME_MARGIN * 2.0f + UI_FRAME_HEADER, UI_FRAME_MAX_SIZE - 1.0f);
+			f->x     = nx;
+			f->y     = ny;
+			f->width = nw;
+		}
+		else if (!(f->width > 0.0f && f->width < UI_FRAME_MAX_SIZE)) {
+			f->width = UI_FRAME_DEFAULT_W;
+		}
+		if (valid != count || ui_frame_differs(h, stored_h)) {
+			ui_frame_set_data(f, ids, valid, h);
 		}
 	}
 }
@@ -411,26 +426,31 @@ ui_frame_hit_t ui_frame_hit(float x, float y, float w, float h, float px, float 
 	return UI_FRAME_HIT_NONE; // The body is click through
 }
 
-int ui_frame_draw_order(ui_node_canvas_t *c, int *order, int max) {
-	int n = 0;
-	for (int i = 0; i < c->nodes->length && n < max && n < UI_FRAME_MAX_MEMBERS; ++i) {
-		if (ui_node_is_frame(c->nodes->buffer[i])) {
-			order[n++] = i; // The array order: a later frame is drawn over an earlier one
-		}
-	}
-	return n;
+void ui_frame_label_plate(float scale, float size, int *px, float *text_y, float *plate_y, float *plate_h) {
+	*px      = (int)(size * scale + 0.5f);
+	*px      = *px < 1 ? 1 : *px;
+	*text_y  = UI_FRAME_LABEL_PAD * 0.6f * scale;
+	*plate_y = *text_y - 2.0f * scale;
+	*plate_h = *px * 1.35f;
+}
+
+// The enlarged label plate is part of the header
+float ui_frame_header_band(float scale, float size) {
+	int   px;
+	float text_y, plate_y, plate_h;
+	ui_frame_label_plate(scale, size, &px, &text_y, &plate_y, &plate_h);
+	return fmaxf(UI_FRAME_HEADER * scale, plate_y + plate_h);
 }
 
 float ui_frame_label_size(float base, float zoom, float frame_w, float frame_h, float text_w) {
 	if (zoom <= 0.0f) {
 		zoom = 1.0f;
 	}
-	// On screen the label is max(base * zoom, min_screen): in canvas units max(base, min_screen / zoom), in stops of a ratio
+	// On screen max(base * zoom, min_screen), in stops to limit the font sizes
 	float want = fmaxf(base, base * UI_FRAME_LABEL_MIN_SCREEN / zoom);
 	float step = logf(UI_FRAME_LABEL_STOP);
 	int   k    = (int)ceilf(logf(want / base) / step - 0.0001f);
-	// Cap: the width within the frame and a share of the frame height, snapped down to a stop
-	float cap = 1.0e30f;
+	float cap  = 1.0e30f;
 	if (text_w > 0.0f) {
 		cap = fminf(cap, base * (frame_w - UI_FRAME_LABEL_PAD * 2.0f) / text_w);
 	}

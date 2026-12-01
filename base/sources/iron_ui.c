@@ -359,9 +359,7 @@ void ui_rect_round(float x, float y, float w, float h, uint32_t color, float str
 	draw_set_color(0xffffffff);
 }
 
-// The corner images are drawn by the image pipeline, which scales the color by alpha twice (a translucent color comes out too dark). A translucent
-// corner is therefore built from rects instead: the four corners of a ring between the radii ro and ri (ri 0 is a disc), one rect per run of
-// covered pixels and one rect per partly covered pixel
+// The corner images go through the image pipeline, which darkens a translucent color, so translucent corners are built from rects
 static void ui_draw_corner_rects(int x, int y, int w, int h, int ro, int ri) {
 	uint32_t color = draw_get_color();
 	uint32_t rgb   = color & 0x00ffffff;
@@ -404,7 +402,6 @@ static void ui_draw_corner_rects(int x, int y, int w, int h, int ro, int ri) {
 	draw_set_color(color);
 }
 
-// Rounded box with a corner radius r in pixels, in the current draw color. The fill does not overlap itself, so a translucent color stays even
 void ui_fill_round_rect(float x, float y, float w, float h, float r) {
 	int ix = (int)x, iy = (int)y, iw = (int)w, ih = (int)h;
 	int ir = (int)(r + 0.5);
@@ -433,7 +430,6 @@ void ui_fill_round_rect(float x, float y, float w, float h, float r) {
 	draw_filled_rect(ix + ir, iy + ih - ir, iw - ir * 2, ir);
 }
 
-// Outline of a rounded box, s pixels thick, drawn inside the box
 void ui_stroke_round_rect(float x, float y, float w, float h, float r, float s) {
 	int ix = (int)x, iy = (int)y, iw = (int)w, ih = (int)h;
 	int ir = (int)(r + 0.5);

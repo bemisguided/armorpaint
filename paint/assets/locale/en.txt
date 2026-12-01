@@ -670,6 +670,8 @@ Randomness
 Range
 Ratio
 Receiver Node
+Receiver has no Sender named
+Receiver loop, Sender depends on its own Receiver:
 Recent
 Redo {step}
 Reflect
