@@ -776,7 +776,6 @@ typedef struct project {
 	struct i32_array                            *mesh_nodes_objects; // Object paint id (mesh_object_t.paint_id) for each mesh_nodes canvas
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
-	struct buffer                               *rigs;
 	struct meta_t_array                         *metas;          // Item metadata, sparse entries, see io/project_format.c
 	i32                                          next_object_id; // Saved by io/project_format.c, see there
 	struct i32_array                            *mesh_ids;       // Persistent paint id per mesh_datas entry
@@ -784,6 +783,7 @@ typedef struct project {
 	struct any_array                            *mesh_tiles;     // i16 tile index (id - 1001) per vertex for each mesh, empty = all 1001
 	i32                                          tile_res_x;     // Requested per tile resolution, the udim atlas can clamp it
 	i32                                          tile_res_y;
+	struct buffer                               *rigs;
 	project_runtime_t                           *_;
 } project_t;
 

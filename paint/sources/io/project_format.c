@@ -7,7 +7,7 @@
 // Upstream compares versions by exact string and has converters for 0..22 only, so "99" files cleanly fail to load there.
 // Upstream "24" files load through import_arm_from_version_24 below, older ones chain into it from import_legacy.c.
 // Projects decode by field position (armpack), so these types.h fields must stay in the order written here:
-// - project_t: metas, next_object_id, mesh_ids, udim_tiles, mesh_tiles, tile_res_x, tile_res_y (after rigs, before _)
+// - project_t: metas, next_object_id, mesh_ids, udim_tiles, mesh_tiles, tile_res_x, tile_res_y (after mesh_groups); upstream's rigs comes after them, so fork saves from before rigs still load
 // - meta_t:    category, index, tags, bool_keys, bool_values, i32_keys, i32_values, i32_array_keys,
 //              i32_array_values (the entry maps of metas, every field written in this order)
 // layer_data_t has the upstream layout, its object_mask is written as 0 (layer coverage is in metas).
@@ -271,8 +271,17 @@ meta_t *project_format_load_meta(project_t *raw, meta_category_t category, i32 i
 	return NULL;
 }
 
+#define PROJECT_FORMAT_FIELDS_BEFORE_RIGS 51
+
+// The decoded struct is only as long as the saved fields: fork saves from before upstream's rigs get a full size copy with rigs NULL
 project_t *project_format_decode(buffer_t *b) {
-	return armpack_decode(b);
+	project_t *raw = armpack_decode(b);
+	if (raw != NULL && b->length > 5 && b->buffer[0] == 0xdf && *(i32 *)(b->buffer + 1) <= PROJECT_FORMAT_FIELDS_BEFORE_RIGS) {
+		project_t *full = calloc(1, sizeof(project_t));
+		memcpy(full, raw, __builtin_offsetof(project_t, rigs));
+		return full;
+	}
+	return raw;
 }
 
 // After the paint objects of a loaded project exist, one per mesh_datas entry; tex is still tile-local (util_udim_apply_layout_loaded)

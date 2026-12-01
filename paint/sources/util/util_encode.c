@@ -629,6 +629,8 @@ buffer_t *util_encode_project(project_t *raw) {
 		armpack_encode_null();
 	}
 
+	project_format_encode_project(raw);
+
 	armpack_encode_string("rigs");
 	if (raw->rigs != NULL) {
 		armpack_encode_array_u8(raw->rigs);
@@ -636,8 +638,6 @@ buffer_t *util_encode_project(project_t *raw) {
 	else {
 		armpack_encode_null();
 	}
-
-	project_format_encode_project(raw);
 
 	i32 ei          = armpack_encode_end();
 	encoded->length = ei;
