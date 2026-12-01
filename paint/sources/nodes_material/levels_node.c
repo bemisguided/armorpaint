@@ -513,7 +513,13 @@ static u32 levels_strip_fill(levels_strip_t *st, i32 i) {
 }
 
 static u32 levels_strip_fill_cb(void *data, i32 i) {
-	return levels_strip_fill(data, i);}
+	return levels_strip_fill(data, i);
+}
+
+// The handles are fixed: a press on the bar adds none
+static i32 levels_strip_add(void *data, f32 pos) {
+	return -1;
+}
 
 // Rows of the strip in lines of the node button (Levels): the input handles (the press zone above the histogram), the histogram box, a small gap,
 // the output gradient bar, the output handle row and the space below it. Range uses the same height: box, bar, handle row, the rest is blank.
@@ -625,8 +631,8 @@ static void levels_node_strip_button(i32 node_id) {
 		                      .get_pos   = levels_strip_get_pos,
 		                      .set_pos   = levels_strip_set_pos,
 		                      .fill      = levels_strip_fill_cb,
-		                      .is_locked = levels_strip_is_locked,
-		                      .max_count = 3};
+		                      .add       = levels_strip_add,
+		                      .is_locked = levels_strip_is_locked};
 		ui_stops_layout_t layout = {.x = g_ui->_x + extent, .y = g_ui->_y + bar_y, .w = track_w, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
 		hit |= ui_stops_update(&state->stops, &ops, &strip, &layout);
 	}
@@ -638,15 +644,15 @@ static void levels_node_strip_button(i32 node_id) {
 		                            .get_pos   = levels_strip_get_pos,
 		                            .set_pos   = levels_strip_set_pos,
 		                            .fill      = levels_strip_fill_cb,
+		                            .add       = levels_strip_add,
 		                            .is_locked = levels_strip_is_locked,
-		                            .max_count = 3,
 		                            .flipped   = true};
 		ui_stops_ops_t out_ops   = {.count     = levels_strip_count,
 		                            .get_pos   = levels_strip_get_pos,
 		                            .set_pos   = levels_strip_set_pos,
 		                            .fill      = levels_strip_fill_cb,
-		                            .is_locked = levels_strip_is_locked,
-		                            .max_count = 2};
+		                            .add       = levels_strip_add,
+		                            .is_locked = levels_strip_is_locked};
 		// The input handles on top of the histogram box (their press zone above it), the output handles below the bar. A press in the box does nothing.
 		ui_stops_layout_t in_layout  = {.x = g_ui->_x + extent, .y = g_ui->_y + hist_y, .w = track_w, .bar_h = hist_h, .marker_h = marker_h, .hit_h = hit_h};
 		ui_stops_layout_t out_layout = {.x = g_ui->_x + extent, .y = g_ui->_y + bar_y, .w = track_w, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
