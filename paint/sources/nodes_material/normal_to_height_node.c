@@ -351,9 +351,8 @@ char *normal_to_height_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 
 void normal_to_height_node_init() {
 
-	ui_node_t *normal_to_height_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *normal_to_height_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Normal to Height"),
 	                .type   = "TEX_NORMAL_TO_HEIGHT",
 	                .x      = 0,
