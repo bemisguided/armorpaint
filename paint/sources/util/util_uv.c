@@ -51,7 +51,8 @@ void util_uv_cache_uv_map() {
 }
 
 void util_uv_cache_triangle_map() {
-	if (util_uv_trianglemap != NULL && (util_uv_trianglemap->width != config_get_texture_res_x() || util_uv_trianglemap->height != config_get_texture_res_y())) {
+	if (util_uv_trianglemap != NULL &&
+	    (util_uv_trianglemap->width != config_get_texture_res_x() || util_uv_trianglemap->height != config_get_texture_res_y())) {
 		gpu_delete_texture(util_uv_trianglemap);
 		util_uv_trianglemap        = NULL;
 		util_uv_trianglemap_cached = false;
@@ -120,7 +121,7 @@ gpu_pipeline_t *util_uv_get_pipe_dilate() {
 		util_uv_pipe_dilate                  = gpu_create_pipeline();
 		util_uv_pipe_dilate->vertex_shader   = sys_get_shader("dilate_map.vert");
 		util_uv_pipe_dilate->fragment_shader = sys_get_shader("dilate_map.frag");
-		gpu_vertex_structure_t *vs           = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs           = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_I16_4X_NORM);
 		gpu_vertex_structure_add(vs, "nor", GPU_VERTEX_DATA_I16_2X_NORM);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_I16_2X_NORM);
@@ -353,8 +354,8 @@ void util_uv_cache_seam_map(i32 res_x, i32 res_y) {
 			}
 			bool same_uv = texa->buffer[a0 * 2] == texa->buffer[a1 * 2] && texa->buffer[a0 * 2 + 1] == texa->buffer[a1 * 2 + 1] &&
 			               texa->buffer[b0 * 2] == texa->buffer[b1 * 2] && texa->buffer[b0 * 2 + 1] == texa->buffer[b1 * 2 + 1];
-			seam[e0] = !same_uv;
-			seam[e1] = !same_uv;
+			seam[e0]     = !same_uv;
+			seam[e1]     = !same_uv;
 			if (same_uv) {
 				parent[util_uv_seam_find(parent, e0 / 3)] = util_uv_seam_find(parent, e1 / 3);
 			}
@@ -550,7 +551,7 @@ void util_uv_blur_seamless(gpu_texture_t *dst, gpu_texture_t *tmp, gpu_texture_t
 		util_uv_pipe_blur_seam                  = gpu_create_pipeline();
 		util_uv_pipe_blur_seam->vertex_shader   = sys_get_shader("blur_seam.vert");
 		util_uv_pipe_blur_seam->fragment_shader = sys_get_shader("blur_seam.frag");
-		gpu_vertex_structure_t *vs              = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs              = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		util_uv_pipe_blur_seam->input_layout           = vs;
 		util_uv_pipe_blur_seam->color_attachment_count = 1;
