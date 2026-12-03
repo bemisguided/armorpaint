@@ -187,9 +187,8 @@ char *height_to_normal_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 void height_to_normal_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
-	ui_node_t *height_to_normal_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *height_to_normal_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Height to Normal"),
 	                .type   = "HEIGHT_TO_NORMAL",
 	                .x      = 0,
@@ -204,7 +203,8 @@ void height_to_normal_node_init() {
 	                    3),
 	                .outputs = any_array_create_from_raw(
 	                    (void *[]){
-	                        make_image_node_socket(_tr("Normal"), "VECTOR", NODES_MATERIAL_VECTOR_COLOR, f32_array_create_xyz(0.5, 0.5, 1.0), 0.0, 1.0, 100), // A direction: purple like the Normal input
+	                        make_image_node_socket(_tr("Normal"), "VECTOR", NODES_MATERIAL_VECTOR_COLOR, f32_array_create_xyz(0.5, 0.5, 1.0), 0.0, 1.0,
+	                                               100), // A direction: purple like the Normal input
 	                    },
 	                    1),
 	                .buttons = any_array_create_from_raw(
