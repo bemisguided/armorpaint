@@ -365,24 +365,27 @@ static make_image_node_pass_t make_image_node_pass_begin(char **formats, i32 cou
 	for (i32 i = 0; i < count; ++i) {
 		any_array_push(attachments, formats[i]);
 	}
-	shader_context_t      *props = ALLOC_INIT(shader_context_t, {.name            = "mesh",
-	                                                             .depth_write     = false,
-	                                                             .compare_mode    = "always",
-	                                                             .cull_mode       = "none",
-	                                                             .vertex_elements = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "col", .data = "short4norm"}),
-	                                                                 },
-	                                                                 4),
-	                                                             .color_attachments = attachments});
-	make_image_node_pass_t p     = {0};
-	p.data                       = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
-	p.con                        = node_shader_context_create(p.data, props);
-	p.kong                       = node_shader_context_make_kong(p.con);
-	p.kong->allow_point_sampler  = true;
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = "mesh";
+	props->depth_write      = false;
+	props->compare_mode     = "always";
+	props->cull_mode        = "none";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	        vertex_element_create("col", "short4norm"),
+	    },
+	    4);
+	props->color_attachments    = attachments;
+	make_image_node_pass_t p    = {0};
+	p.data                      = calloc(1, sizeof(material_t));
+	p.data->name                = "Material";
+	p.data->canvas              = g_context->material->canvas;
+	p.con                       = node_shader_context_create(p.data, props);
+	p.kong                      = node_shader_context_make_kong(p.con);
+	p.kong->allow_point_sampler = true;
 	// util_render_screen_aligned_full_vb: one triangle covering the target
 	node_shader_write_attrib_vert(p.kong, "output.pos = float4(input.pos.xy * 3.0, 0.0, 1.0);");
 	node_shader_add_out(p.kong, "float2 tex_coord");
@@ -718,7 +721,7 @@ bool make_image_node_reconcile(ui_node_t *node, ui_node_t_array_t *nodes) {
 	}
 	for (i32 i = node->inputs->length; i < def->inputs->length; ++i) {
 		ui_node_socket_t *d   = def->inputs->buffer[i];
-		ui_node_socket_t *soc = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *soc = calloc(1, sizeof(ui_node_socket_t));
 		soc->id               = ui_get_socket_id(nodes);
 		soc->node_id          = node->id;
 		soc->name             = string_copy(d->name);
@@ -733,7 +736,7 @@ bool make_image_node_reconcile(ui_node_t *node, ui_node_t_array_t *nodes) {
 	}
 	for (i32 i = node->buttons->length; i < def->buttons->length; ++i) {
 		ui_node_button_t *d   = def->buttons->buffer[i];
-		ui_node_button_t *but = ALLOC_INIT(ui_node_button_t, {0});
+		ui_node_button_t *but = calloc(1, sizeof(ui_node_button_t));
 		but->name             = string_copy(d->name);
 		but->type             = string_copy(d->type);
 		but->output           = d->output;
@@ -2066,16 +2069,16 @@ i32 make_image_node_size(ui_node_t *node, i32 button) {
 
 // Socket of an image node definition
 ui_node_socket_t *make_image_node_socket(char *name, char *type, u32 color, f32_array_t *default_value, f32 min, f32 max, f32 precision) {
-	return ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                     .node_id       = 0,
-	                                     .name          = name,
-	                                     .type          = type,
-	                                     .color         = color,
-	                                     .default_value = default_value,
-	                                     .min           = min,
-	                                     .max           = max,
-	                                     .precision     = precision,
-	                                     .display       = 0});
+	return ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                .node_id       = 0,
+	                                                .name          = name,
+	                                                .type          = type,
+	                                                .color         = color,
+	                                                .default_value = default_value,
+	                                                .min           = min,
+	                                                .max           = max,
+	                                                .precision     = precision,
+	                                                .display       = 0});
 }
 
 // The Vector input of a pass-through generator (Gradient Generator, Shape Generator) and of Tile UV: a VECTOR socket named Vector, purple, default 0, 0, 0.
@@ -2169,15 +2172,15 @@ char *make_image_node_eval_coord(ui_node_t *node, i32 vector_input, bool wrap, c
 
 // Setting (button) of an image node definition, data holds the items of an ENUM
 ui_node_button_t *make_image_node_setting(char *name, char *type, f32 default_value, char *data) {
-	return ALLOC_INIT(ui_node_button_t, {.name          = name,
-	                                     .type          = type,
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(default_value),
-	                                     .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 0});
+	return ui_node_button_create((ui_node_button_t){.name          = name,
+	                                                .type          = type,
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(default_value),
+	                                                .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 0});
 }
 
 // Bilinear sample of a single channel size x size image at pixel position (x, y), wrapping
@@ -2197,15 +2200,15 @@ f32 make_image_node_sample_bilinear(f32 *img, i32 size, f32 x, f32 y) {
 
 // The state row button of an image node definition, placed right after the Size setting (Size first, then the state row, then the other settings)
 ui_node_button_t *make_image_node_state_button() {
-	return ALLOC_INIT(ui_node_button_t, {.name          = "make_image_node_state_row",
-	                                     .type          = "CUSTOM",
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(0),
-	                                     .data          = NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 1});
+	return ui_node_button_create((ui_node_button_t){.name          = "make_image_node_state_row",
+	                                                .type          = "CUSTOM",
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(0),
+	                                                .data          = NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 1});
 }
 
 // Registers the sections of a pass-through node (pass_through_capture): the button order of its definition is Capture Size
@@ -2406,17 +2409,23 @@ void make_image_node_test_register() {
 		return;
 	}
 	registered = true;
-	ui_node_t *def = ALLOC_INIT(ui_node_t, {.id      = 0,
-	                                         .name    = "Test GPU Bake",
-	                                         .type    = "TEX_TEST_GPU_BAKE",
-	                                         .x       = 0,
-	                                         .y       = 0,
-	                                         .color   = NODES_MATERIAL_IMAGE_COLOR,
-	                                         .inputs  = any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.5), 0.0, 1.0, 100)}, 1),
-	                                         .outputs = any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100)}, 1),
-	                                         .buttons = any_array_create_from_raw((void *[]){make_image_node_setting("Size", "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS), make_image_node_state_button()}, 2),
-	                                         .width   = 0,
-	                                         .flags   = 0});
+	ui_node_t *def = ui_node_create((ui_node_t){
+	    .id    = 0,
+	    .name  = "Test GPU Bake",
+	    .type  = "TEX_TEST_GPU_BAKE",
+	    .x     = 0,
+	    .y     = 0,
+	    .color = NODES_MATERIAL_IMAGE_COLOR,
+	    .inputs =
+	        any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.5), 0.0, 1.0, 100)},
+	                                  1),
+	    .outputs =
+	        any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100)},
+	                                  1),
+	    .buttons =
+	        any_array_create_from_raw((void *[]){make_image_node_setting("Size", "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS), make_image_node_state_button()}, 2),
+	    .width = 0,
+	    .flags = 0});
 	any_array_push(nodes_material_pattern, def);
 	any_map_set(parser_material_node_values, "TEX_TEST_GPU_BAKE", make_image_node_test_bake_value);
 	make_image_node_register(&make_image_node_test_bake_type);
