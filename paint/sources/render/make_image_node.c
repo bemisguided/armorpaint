@@ -345,6 +345,19 @@ typedef struct make_image_node_pass {
 	material_t            *data;
 } make_image_node_pass_t;
 
+// The pass shaders that read with the point sampler only (sampler_point, see node_shader_get): make_image_node_gpu_pass draws them with point
+// sampling. A pass shader reads texels at their centres with sampler_point, so that the result never depends on the filtering of a float
+// texture (a backend may not filter 32 bit floats); only a read that is meant to be hardware bilinear uses sampler_linear, and a shader that has
+// one is drawn with the linear sampler (the engine binds one sampler to a draw).
+static any_array_t *make_image_node_point_shaders = NULL;
+
+static i32 make_image_node_point_passes  = 0; // Passes drawn since the start with the point sampler and with the linear sampler (test hook)
+static i32 make_image_node_linear_passes = 0;
+
+static bool make_image_node_point_shader(shader_context_t *shader) {
+	return make_image_node_point_shaders != NULL && array_index_of(make_image_node_point_shaders, shader) > -1;
+}
+
 // Starts a full screen pass shader writing count targets of the named formats (render_path_get_tex_format names: RGBA128, RGBA64,
 // R32, R16, R8, RGBA32). The vertex stage and tex_coord are written, the caller writes the fragment stage (node_shader_write_frag, frag_out)
 static make_image_node_pass_t make_image_node_pass_begin(char **formats, i32 count) {
@@ -352,23 +365,27 @@ static make_image_node_pass_t make_image_node_pass_begin(char **formats, i32 cou
 	for (i32 i = 0; i < count; ++i) {
 		any_array_push(attachments, formats[i]);
 	}
-	shader_context_t      *props = ALLOC_INIT(shader_context_t, {.name            = "mesh",
-	                                                             .depth_write     = false,
-	                                                             .compare_mode    = "always",
-	                                                             .cull_mode       = "none",
-	                                                             .vertex_elements = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "col", .data = "short4norm"}),
-	                                                                 },
-	                                                                 4),
-	                                                             .color_attachments = attachments});
-	make_image_node_pass_t p     = {0};
-	p.data                       = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
-	p.con                        = node_shader_context_create(p.data, props);
-	p.kong                       = node_shader_context_make_kong(p.con);
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = "mesh";
+	props->depth_write      = false;
+	props->compare_mode     = "always";
+	props->cull_mode        = "none";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	        vertex_element_create("col", "short4norm"),
+	    },
+	    4);
+	props->color_attachments    = attachments;
+	make_image_node_pass_t p    = {0};
+	p.data                      = calloc(1, sizeof(material_t));
+	p.data->name                = "Material";
+	p.data->canvas              = g_context->material->canvas;
+	p.con                       = node_shader_context_create(p.data, props);
+	p.kong                      = node_shader_context_make_kong(p.con);
+	p.kong->allow_point_sampler = true;
 	// util_render_screen_aligned_full_vb: one triangle covering the target
 	node_shader_write_attrib_vert(p.kong, "output.pos = float4(input.pos.xy * 3.0, 0.0, 1.0);");
 	node_shader_add_out(p.kong, "float2 tex_coord");
@@ -389,10 +406,17 @@ static shader_context_t *make_image_node_pass_end(make_image_node_pass_t *p) {
 		free(p->data);
 		return NULL;
 	}
+	bool point = p->kong->point_sampler;
 	gpu_create_shaders_from_kong(source, &p->con->data->vertex_shader, &p->con->data->fragment_shader, &p->con->data->_->vertex_shader_size,
 	                             &p->con->data->_->fragment_shader_size);
 	shader_context_load(p->con->data);
 	shader_context_t *scon = p->con->data;
+	if (point) {
+		if (make_image_node_point_shaders == NULL) {
+			make_image_node_point_shaders = any_array_create_from_raw((void *[]){}, 0);
+		}
+		any_array_push(make_image_node_point_shaders, scon);
+	}
 	node_shader_context_free(p->con);
 	free(p->data);
 	return scon;
@@ -421,7 +445,7 @@ static shader_context_t *make_image_node_capture_shader(ui_node_t *node, char *(
 
 // A hand written fragment pass of a GPU baked node (an Advanced Blur stage, the Edge Detect Sobel, a reduction step). body is kong fragment
 // code: it reads tex_coord (the image uv of the target pixel) and writes output (one target) or output[0], output[1], ... (target_count > 1);
-// all float4, a single channel target keeps R. inputs names the textures it reads (sample_lod(name, sampler_linear, uv, 0.0)), uniforms the
+// all float4, a single channel target keeps R. inputs names the textures it reads (sample_lod(name, sampler_point, uv, 0.0) for an exact texel load, sampler_linear for a hardware bilinear read), uniforms the
 // constants it reads, each "float4 name" (types float, float2, float3, float4; in the code constants.name). formats are the target formats
 // (render_path_get_tex_format names), one per target. make_image_node_gpu_pass binds the inputs and the floats of the uniforms in the order
 // of these lists. Free with make_image_node_gpu_shader_free.
@@ -439,6 +463,9 @@ shader_context_t *make_image_node_gpu_shader(char *body, char **inputs, i32 inpu
 }
 
 void make_image_node_gpu_shader_free(shader_context_t *shader) {
+	if (make_image_node_point_shaders != NULL) {
+		array_remove(make_image_node_point_shaders, shader);
+	}
 	make_material_delete_context(shader); // The pipeline may still be in use by this frame: deleted on the next one
 }
 
@@ -516,7 +543,22 @@ void make_image_node_gpu_pass(shader_context_t *shader, gpu_texture_t **targets,
 	}
 	gpu_set_vertex_buffer(util_render_screen_aligned_full_vb);
 	gpu_set_index_buffer(util_render_screen_aligned_full_ib);
+	bool point = make_image_node_point_shader(shader);
+	if (shader->texture_units != NULL && shader->texture_units->length > 0) {
+		if (point) {
+			make_image_node_point_passes++;
+		}
+		else {
+			make_image_node_linear_passes++;
+		}
+	}
+	if (point) {
+		gpu_use_linear_sampling(false); // The point sampler for the draw of a shader that reads with sampler_point only
+	}
 	gpu_draw();
+	if (point) {
+		gpu_use_linear_sampling(g_config->texture_filter);
+	}
 	gpu_end();
 	_mesh_object_last_pipeline = NULL; // Mesh draws set their pipeline again
 	if (additional != NULL) {
@@ -679,7 +721,7 @@ bool make_image_node_reconcile(ui_node_t *node, ui_node_t_array_t *nodes) {
 	}
 	for (i32 i = node->inputs->length; i < def->inputs->length; ++i) {
 		ui_node_socket_t *d   = def->inputs->buffer[i];
-		ui_node_socket_t *soc = ALLOC_INIT(ui_node_socket_t, {0});
+		ui_node_socket_t *soc = calloc(1, sizeof(ui_node_socket_t));
 		soc->id               = ui_get_socket_id(nodes);
 		soc->node_id          = node->id;
 		soc->name             = string_copy(d->name);
@@ -694,7 +736,7 @@ bool make_image_node_reconcile(ui_node_t *node, ui_node_t_array_t *nodes) {
 	}
 	for (i32 i = node->buttons->length; i < def->buttons->length; ++i) {
 		ui_node_button_t *d   = def->buttons->buffer[i];
-		ui_node_button_t *but = ALLOC_INIT(ui_node_button_t, {0});
+		ui_node_button_t *but = calloc(1, sizeof(ui_node_button_t));
 		but->name             = string_copy(d->name);
 		but->type             = string_copy(d->type);
 		but->output           = d->output;
@@ -1761,7 +1803,8 @@ static i32 make_image_node_box_taps(ui_node_t *node, i32 filter) {
 }
 
 // Writes the fetch of the node's baked result at the float2 expression uv, once per variable. Repeating: the uv is wrapped
-// and snapped to the texel centre, so the one linear sampler never blends two texels. Black until the first bake.
+// and snapped to the texel centre and read with sampler_point (an exact texel load: nearest, bilinear and cubic are weighted by hand, so no
+// filtering of a float texture is needed). Black until the first bake.
 static void make_image_node_write_fetch(char *var, char *tex_name, char *uv, i32 filter) {
 	parser_material_write(parser_material_kong, string_tmp("float2 %s_uv = %s;", var, uv));
 	if (filter == IMAGE_FILTER_CUBIC) {
@@ -1784,8 +1827,8 @@ static void make_image_node_write_fetch(char *var, char *tex_name, char *uv, i32
 				                                 i, var, j, i, tex_name, tex_name));
 			}
 			parser_material_write(parser_material_kong,
-			                      string_tmp("float4 %s_r%d = sample_lod(%s, sampler_linear, %s_q%d0, 0.0) * %s_w0.x + sample_lod(%s, sampler_linear, %s_q%d1, 0.0) * %s_w1.x + "
-			                                 "sample_lod(%s, sampler_linear, %s_q%d2, 0.0) * %s_w2.x + sample_lod(%s, sampler_linear, %s_q%d3, 0.0) * %s_w3.x;",
+			                      string_tmp("float4 %s_r%d = sample_lod(%s, sampler_point, %s_q%d0, 0.0) * %s_w0.x + sample_lod(%s, sampler_point, %s_q%d1, 0.0) * %s_w1.x + "
+			                                 "sample_lod(%s, sampler_point, %s_q%d2, 0.0) * %s_w2.x + sample_lod(%s, sampler_point, %s_q%d3, 0.0) * %s_w3.x;",
 			                                 var, j, tex_name, var, j, var, tex_name, var, j, var, tex_name, var, j, var, tex_name, var, j, var));
 		}
 		parser_material_write(parser_material_kong,
@@ -1794,7 +1837,7 @@ static void make_image_node_write_fetch(char *var, char *tex_name, char *uv, i32
 		return;
 	}
 	if (filter == IMAGE_FILTER_LINEAR) {
-		// Bilinear by hand: four fetches, each exactly at a texel centre of the wrapped position, so the linear sampler
+		// Bilinear by hand: four fetches, each exactly at a texel centre of the wrapped position (sampler_point), so the sampler
 		// never blends two texels itself and the blend wraps at the border
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_p = %s_uv * constants.%s_size - 0.5;", var, var, tex_name));
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_f = floor(%s_p);", var, var));
@@ -1804,7 +1847,7 @@ static void make_image_node_write_fetch(char *var, char *tex_name, char *uv, i32
 			parser_material_write(parser_material_kong, string_tmp("float2 %s_q%d = (%s_f + %s + 0.5) / constants.%s_size;", var, k, var, off, tex_name));
 			parser_material_write(parser_material_kong, string_tmp("%s_q%d = (floor((%s_q%d - floor(%s_q%d)) * constants.%s_size) + 0.5) / constants.%s_size;", var,
 			                                                       k, var, k, var, k, tex_name, tex_name));
-			parser_material_write(parser_material_kong, string_tmp("float4 %s_s%d = sample_lod(%s, sampler_linear, %s_q%d, 0.0);", var, k, tex_name, var, k));
+			parser_material_write(parser_material_kong, string_tmp("float4 %s_s%d = sample_lod(%s, sampler_point, %s_q%d, 0.0);", var, k, tex_name, var, k));
 		}
 		parser_material_write(parser_material_kong, string_tmp("float4 %s = lerp(lerp(%s_s0, %s_s1, %s_t.x), lerp(%s_s2, %s_s3, %s_t.x), %s_t.y);", var, var, var,
 		                                                       var, var, var, var, var));
@@ -1812,7 +1855,7 @@ static void make_image_node_write_fetch(char *var, char *tex_name, char *uv, i32
 	}
 	parser_material_write(parser_material_kong, string_tmp("%s_uv = (floor((%s_uv - floor(%s_uv)) * constants.%s_size) + 0.5) / constants.%s_size;", var, var,
 	                                                       var, tex_name, tex_name));
-	parser_material_write(parser_material_kong, string_tmp("float4 %s = sample_lod(%s, sampler_linear, %s_uv, 0.0);", var, tex_name, var));
+	parser_material_write(parser_material_kong, string_tmp("float4 %s = sample_lod(%s, sampler_point, %s_uv, 0.0);", var, tex_name, var));
 }
 
 // Records the dependency of a capture on the node (id), binds its texture (texture_id: the id of the result, or the id of the second capture)
@@ -2020,16 +2063,16 @@ i32 make_image_node_size(ui_node_t *node, i32 button) {
 
 // Socket of an image node definition
 ui_node_socket_t *make_image_node_socket(char *name, char *type, u32 color, f32_array_t *default_value, f32 min, f32 max, f32 precision) {
-	return ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                     .node_id       = 0,
-	                                     .name          = name,
-	                                     .type          = type,
-	                                     .color         = color,
-	                                     .default_value = default_value,
-	                                     .min           = min,
-	                                     .max           = max,
-	                                     .precision     = precision,
-	                                     .display       = 0});
+	return ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                .node_id       = 0,
+	                                                .name          = name,
+	                                                .type          = type,
+	                                                .color         = color,
+	                                                .default_value = default_value,
+	                                                .min           = min,
+	                                                .max           = max,
+	                                                .precision     = precision,
+	                                                .display       = 0});
 }
 
 // The Vector input of a pass-through generator (Gradient Generator, Shape Generator) and of Tile UV: a VECTOR socket named Vector, purple, default 0, 0, 0.
@@ -2123,15 +2166,15 @@ char *make_image_node_eval_coord(ui_node_t *node, i32 vector_input, bool wrap, c
 
 // Setting (button) of an image node definition, data holds the items of an ENUM
 ui_node_button_t *make_image_node_setting(char *name, char *type, f32 default_value, char *data) {
-	return ALLOC_INIT(ui_node_button_t, {.name          = name,
-	                                     .type          = type,
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(default_value),
-	                                     .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 0});
+	return ui_node_button_create((ui_node_button_t){.name          = name,
+	                                                .type          = type,
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(default_value),
+	                                                .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 0});
 }
 
 // Bilinear sample of a single channel size x size image at pixel position (x, y), wrapping
@@ -2151,15 +2194,15 @@ f32 make_image_node_sample_bilinear(f32 *img, i32 size, f32 x, f32 y) {
 
 // The state row button of an image node definition, placed right after the Size setting (Size first, then the state row, then the other settings)
 ui_node_button_t *make_image_node_state_button() {
-	return ALLOC_INIT(ui_node_button_t, {.name          = "make_image_node_state_row",
-	                                     .type          = "CUSTOM",
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(0),
-	                                     .data          = NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 1});
+	return ui_node_button_create((ui_node_button_t){.name          = "make_image_node_state_row",
+	                                                .type          = "CUSTOM",
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(0),
+	                                                .data          = NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 1});
 }
 
 // Registers the sections of a pass-through node (pass_through_capture): the button order of its definition is Capture Size
@@ -2231,9 +2274,13 @@ void make_image_node_sections(ui_node_t *def, ui_node_section_t *own, i32 own_co
 // a ramp (u, v, 0.25, 1) from a uniform and a constant 0.5 texture; two passes read the previous result (in0) and the constant (in1) and write
 // out0 = in0 * 2 + (0.125, 0, 0, 0) + in1 (uniforms float s, float4 o) and out1 = (1 - in0.r, in0.g, in0.b, 1). Returns the value at
 // pixel (x, y), channel 0 to 3, of which = 0: the ping-pong result after the second pass, 1: the second target of that pass, 2: the
-// ping-pong result after the first pass; -1 for an argument out of range, -2 when a texture could not be read.
+// ping-pong result after the first pass, 3 and 4: the number of passes with a texture drawn since the start with the point sampler (3) and the
+// linear sampler (4), the other arguments ignored; -1 for an argument out of range, -2 when a texture could not be read.
 f64 make_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel) {
 	const i32 size = 16;
+	if (which == 3 || which == 4) {
+		return (f64)(which == 3 ? make_image_node_point_passes : make_image_node_linear_passes); // passes with textures drawn so far
+	}
 	if (which < 0 || which > 2 || x < 0 || y < 0 || x >= size || y >= size || channel < 0 || channel > 3) {
 		return -1.0;
 	}
@@ -2244,7 +2291,7 @@ f64 make_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel) {
 	char             *step_uniforms[] = {"float s", "float4 o"};
 	shader_context_t *ramp = make_image_node_gpu_shader("output = float4(tex_coord.x, tex_coord.y, constants.k.z, 1.0);", NULL, 0, ramp_uniforms, 1, one, 1);
 	shader_context_t *half = make_image_node_gpu_shader("output = float4(0.5, 0.5, 0.5, 1.0);", NULL, 0, NULL, 0, one, 1);
-	shader_context_t *step = make_image_node_gpu_shader("float4 a = sample_lod(in0, sampler_linear, tex_coord, 0.0); float4 b = sample_lod(in1, sampler_linear, tex_coord, 0.0); "
+	shader_context_t *step = make_image_node_gpu_shader("float4 a = sample_lod(in0, sampler_point, tex_coord, 0.0); float4 b = sample_lod(in1, sampler_point, tex_coord, 0.0); "
 	                                                    "output[0] = a * constants.s + constants.o + b; output[1] = float4(1.0 - a.r, a.g, a.b, 1.0);",
 	                                                    step_inputs, 2, step_uniforms, 2, two, 2);
 	gpu_texture_t *ramp_rt = gpu_create_render_target(size, size, GPU_TEXTURE_FORMAT_RGBA128);
@@ -2311,9 +2358,9 @@ static gpu_texture_t *make_image_node_test_bake_run(ui_node_t *node, i32 size, v
 	char *inputs2[] = {"in0", "in1"};
 	char *inputs1[] = {"in0"};
 	char *uniforms[] = {"float s"};
-	shader_context_t *first  = make_image_node_gpu_shader("output = float4(sample_lod(in0, sampler_linear, tex_coord, 0.0).r * 2.0 + sample_lod(in1, sampler_linear, tex_coord, 0.0).r, 0.0, 0.0, 1.0);",
+	shader_context_t *first  = make_image_node_gpu_shader("output = float4(sample_lod(in0, sampler_point, tex_coord, 0.0).r * 2.0 + sample_lod(in1, sampler_point, tex_coord, 0.0).r, 0.0, 0.0, 1.0);",
 	                                                      inputs2, 2, NULL, 0, one, 1);
-	shader_context_t *second = make_image_node_gpu_shader("output = float4(sample_lod(in0, sampler_linear, tex_coord, 0.0).r * constants.s, 0.0, 0.0, 1.0);", inputs1, 1, uniforms, 1, one, 1);
+	shader_context_t *second = make_image_node_gpu_shader("output = float4(sample_lod(in0, sampler_point, tex_coord, 0.0).r * constants.s, 0.0, 0.0, 1.0);", inputs1, 1, uniforms, 1, one, 1);
 	make_image_node_ping_pong_t pp = make_image_node_ping_pong_create(size, GPU_TEXTURE_FORMAT_RGBA128);
 	gpu_texture_t *targets1[1]     = {make_image_node_ping_pong_dst(&pp)};
 	make_image_node_gpu_pass(first, targets1, 1, captures, 2, NULL);
@@ -2353,17 +2400,23 @@ void make_image_node_test_register() {
 		return;
 	}
 	registered = true;
-	ui_node_t *def = ALLOC_INIT(ui_node_t, {.id      = 0,
-	                                         .name    = "Test GPU Bake",
-	                                         .type    = "TEX_TEST_GPU_BAKE",
-	                                         .x       = 0,
-	                                         .y       = 0,
-	                                         .color   = NODES_MATERIAL_IMAGE_COLOR,
-	                                         .inputs  = any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.5), 0.0, 1.0, 100)}, 1),
-	                                         .outputs = any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100)}, 1),
-	                                         .buttons = any_array_create_from_raw((void *[]){make_image_node_setting("Size", "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS), make_image_node_state_button()}, 2),
-	                                         .width   = 0,
-	                                         .flags   = 0});
+	ui_node_t *def = ui_node_create((ui_node_t){
+	    .id    = 0,
+	    .name  = "Test GPU Bake",
+	    .type  = "TEX_TEST_GPU_BAKE",
+	    .x     = 0,
+	    .y     = 0,
+	    .color = NODES_MATERIAL_IMAGE_COLOR,
+	    .inputs =
+	        any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.5), 0.0, 1.0, 100)},
+	                                  1),
+	    .outputs =
+	        any_array_create_from_raw((void *[]){make_image_node_socket("Image", "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100)},
+	                                  1),
+	    .buttons =
+	        any_array_create_from_raw((void *[]){make_image_node_setting("Size", "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS), make_image_node_state_button()}, 2),
+	    .width = 0,
+	    .flags = 0});
 	any_array_push(nodes_material_pattern, def);
 	any_map_set(parser_material_node_values, "TEX_TEST_GPU_BAKE", make_image_node_test_bake_value);
 	make_image_node_register(&make_image_node_test_bake_type);
