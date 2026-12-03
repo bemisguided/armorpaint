@@ -88,6 +88,8 @@
 #include "nodes_material/separate_color_node.c"
 #include "nodes_material/separate_xyz_node.c"
 #include "nodes_material/shader_node.c"
+#include "nodes_material/sky_texture_node.c"
+#include "nodes_material/terrain_node.c"
 #include "nodes_material/text_texture_node.c"
 #include "nodes_material/texture_coordinate_node.c"
 #include "nodes_material/tilesheet_animation_node.c"
@@ -107,8 +109,12 @@
 #include "nodes_mesh/mesh_array_node.c"
 #include "nodes_mesh/mesh_bevel_node.c"
 #include "nodes_mesh/mesh_boolean_node.c"
+#include "nodes_mesh/mesh_cloth_node.c"
 #include "nodes_mesh/mesh_decimate_node.c"
 #include "nodes_mesh/mesh_displace_node.c"
+#include "nodes_mesh/mesh_fire_node.c"
+#include "nodes_mesh/mesh_fluid_node.c"
+#include "nodes_mesh/mesh_fracture_node.c"
 #include "nodes_mesh/mesh_group_node.c"
 #include "nodes_mesh/mesh_image_node.c"
 #include "nodes_mesh/mesh_input_node.c"
@@ -118,8 +124,10 @@
 #include "nodes_mesh/mesh_mirror_node.c"
 #include "nodes_mesh/mesh_object_node.c"
 #include "nodes_mesh/mesh_output_node.c"
+#include "nodes_mesh/mesh_scatter_node.c"
 #include "nodes_mesh/mesh_script_node.c"
 #include "nodes_mesh/mesh_shape_node.c"
+#include "nodes_mesh/mesh_smoke_node.c"
 #include "nodes_mesh/mesh_smooth_node.c"
 #include "nodes_mesh/mesh_subdivide_node.c"
 #include "nodes_mesh/mesh_transform_node.c"
@@ -165,12 +173,6 @@
 #include "render/render_path_raytrace_bake.c"
 #include "render/render_path_unlit.c"
 #include "render/render_pathsphere.c"
-
-#include "slots/slot_brush.c"
-#include "slots/slot_font.c"
-#include "slots/slot_layer.c"
-#include "slots/slot_material.c"
-#include "slots/slot_sound.c"
 
 #include "ui/box_append.c"
 #include "ui/box_export.c"
@@ -224,9 +226,11 @@
 #include "util/util_physics.c"
 #include "util/util_raycast.c"
 #include "util/util_render.c"
+#include "util/util_rig.c"
 #include "util/util_select.c"
 #include "util/util_shape_tool.c"
 #include "util/util_shortcut.c"
+#include "util/util_sim.c"
 #include "util/util_skin.c"
 #include "util/util_stage.c"
 #include "util/util_stencil.c"
@@ -261,6 +265,11 @@
 #include "plugin.c"
 #include "project.c"
 #include "resource.c"
+#include "slot_brush.c"
+#include "slot_font.c"
+#include "slot_layer.c"
+#include "slot_material.c"
+#include "slot_sound.c"
 #include "strings.c"
 #include "translator.c"
 #include "uniforms.c"
@@ -345,7 +354,7 @@ void _kickstart() {
 	ui_menubar_w            = ui_menubar_default_w;
 	translator_translations = any_map_create();
 
-	g_project                     = ALLOC_INIT(project_t, {0});
+	g_project                     = calloc(1, sizeof(project_t));
 	g_project->_                  = calloc(1, sizeof(project_runtime_t));
 	g_project->_->filepath        = "";
 	g_project->_->assets          = any_array_create_from_raw((void *[]){}, 0);
@@ -414,7 +423,7 @@ void _kickstart() {
 	ui_sidebar_w_mini             = ui_sidebar_default_w_mini;
 	console_last_traces           = any_array_create(0);
 	ui_box_hwnd                   = ui_window_create();
-	render_path_raytrace_f32a     = f32_array_create(24);
+	render_path_raytrace_f32a     = f32_array_create(32);
 	render_path_raytrace_help_mat = mat4_identity();
 	neural_node_results           = any_imap_create();
 
