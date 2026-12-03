@@ -175,7 +175,7 @@ static void util_node_layout_match(char *type, char **saved, i32 ns, char **def,
 }
 
 static ui_node_socket_t *util_node_layout_socket_from_def(ui_node_socket_t *d, i32 node_id, i32 id) {
-	ui_node_socket_t *s = ALLOC_INIT(ui_node_socket_t, {0});
+	ui_node_socket_t *s = calloc(1, sizeof(ui_node_socket_t));
 	s->id               = id;
 	s->node_id          = node_id;
 	s->name             = string_copy(d->name);
@@ -190,7 +190,7 @@ static ui_node_socket_t *util_node_layout_socket_from_def(ui_node_socket_t *d, i
 }
 
 static ui_node_button_t *util_node_layout_button_from_def(ui_node_button_t *d) {
-	ui_node_button_t *b = ALLOC_INIT(ui_node_button_t, {0});
+	ui_node_button_t *b = calloc(1, sizeof(ui_node_button_t));
 	b->name             = string_copy(d->name);
 	b->type             = string_copy(d->type);
 	b->output           = d->output;
