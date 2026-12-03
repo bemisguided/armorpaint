@@ -3139,7 +3139,7 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	}
 	if (count == 0) {
 		free(isl); // The stroke missed this map, it is left as it is
-		stbi_image_free(px);
+		free(px);
 		return minic_val_int(0);
 	}
 	i32 *todo = malloc(sizeof(i32) * bake_rays_imax(count, 1));
