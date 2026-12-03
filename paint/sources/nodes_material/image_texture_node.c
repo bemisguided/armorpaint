@@ -172,7 +172,7 @@ void image_texture_node_init() {
 	char      *image_texture_color_space_data = string_tmp("%s\n%s\n%s\n%s", _tr("Auto"), _tr("Linear"), _tr("sRGB"), _tr("DirectX Normal Map"));
 	char      *image_texture_uv_data          = string_tmp("%s\n%s", _tr("Default"), _tr("Atlas"));
 	ui_node_t *image_texture_node_def =
-	    ALLOC_INIT(ui_node_t, {.id     = 0,
+	    ui_node_create((ui_node_t){.id     = 0,
 		                       .name   = _tr("Image Texture"),
 		                       .type   = "TEX_IMAGE",
 		                       .x      = 0,
@@ -180,7 +180,7 @@ void image_texture_node_init() {
 		                       .color  = 0xff4982a0,
 		                       .inputs = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Vector"),
 									                                 .type          = "VECTOR",
@@ -194,7 +194,7 @@ void image_texture_node_init() {
 	                               1),
 		                       .outputs = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Color"),
 									                                 .type          = "RGBA",
@@ -204,7 +204,7 @@ void image_texture_node_init() {
 									                                 .max           = 1.0,
 									                                 .precision     = 100,
 									                                 .display       = 0}),
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Alpha"),
 									                                 .type          = "VALUE",
@@ -218,7 +218,7 @@ void image_texture_node_init() {
 	                               2),
 		                       .buttons = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_button_t, {.name          = _tr("File"),
+	                                   ui_node_button_create((ui_node_button_t){.name          = _tr("File"),
 									                                 .type          = "ENUM",
 									                                 .output        = -1,
 									                                 .default_value = f32_array_create_x(0),
@@ -227,7 +227,7 @@ void image_texture_node_init() {
 									                                 .max           = 1.0,
 									                                 .precision     = 100,
 									                                 .height        = 0}),
-	                                   ALLOC_INIT(ui_node_button_t, {.name          = _tr("Color Space"),
+	                                   ui_node_button_create((ui_node_button_t){.name          = _tr("Color Space"),
 	                                                                 .type          = "ENUM",
 	                                                                 .output        = -1,
 	                                                                 .default_value = f32_array_create_x(0),
@@ -236,7 +236,7 @@ void image_texture_node_init() {
 	                                                                 .max           = 1.0,
 	                                                                 .precision     = 100,
 	                                                                 .height        = 0}),
-	                                   ALLOC_INIT(ui_node_button_t, {.name          = _tr("UV"),
+	                                   ui_node_button_create((ui_node_button_t){.name          = _tr("UV"),
 	                                                                 .type          = "ENUM",
 	                                                                 .output        = -1,
 	                                                                 .default_value = f32_array_create_x(0),

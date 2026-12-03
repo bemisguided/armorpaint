@@ -1,5 +1,5 @@
 
-#include "../global.h"
+#include "global.h"
 
 buffer_t *slot_material_default_canvas = NULL;
 
@@ -41,7 +41,7 @@ bool slot_material_rename(slot_material_t *raw, char *name) {
 }
 
 slot_material_t *slot_material_create(shader_data_t *m, ui_node_canvas_t *c) {
-	slot_material_t *raw = ALLOC_INIT(slot_material_t, {0});
+	slot_material_t *raw = calloc(1, sizeof(slot_material_t));
 	raw->nodes           = ui_nodes_create();
 	raw->preview_ready   = false;
 	raw->id              = 0;

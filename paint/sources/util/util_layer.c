@@ -990,8 +990,7 @@ void layers_create_filter_on_next_frame(void *_) {
 	n->y                                 = 100;
 
 	for (int i = 0; i < 9; ++i) {
-		ui_node_link_t *l =
-		    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(canvas->links), .from_id = n->id, .from_socket = i, .to_id = nout->id, .to_socket = i});
+		ui_node_link_t *l = ui_node_link_create(ui_next_link_id(canvas->links), n->id, i, nout->id, i);
 		any_array_push(canvas->links, l);
 	}
 
@@ -1048,12 +1047,14 @@ void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position) {
-	_layers_base_color = base_color;
-	_layers_occlusion  = occlusion;
-	_layers_roughness  = roughness;
-	_layers_metallic   = metallic;
-	_layers_position   = position;
+// object_mask -1 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+	_layers_base_color  = base_color;
+	_layers_occlusion   = occlusion;
+	_layers_roughness   = roughness;
+	_layers_metallic    = metallic;
+	_layers_position    = position;
+	_layers_object_mask = object_mask;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
@@ -1123,7 +1124,9 @@ static void layers_bake_opacity(slot_layer_t *l) {
 	}
 	else if (l->mask_opacity < 1.0) {
 		render_target_t *black = any_map_get(render_path_render_targets, "empty_black");
-		slot_layer_t    *m     = ALLOC_INIT(slot_layer_t, {.texpaint = black->_image, .mask_opacity = 1.0 - l->mask_opacity});
+		slot_layer_t    *m     = calloc(1, sizeof(slot_layer_t));
+		m->texpaint            = black->_image;
+		m->mask_opacity        = 1.0 - l->mask_opacity;
 		layers_apply_mask(l, m);
 		free(m);
 		l->mask_opacity = 1.0;
@@ -1886,7 +1889,10 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 		}
 	}
 
-	slot_layer_t *l0 = ALLOC_INIT(slot_layer_t, {.texpaint = layers_expa, .texpaint_nor = layers_expb, .texpaint_pack = layers_expc});
+	slot_layer_t *l0  = calloc(1, sizeof(slot_layer_t));
+	l0->texpaint      = layers_expa;
+	l0->texpaint_nor  = layers_expb;
+	l0->texpaint_pack = layers_expc;
 
 	// Merge height map into normal map
 	if (height_to_normal && make_material_height_used) {

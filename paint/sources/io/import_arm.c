@@ -1,7 +1,28 @@
 
 #include "../global.h"
 
-static i32 import_arm_progress_unpacked = 0;
+static u64 import_arm_progress_unpacked = 0;
+
+static buffer_t *import_arm_open_blob(char *path, bool *mapped) {
+	*mapped = false;
+	if (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) {
+		buffer_t *b = iron_file_map(data_resolve_path(path));
+		if (b != NULL) {
+			*mapped = true;
+			return b;
+		}
+	}
+	return data_get_blob(path);
+}
+
+static void import_arm_close_blob(char *path, buffer_t *b, bool mapped) {
+	if (mapped) {
+		iron_file_unmap(b);
+	}
+	else {
+		data_delete_blob(path);
+	}
+}
 
 void import_arm_run_project_on_next_frame(void *_) {
 	// Once envmap is imported
@@ -114,7 +135,12 @@ project_t *import_arm_decode_project(buffer_t *b) {
 	}
 	if (!import_arm_has_version(b)) { // Mesh only
 		scene_t *scene = armpack_decode(b);
-		return scene != NULL ? ALLOC_INIT(project_t, {.mesh_datas = scene->mesh_datas}) : NULL;
+		if (scene == NULL) { // Damaged data
+			return NULL;
+		}
+		project_t *proj  = calloc(1, sizeof(project_t));
+		proj->mesh_datas = scene->mesh_datas;
+		return proj;
 	}
 	if (import_arm_is_old(b)) {
 		return import_arm_from_old(b);
@@ -319,7 +345,6 @@ static bool import_arm_has_alpha(buffer_t *pixels, i32 format) {
 	return false;
 }
 
-#define ARM_MAX_LAYER_RES 16384
 // Image nodes are saved by asset name, the saved index only picks between assets sharing a name
 static i32 import_arm_image_asset_index(ui_node_button_t *but) {
 	char *name  = u8_array_to_string(but->data);
@@ -375,8 +400,9 @@ static packed_asset_t *import_arm_take_packed_asset(project_t *project, char *ab
 			if (!project_packed_asset_exists(g_project->packed_assets, pa->name)) {
 
 				if (copy) {
-					packed_asset_t *pa_copy = ALLOC_INIT(packed_asset_t, {.name  = string_copy(pa->name),
-					                                                      .bytes = u8_array_create_from_array(pa->bytes)}); // Project data is temporary
+					packed_asset_t *pa_copy = calloc(1, sizeof(packed_asset_t));
+					pa_copy->name           = string_copy(pa->name);
+					pa_copy->bytes          = u8_array_create_from_array(pa->bytes); // Project data is temporary
 					pa                      = pa_copy;
 				}
 
@@ -444,10 +470,42 @@ typedef struct import_arm_layer_job {
 	bool                 check_alpha;
 	bool                 is_sculpt;
 	bool                 has_alpha;
-	bool                 failed;     // Fork: the blob did not decode, the target stays empty
-	char                *layer_name; // Fork: for the error of a failed job
+	bool                 failed;
+	char                *layer_name;
 	char                *what;
 } import_arm_layer_job_t;
+
+#define IMPORT_ARM_MAX_LAYER_RES 16384
+
+// Returns 0 when the layer size is not valid
+static u32 import_arm_layer_bytes(i32 res, u32 bytes_per_channel) {
+	if (res <= 0 || res > IMPORT_ARM_MAX_LAYER_RES) {
+		return 0;
+	}
+	u64 size = (u64)res * res * 4 * bytes_per_channel;
+	return size > 0xffffffffu ? 0 : (u32)size;
+}
+
+// A missing blob or an invalid size leaves the texture empty
+static void import_arm_add_layer_job(import_arm_layer_job_t *jobs, i32 *count, u32 *max_size, buffer_t *compressed, gpu_texture_t *target, i32 res, u32 size,
+                                     gpu_texture_format_t format, bool check_alpha, bool is_sculpt, char *layer_name, char *what) {
+	if (compressed == NULL || size == 0) {
+		console_error(string("Could not read the %s texture of layer %s.", what, layer_name));
+		return;
+	}
+	jobs[(*count)++] = (import_arm_layer_job_t){.compressed  = compressed,
+	                                            .target      = target,
+	                                            .res         = res,
+	                                            .size        = size,
+	                                            .format      = format,
+	                                            .check_alpha = check_alpha,
+	                                            .is_sculpt   = is_sculpt,
+	                                            .layer_name  = layer_name,
+	                                            .what        = what};
+	if (size > *max_size) {
+		*max_size = size;
+	}
+}
 
 typedef struct import_arm_layer_slot {
 	uint8_t         *pixels;
@@ -466,28 +524,6 @@ typedef struct import_arm_layer_worker_arg {
 	import_arm_layer_decode_t *d;
 	i32                        slot;
 } import_arm_layer_worker_arg_t;
-
-// Fork: a missing blob or a layer size that is not valid adds no job, the target stays empty
-static void import_arm_add_layer_job(import_arm_layer_job_t *jobs, i32 *count, u32 *max_size, buffer_t *compressed, gpu_texture_t *target, i32 res,
-                                     u32 bytes_per_pixel, gpu_texture_format_t format, bool check_alpha, bool is_sculpt, char *layer_name, char *what) {
-	u64 size = (u64)res * res * 4 * bytes_per_pixel;
-	if (compressed == NULL || res <= 0 || res > ARM_MAX_LAYER_RES || bytes_per_pixel == 0 || size > 0xffffffffu) {
-		console_error(string("Could not read the %s texture of layer %s.", what, layer_name));
-		return;
-	}
-	jobs[(*count)++] = (import_arm_layer_job_t){.compressed  = compressed,
-	                                            .target      = target,
-	                                            .res         = res,
-	                                            .size        = (u32)size,
-	                                            .format      = format,
-	                                            .check_alpha = check_alpha,
-	                                            .is_sculpt   = is_sculpt,
-	                                            .layer_name  = layer_name,
-	                                            .what        = what};
-	if ((u32)size > *max_size) {
-		*max_size = (u32)size;
-	}
-}
 
 static void import_arm_layer_worker(void *arg) {
 	import_arm_layer_worker_arg_t *a = arg;
@@ -626,8 +662,8 @@ static i32 import_arm_decode_images(import_arm_image_t *images, i32 start, i32 c
 		i32       w;
 		i32       h;
 		i32       comp;
-		if (b != NULL && stbi_info_from_memory(b->buffer, b->length, &w, &h, &comp)) {
-			size = (i64)w * h * (stbi_is_hdr_from_memory(b->buffer, b->length) ? 16 : 4);
+		if (b != NULL && iron_image_info(b->buffer, b->length, &w, &h, &comp)) {
+			size = (i64)w * h * (iron_image_is_hdr(b->buffer, b->length) ? 16 : 4);
 		}
 		if (end > start && pixel_bytes + size > IMPORT_ARM_DECODE_BUDGET) {
 			break;
@@ -881,7 +917,9 @@ static void import_arm_import_groups(project_t *project, ui_node_canvas_t_array_
 		if (src_to_dest_obj != NULL) {
 			import_arm_remap_mesh_object_nodes(c->nodes, src_to_dest_obj);
 		}
-		node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()});
+		node_group_t *ng = calloc(1, sizeof(node_group_t));
+		ng->canvas       = c;
+		ng->nodes        = ui_nodes_create();
 		any_array_push(dest_groups, ng);
 	}
 	array_delete(cloned);
@@ -1111,19 +1149,19 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 }
 
 void import_arm_run_mesh_append(char *path) {
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project = import_arm_decode_project(b);
-	if (project == NULL) { // Unknown version
-		console_error(string("Unsupported project version in %s.", path));
-		data_delete_blob(path);
+	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
 		return;
 	}
 	import_arm_run_mesh_append_from_project(project, path, NULL, NULL);
-	data_delete_blob(path);
 }
 
 void import_arm_run_material_from_project(project_t *project, char *path) {
@@ -1226,7 +1264,8 @@ void import_arm_run_project(char *path) {
 	import_arm_keep_script_trust = false;
 	project_format_reset_tile_layers(); // Set again when this file is an upstream name based udim project
 	ui_header_draw_progress(0.0);
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		ui_header_draw_progress(1.0);
@@ -1234,7 +1273,7 @@ void import_arm_run_project(char *path) {
 	}
 	if (b->length <= ARM_VERSION_OFFSET) { // Too short to be an arm file
 		console_error(string("Unsupported project version in %s.", path));
-		data_delete_blob(path);
+		import_arm_close_blob(path, b, mapped);
 		ui_header_draw_progress(1.0);
 		return;
 	}
@@ -1243,7 +1282,11 @@ void import_arm_run_project(char *path) {
 	if (!import_arm_has_version(b)) {
 		import_as_mesh     = true;
 		scene_t *scene_raw = armpack_decode(b);
-		project            = scene_raw != NULL ? ALLOC_INIT(project_t, {.mesh_datas = scene_raw->mesh_datas}) : NULL;
+		project            = NULL;
+		if (scene_raw != NULL) {
+			project             = calloc(1, sizeof(project_t));
+			project->mesh_datas = scene_raw->mesh_datas;
+		}
 	}
 	else if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
@@ -1251,9 +1294,9 @@ void import_arm_run_project(char *path) {
 	else {
 		project = project_format_decode(b);
 	}
+	import_arm_close_blob(path, b, mapped);
 	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
-		console_error(string("Unsupported project version in %s.", path));
-		data_delete_blob(path);
+		console_error(import_as_mesh ? string("Could not read %s.", path) : string("Unsupported project version in %s.", path));
 		ui_header_draw_progress(1.0);
 		return;
 	}
@@ -1275,7 +1318,6 @@ void import_arm_run_project(char *path) {
 	}
 	if (!import_as_mesh && !import_arm_layers_valid(project)) {
 		console_error(string("Invalid layers in %s.", path));
-		data_delete_blob(path);
 		ui_header_draw_progress(1.0);
 		return;
 	}
@@ -1287,7 +1329,7 @@ void import_arm_run_project(char *path) {
 
 	i32 progress_assets = (project->assets != NULL ? project->assets->length : 0) + (project->sound_assets != NULL ? project->sound_assets->length : 0);
 	i32 progress_loaded = 0;
-	i32 progress_bytes  = 1;
+	u64 progress_bytes  = 1;
 	if (project->packed_assets != NULL) {
 		for (i32 i = 0; i < project->packed_assets->length; ++i) {
 			packed_asset_t *pa = project->packed_assets->buffer[i];
@@ -1542,17 +1584,18 @@ void import_arm_run_project(char *path) {
 		if (!is_group) {
 			if (is_mask) {
 				// Full bits for undo support, R8 is used
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, 1, GPU_TEXTURE_FORMAT_RGBA32, false, false, l->name,
-				                         "mask");
+				u32 sz = import_arm_layer_bytes(ld->res, 1);
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, GPU_TEXTURE_FORMAT_RGBA32, false, false,
+				                         l->name, "mask");
 			}
 			else { // Layer
+				u32 sz = import_arm_layer_bytes(ld->res, bytes_per_pixel);
 				// See-through meshes when the bottom layer is not fully opaque
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, bytes_per_pixel, format, i == 0, false, l->name,
-				                         "base color");
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, bytes_per_pixel, format, false, false,
-				                         l->name, "normal");
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, bytes_per_pixel, format, false, false,
-				                         l->name, "packed");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, false, l->name, "base color");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, sz, format, false, false, l->name,
+				                         "normal");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, sz, format, false, false, l->name,
+				                         "packed");
 
 				if (ld->texpaint_sculpt != NULL) {
 					render_target_t *t = render_target_create();
@@ -1564,7 +1607,8 @@ void import_arm_run_project(char *path) {
 					t->format          = "RGBA128";
 					l->texpaint_sculpt = render_path_create_render_target(t)->_image;
 
-					import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_sculpt, l->texpaint_sculpt, sculpt_res, 4 * 4,
+					u32 ssz            = import_arm_layer_bytes(sculpt_res, 4);
+					import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_sculpt, l->texpaint_sculpt, sculpt_res, ssz,
 					                         GPU_TEXTURE_FORMAT_RGBA128, false, true, l->name, "sculpt");
 				}
 			}
@@ -1656,7 +1700,9 @@ void import_arm_run_project(char *path) {
 		for (i32 i = 0; i < g_project->material_groups->length; ++i) {
 			ui_node_canvas_t *g = g_project->material_groups->buffer[i];
 			import_arm_init_nodes(g, true);
-			node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = g, .nodes = ui_nodes_create()});
+			node_group_t *ng = calloc(1, sizeof(node_group_t));
+			ng->canvas       = g;
+			ng->nodes        = ui_nodes_create();
 			any_array_push(g_project->_->material_groups, ng);
 		}
 	}
@@ -1787,7 +1833,8 @@ void import_arm_run_project(char *path) {
 }
 
 void import_arm_run_material(char *path) {
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		return;
@@ -1799,33 +1846,32 @@ void import_arm_run_material(char *path) {
 	else {
 		project = project_format_decode(b);
 	}
+	import_arm_close_blob(path, b, mapped);
 
-	if (project == NULL) { // Unknown version
+	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
 		console_error(string("Unsupported project version in %s.", path));
-		data_delete_blob(path);
 		return;
 	}
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_material_from_project(project, path);
 }
 
 void import_arm_run_brush(char *path) {
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project = import_arm_is_old(b) ? import_arm_from_old(b) : project_format_decode(b); // Old layouts end before the fork fields
+	import_arm_close_blob(path, b, mapped);
 	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
 		console_error(string("Unsupported project version in %s.", path));
-		data_delete_blob(path);
 		return;
 	}
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_brush_from_project(project, path);
@@ -1875,19 +1921,19 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 }
 
 void import_arm_run_swatches(char *path, bool replace_existing) {
-	buffer_t *b = data_get_blob(path);
+	bool      mapped;
+	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project = armpack_decode(b);
+	import_arm_close_blob(path, b, mapped);
 	if (project == NULL) { // Damaged data
 		console_error(string("Could not read %s.", path));
-		data_delete_blob(path);
 		return;
 	}
 	if (project->version == NULL) {
-		data_delete_blob(path);
 		return;
 	}
 	import_arm_run_swatches_from_project(project, path, replace_existing);

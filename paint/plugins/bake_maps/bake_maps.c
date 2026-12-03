@@ -11,6 +11,7 @@
 #include "engine.h"
 #include "iron_array.h"
 #include "iron_image.h"
+#include "iron_image_write.h"
 #include "iron_input.h"
 #include "iron_map.h"
 #include "iron_obj.h"
@@ -59,8 +60,6 @@ char              *export_texture_file_label(char *name);
 extern bool        bake_texture_node_baking;
 extern i32         util_mesh_version;
 extern i32         render_path_raytrace_bake_current_sample;
-unsigned char     *stbi_load_from_memory(unsigned char const *buffer, int len, int *x, int *y, int *comp, int req_comp);
-void               stbi_image_free(void *p);
 
 #define BAKE_TYPE_CAVITY 14 // Cpu only, signed curvature of the sampled surface
 
@@ -3245,13 +3244,13 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 		return minic_val_int(0);
 	}
 	i32 iw, ih, comp;
-	u8 *px = stbi_load_from_memory(blob->buffer, blob->length, &iw, &ih, &comp, 4);
+	u8 *px = iron_image_load(blob->buffer, blob->length, &iw, &ih, &comp);
 	free(blob->buffer);
 	free(blob);
 	// The maps of one stroke can be in different layouts (per object result, gpu atlas), the mask follows the map
 	if (px == NULL || inpaint_layout(iw, ih, per_object) != INPAINT_BEGIN_OK || bake_rays_texmap == NULL || bake_rays_island == NULL) {
 		if (px != NULL) {
-			stbi_image_free(px);
+			free(px);
 		}
 		return minic_val_int(0);
 	}
@@ -3308,7 +3307,7 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	free(j.src);
 	free(todo);
 	free(isl);
-	stbi_image_free(px);
+	free(px);
 	return minic_val_int(count > 0);
 }
 

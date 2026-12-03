@@ -688,9 +688,9 @@ static void acquire_next_image() {
 		VkResult err = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, framebuffer_available_semaphores[gpu_frame_index], acquire_fences[gpu_frame_index],
 		                                     (uint32_t *)&framebuffer_index);
 		acquire_fences_pending[gpu_frame_index] = err == VK_SUCCESS || err == VK_SUBOPTIMAL_KHR;
-		surface_destroyed    = err == VK_ERROR_SURFACE_LOST_KHR;
-		swapchain_suboptimal = err == VK_SUBOPTIMAL_KHR;
-		recreate             = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
+		surface_destroyed                       = err == VK_ERROR_SURFACE_LOST_KHR;
+		swapchain_suboptimal                    = err == VK_SUBOPTIMAL_KHR;
+		recreate                                = surface_destroyed || err == VK_ERROR_OUT_OF_DATE_KHR;
 	}
 	if (recreate) {
 		swapchain_suboptimal     = false;
@@ -1309,6 +1309,10 @@ void gpu_present_internal() {
 	framebuffer_acquired = false;
 
 	gpu_cleanup_internal();
+}
+
+void gpu_draw_indexed_internal(int start, int count) {
+	vkCmdDrawIndexed(command_buffer, (uint32_t)count, 1, (uint32_t)start, current_vb->start, 0);
 }
 
 void gpu_draw_internal() {
@@ -2374,7 +2378,7 @@ void gpu_render_target_init(gpu_texture_t *target, uint32_t width, uint32_t heig
 	gpu_render_target_init2(target, width, height, format, -1);
 }
 
-void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, uint32_t size, uint32_t usage, uint32_t memory_requirements) {
+void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, VkDeviceSize size, uint32_t usage, uint32_t memory_requirements) {
 	if (buf != NULL && *buf != NULL) {
 		queue_buffer_destroy(*buf, *mem);
 	}
@@ -2418,7 +2422,7 @@ void _gpu_buffer_init(VkBuffer *buf, VkDeviceMemory *mem, uint32_t size, uint32_
 	vkBindBufferMemory(device, *buf, *mem, 0);
 }
 
-void _gpu_buffer_copy(VkBuffer dest, VkBuffer source, uint32_t size) {
+void _gpu_buffer_copy(VkBuffer dest, VkBuffer source, VkDeviceSize size) {
 	if (gpu_in_use) {
 		vkCmdEndRendering(command_buffer);
 	}

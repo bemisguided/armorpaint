@@ -450,7 +450,7 @@ void nodes_material_color_ramp_button(i32 node_id) {
 void color_ramp_node_init() {
 
 	ui_node_t *color_ramp_node_def =
-	    ALLOC_INIT(ui_node_t, {.id     = 0,
+	    ui_node_create((ui_node_t){.id     = 0,
 		                       .name   = _tr("Color Ramp"),
 		                       .type   = "VALTORGB",
 		                       .x      = 0,
@@ -458,7 +458,7 @@ void color_ramp_node_init() {
 		                       .color  = 0xff62676d,
 		                       .inputs = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Factor"),
 									                                 .type          = "VALUE",
@@ -472,7 +472,7 @@ void color_ramp_node_init() {
 	                               1),
 		                       .outputs = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Color"),
 									                                 .type          = "RGBA",
@@ -482,7 +482,7 @@ void color_ramp_node_init() {
 									                                 .max           = 1.0,
 									                                 .precision     = 100,
 									                                 .display       = 0}),
-	                                   ALLOC_INIT(ui_node_socket_t, {.id            = 0,
+	                                   ui_node_socket_create((ui_node_socket_t){.id            = 0,
 									                                 .node_id       = 0,
 									                                 .name          = _tr("Alpha"),
 									                                 .type          = "VALUE",
@@ -496,8 +496,7 @@ void color_ramp_node_init() {
 	                               2),
 		                       .buttons = any_array_create_from_raw(
 	                               (void *[]){
-	                                   ALLOC_INIT(ui_node_button_t,
-									              {.name          = "nodes_material_color_ramp_button",
+	                                   ui_node_button_create((ui_node_button_t){.name          = "nodes_material_color_ramp_button",
 									               .type          = "CUSTOM",
 									               .output        = 0,
 									               .default_value = f32_array_create_from_raw((f32[]){0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0}, 10),
