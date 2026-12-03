@@ -1,6 +1,9 @@
 #include "engine.h"
 #include <limits.h>
 #include <stdlib.h>
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#endif
 
 i32 _object_uid_counter = 0;
 
@@ -13,8 +16,8 @@ f64 sys_time(void);
 gpu_pipeline_t *_mesh_object_last_pipeline   = NULL;
 vec4_t          _camera_object_sphere_center = {0};
 
-gpu_buffer_t   *gpu_create_vertex_buffer(i32 count, gpu_vertex_structure_t *structure);
-gpu_buffer_t   *gpu_create_index_buffer(i32 count);
+gpu_buffer_t   *gpu_create_vertex_buffer(uint32_t count, gpu_vertex_structure_t *structure);
+gpu_buffer_t   *gpu_create_index_buffer(uint32_t count);
 void            gpu_delete_buffer(gpu_buffer_t *buffer);
 f32             math_floor(f32 x);
 gpu_shader_t   *gpu_create_shader(buffer_t *data, i32 shader_type);
@@ -68,12 +71,6 @@ static void shader_compile_parallel(shader_context_t **items, int count) {
 	}
 	iron_mutex_destroy(&p.mutex);
 }
-
-#ifdef WITH_D3DCOMPILER
-static void shader_compile_vertex_worker(void *shader) {
-	gpu_shader_compile(shader, true);
-}
-#endif
 
 static void shader_context_bind_constants(shader_context_t *raw);
 
@@ -307,8 +304,11 @@ void transform_compute_radius(transform_t *raw) {
 void transform_compute_dim(transform_t *raw) {
 	if (!raw->has_dim && string_equals(raw->object->ext_type, "mesh_object_t")) {
 		mesh_object_t *mo = (mesh_object_t *)raw->object->ext;
-		vec4_t         aabb_min;
-		vec4_t         aabb_max;
+		free(mo->data->_->chunk_bounds);
+		mo->data->_->chunk_bounds = NULL;
+		mo->data->_->chunk_count  = 0;
+		vec4_t aabb_min;
+		vec4_t aabb_max;
 		mesh_data_calculate_aabb_min_max(mo->data, &aabb_min, &aabb_max);
 		raw->extent   = (vec4_t){fmaxf(-aabb_min.x, aabb_max.x), fmaxf(-aabb_min.y, aabb_max.y), fmaxf(-aabb_min.z, aabb_max.z), 0.0};
 		raw->dim      = (vec4_t){aabb_max.x - aabb_min.x, aabb_max.y - aabb_min.y, aabb_max.z - aabb_min.z, 0.0};
@@ -476,14 +476,12 @@ shader_data_t *shader_data_create(shader_data_t *raw) {
 }
 
 char *shader_data_ext() {
-#ifdef IRON_VULKAN
-	return ".spirv";
-#elif defined(IRON_METAL)
+#if defined(IRON_METAL)
 	return ".metal";
 #elif defined(IRON_WASM)
 	return ".wgsl";
 #else
-	return ".d3d11";
+	return ".spirv";
 #endif
 }
 
@@ -515,6 +513,43 @@ void shader_data_delete(shader_data_t *raw) {
 		shader_context_t *c = (shader_context_t *)raw->contexts->buffer[i];
 		shader_context_delete(c);
 	}
+}
+
+vertex_element_t *vertex_element_create(char *name, char *data) {
+	vertex_element_t *e = calloc(1, sizeof(vertex_element_t));
+	e->name             = name;
+	e->data             = data;
+	return e;
+}
+
+vertex_array_t *vertex_array_create(char *attrib, char *data, i16_array_t *values) {
+	vertex_array_t *va = calloc(1, sizeof(vertex_array_t));
+	va->attrib         = attrib;
+	va->data           = data;
+	va->values         = values;
+	return va;
+}
+
+shader_const_t *shader_const_create(char *name, char *type, char *link) {
+	shader_const_t *c = calloc(1, sizeof(shader_const_t));
+	c->name           = name;
+	c->type           = type;
+	c->link           = link;
+	return c;
+}
+
+tex_unit_t *tex_unit_create(char *name, char *link) {
+	tex_unit_t *t = calloc(1, sizeof(tex_unit_t));
+	t->name       = name;
+	t->link       = link;
+	return t;
+}
+
+bind_tex_t *bind_tex_create(char *name, char *file) {
+	bind_tex_t *t = calloc(1, sizeof(bind_tex_t));
+	t->name       = name;
+	t->file       = file;
+	return t;
 }
 
 shader_context_t *shader_data_get_context(shader_data_t *raw, char *name) {
@@ -648,16 +683,6 @@ void shader_context_compile(shader_context_t *raw) {
 		return;
 	}
 
-#ifdef WITH_D3DCOMPILER
-	// No batch - compile the two stages side by side
-	if (raw->shader_from_source) {
-		iron_thread_t vs_thread;
-		iron_thread_init(&vs_thread, shader_compile_vertex_worker, raw->_->pipe->vertex_shader);
-		gpu_shader_compile(raw->_->pipe->fragment_shader, false);
-		iron_thread_wait_and_destroy(&vs_thread);
-	}
-#endif
-
 	shader_context_finish_compile(raw);
 }
 
@@ -672,36 +697,18 @@ i32 shader_context_type_size(char *t) {
 		return 16;
 	if (strcmp(t, "float4x4") == 0)
 		return 64;
-#ifdef IRON_DIRECT3D12
-	if (strcmp(t, "float3") == 0)
-		return 12;
-	if (strcmp(t, "float3x3") == 0)
-		return 44; // 16 + 16 + 12
-#else
 	if (strcmp(t, "float3") == 0)
 		return 16;
 	if (strcmp(t, "float3x3") == 0)
 		return 48; // std140 array elements are padded to 16
-#endif
 	return 0;
 }
 
 i32 shader_context_type_pad(i32 offset, i32 size) {
-#ifdef IRON_DIRECT3D12
-	i32 r = offset % 16;
-	if (r == 0) {
-		return 0;
-	}
-	if (size >= 16 || r + size > 16) {
-		return 16 - r;
-	}
-	return 0;
-#else
 	if (size > 16) {
 		size = 16;
 	}
 	return (size - (offset % size)) % size;
-#endif
 }
 
 void shader_context_finish_compile(shader_context_t *raw) {
@@ -805,6 +812,8 @@ gpu_texture_format_t shader_context_get_tex_format(char *s) {
 		return GPU_TEXTURE_FORMAT_R16;
 	if (strcmp(s, "R8") == 0)
 		return GPU_TEXTURE_FORMAT_R8;
+	if (strcmp(s, "FB") == 0)
+		return GPU_TEXTURE_FORMAT_FRAMEBUFFER;
 	return GPU_TEXTURE_FORMAT_RGBA32;
 }
 
@@ -882,12 +891,52 @@ i32 mesh_data_get_vertex_size(char *vertex_data) {
 	return 2; // short2norm
 }
 
+#define MESH_BUILD_MAX_THREADS 8
+
+typedef struct {
+	const int16_t *p;
+	const int16_t *n;
+	const int16_t *t;
+	int16_t       *dst;
+	size_t         start;
+	size_t         end;
+} mesh_v3_job_t;
+
+static void mesh_v3_worker(void *param) {
+	mesh_v3_job_t *j = param;
+	const int16_t *p = j->p;
+	const int16_t *n = j->n;
+	const int16_t *t = j->t;
+	int16_t       *d = j->dst;
+	for (size_t i = j->start; i < j->end; ++i) {
+		uint64_t v0;
+		uint32_t v1, v2;
+		memcpy(&v0, p + i * 4, 8);
+		memcpy(&v1, n + i * 2, 4);
+		memcpy(&v2, t + i * 2, 4);
+		uint64_t v12 = (uint64_t)v1 | ((uint64_t)v2 << 32);
+		memcpy(d + i * 8, &v0, 8);
+		memcpy(d + i * 8 + 4, &v12, 8);
+	}
+}
+
+typedef struct {
+	uint32_t       *dst;
+	const uint32_t *src;
+	size_t          bytes;
+} mesh_copy_job_t;
+
+static void mesh_copy_worker(void *param) {
+	mesh_copy_job_t *j = param;
+	memcpy(j->dst, j->src, j->bytes);
+}
+
 void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_arrays) {
 	vertex_array_t *va0       = (vertex_array_t *)vertex_arrays->buffer[0];
 	int16_t        *vertices  = gpu_vertex_buffer_lock(vertex_buffer);
 	i32             size      = mesh_data_get_vertex_size(va0->data);
-	i32             num_verts = va0->values->length / size;
-	i32             count     = vertex_arrays->length;
+	size_t          num_verts = va0->values->length / (size_t)size;
+	i32             count     = (i32)vertex_arrays->length;
 
 	i32      sizes[GPU_MAX_VERTEX_ELEMENTS];
 	int16_t *srcs[GPU_MAX_VERTEX_ELEMENTS];
@@ -897,13 +946,41 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 		srcs[va]          = v->values->buffer;
 	}
 
-	i32 di = 0;
-	for (i32 i = 0; i < num_verts; ++i) {
-		for (i32 va = 0; va < count; ++va) {
-			i32            l = sizes[va];
-			const int16_t *s = srcs[va] + i * l;
-			for (i32 o = 0; o < l; ++o) {
-				vertices[di++] = s[o];
+	if (count == 3 && sizes[0] == 4 && sizes[1] == 2 && sizes[2] == 2) {
+		int threads = num_verts >= 262144 ? iron_hardware_threads() : 1;
+		if (threads > MESH_BUILD_MAX_THREADS) {
+			threads = MESH_BUILD_MAX_THREADS;
+		}
+		if (threads > 1) {
+			mesh_v3_job_t jobs[MESH_BUILD_MAX_THREADS];
+			iron_thread_t workers[MESH_BUILD_MAX_THREADS];
+			for (int ti = 0; ti < threads; ++ti) {
+				size_t s = num_verts * (size_t)ti / (size_t)threads;
+				size_t e = num_verts * (size_t)(ti + 1) / (size_t)threads;
+				jobs[ti] = (mesh_v3_job_t){srcs[0], srcs[1], srcs[2], vertices, s, e};
+				if (ti > 0) {
+					iron_thread_init(&workers[ti], mesh_v3_worker, &jobs[ti]);
+				}
+			}
+			mesh_v3_worker(&jobs[0]);
+			for (int ti = 1; ti < threads; ++ti) {
+				iron_thread_wait_and_destroy(&workers[ti]);
+			}
+		}
+		else {
+			mesh_v3_job_t job = {srcs[0], srcs[1], srcs[2], vertices, 0, num_verts};
+			mesh_v3_worker(&job);
+		}
+	}
+	else {
+		size_t di = 0;
+		for (size_t i = 0; i < num_verts; ++i) {
+			for (i32 va = 0; va < count; ++va) {
+				i32            l = sizes[va];
+				const int16_t *s = srcs[va] + i * (size_t)l;
+				for (i32 o = 0; o < l; ++o) {
+					vertices[di++] = s[o];
+				}
 			}
 		}
 	}
@@ -912,8 +989,31 @@ void mesh_data_build_vertices(gpu_buffer_t *vertex_buffer, any_array_t *vertex_a
 }
 
 void mesh_data_build_indices(gpu_buffer_t *index_buffer, u32_array_t *index_array) {
-	uint32_t *ia = gpu_index_buffer_lock(index_buffer);
-	memcpy(ia, index_array->buffer, index_buffer->count * 4);
+	uint32_t *ia      = gpu_index_buffer_lock(index_buffer);
+	size_t    cnt     = index_buffer->count;
+	int       threads = cnt >= 524288 ? iron_hardware_threads() : 1;
+	if (threads > MESH_BUILD_MAX_THREADS) {
+		threads = MESH_BUILD_MAX_THREADS;
+	}
+	if (threads > 1) {
+		mesh_copy_job_t jobs[MESH_BUILD_MAX_THREADS];
+		iron_thread_t   workers[MESH_BUILD_MAX_THREADS];
+		for (int ti = 0; ti < threads; ++ti) {
+			size_t s = cnt * ti / threads;
+			size_t e = cnt * (ti + 1) / threads;
+			jobs[ti] = (mesh_copy_job_t){ia + s, index_array->buffer + s, (e - s) * 4};
+			if (ti > 0) {
+				iron_thread_init(&workers[ti], mesh_copy_worker, &jobs[ti]);
+			}
+		}
+		mesh_copy_worker(&jobs[0]);
+		for (int ti = 1; ti < threads; ++ti) {
+			iron_thread_wait_and_destroy(&workers[ti]);
+		}
+	}
+	else {
+		memcpy(ia, index_array->buffer, cnt * 4);
+	}
 	gpu_index_buffer_unlock(index_buffer);
 }
 
@@ -929,43 +1029,65 @@ vertex_array_t *mesh_data_get_vertex_array(mesh_data_t *raw, char *name) {
 
 void mesh_data_build(mesh_data_t *raw) {
 	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
-	i32             size      = mesh_data_get_vertex_size(positions->data);
-	raw->_->vertex_buffer     = gpu_create_vertex_buffer(positions->values->length / size, &raw->_->structure);
+	size_t          size      = (size_t)mesh_data_get_vertex_size(positions->data);
+	raw->_->vertex_buffer     = gpu_create_vertex_buffer((uint32_t)(positions->values->length / size), &raw->_->structure);
 	mesh_data_build_vertices(raw->_->vertex_buffer, raw->vertex_arrays);
-	raw->_->index_buffer = gpu_create_index_buffer(raw->index_array->length);
+	raw->_->index_buffer = gpu_create_index_buffer((uint32_t)raw->index_array->length);
 	mesh_data_build_indices(raw->_->index_buffer, raw->index_array);
 }
 
 void mesh_data_calculate_aabb_min_max(mesh_data_t *raw, vec4_t *out_min, vec4_t *out_max) {
 	// Bounds relative to origin
-	vec4_t          aabb_min  = (vec4_t){-0.01, -0.01, -0.01, 0.0};
-	vec4_t          aabb_max  = (vec4_t){0.01, 0.01, 0.01, 0.0};
-	i32             i         = 0;
 	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
-	while (i < positions->values->length) {
-		if (positions->values->buffer[i] > aabb_max.x) {
-			aabb_max.x = positions->values->buffer[i];
+	const i16      *buf       = positions->values->buffer;
+	i32             len       = positions->values->length;
+	i16             min_x = 0, min_y = 0, min_z = 0;
+	i16             max_x = 0, max_y = 0, max_z = 0;
+	i32             i = 0;
+#if defined(__SSE2__) || defined(_M_X64)
+	__m128i vmin = _mm_setzero_si128();
+	__m128i vmax = _mm_setzero_si128();
+	for (; i + 8 <= len; i += 8) {
+		__m128i v = _mm_loadu_si128((const __m128i *)(buf + i));
+		vmin      = _mm_min_epi16(vmin, v);
+		vmax      = _mm_max_epi16(vmax, v);
+	}
+	i16 lo[8], hi[8];
+	_mm_storeu_si128((__m128i *)lo, vmin);
+	_mm_storeu_si128((__m128i *)hi, vmax);
+	min_x = lo[0] < lo[4] ? lo[0] : lo[4];
+	min_y = lo[1] < lo[5] ? lo[1] : lo[5];
+	min_z = lo[2] < lo[6] ? lo[2] : lo[6];
+	max_x = hi[0] > hi[4] ? hi[0] : hi[4];
+	max_y = hi[1] > hi[5] ? hi[1] : hi[5];
+	max_z = hi[2] > hi[6] ? hi[2] : hi[6];
+#endif
+	for (; i < len; i += 4) {
+		i16 x = buf[i];
+		i16 y = buf[i + 1];
+		i16 z = buf[i + 2];
+		if (x < min_x) {
+			min_x = x;
 		}
-		if (positions->values->buffer[i + 1] > aabb_max.y) {
-			aabb_max.y = positions->values->buffer[i + 1];
+		if (y < min_y) {
+			min_y = y;
 		}
-		if (positions->values->buffer[i + 2] > aabb_max.z) {
-			aabb_max.z = positions->values->buffer[i + 2];
+		if (z < min_z) {
+			min_z = z;
 		}
-		if (positions->values->buffer[i] < aabb_min.x) {
-			aabb_min.x = positions->values->buffer[i];
+		if (x > max_x) {
+			max_x = x;
 		}
-		if (positions->values->buffer[i + 1] < aabb_min.y) {
-			aabb_min.y = positions->values->buffer[i + 1];
+		if (y > max_y) {
+			max_y = y;
 		}
-		if (positions->values->buffer[i + 2] < aabb_min.z) {
-			aabb_min.z = positions->values->buffer[i + 2];
+		if (z > max_z) {
+			max_z = z;
 		}
-		i += 4;
 	}
 	f32 f    = raw->scale_pos / 32767.0f;
-	*out_min = (vec4_t){aabb_min.x * f, aabb_min.y * f, aabb_min.z * f, 0.0};
-	*out_max = (vec4_t){aabb_max.x * f, aabb_max.y * f, aabb_max.z * f, 0.0};
+	*out_min = (vec4_t){(min_x < 0 ? (f32)min_x : -0.01f) * f, (min_y < 0 ? (f32)min_y : -0.01f) * f, (min_z < 0 ? (f32)min_z : -0.01f) * f, 0.0};
+	*out_max = (vec4_t){(max_x > 0 ? (f32)max_x : 0.01f) * f, (max_y > 0 ? (f32)max_y : 0.01f) * f, (max_z > 0 ? (f32)max_z : 0.01f) * f, 0.0};
 }
 
 vec4_t mesh_data_calculate_aabb(mesh_data_t *raw) {
@@ -975,6 +1097,98 @@ vec4_t mesh_data_calculate_aabb(mesh_data_t *raw) {
 	return (vec4_t){aabb_max.x - aabb_min.x, aabb_max.y - aabb_min.y, aabb_max.z - aabb_min.z, 0.0};
 }
 
+typedef struct {
+	const i16 *pos;
+	const u32 *ind;
+	i32        ind_len;
+	i16       *bounds;
+	i32        c_start;
+	i32        c_end;
+} mesh_chunk_job_t;
+
+static void mesh_chunk_worker(void *param) {
+	mesh_chunk_job_t *j   = param;
+	const i16        *p   = j->pos;
+	const u32        *ind = j->ind;
+	for (i32 c = j->c_start; c < j->c_end; ++c) {
+		i32 s = c * MESH_CHUNK_INDICES;
+		i32 e = s + MESH_CHUNK_INDICES;
+		if (e > j->ind_len) {
+			e = j->ind_len;
+		}
+		i16 min_x = 32767, min_y = 32767, min_z = 32767;
+		i16 max_x = -32768, max_y = -32768, max_z = -32768;
+		for (i32 k = s; k < e; ++k) {
+			const i16 *v = p + (size_t)ind[k] * 4;
+			i16        x = v[0], y = v[1], z = v[2];
+			if (x < min_x)
+				min_x = x;
+			if (y < min_y)
+				min_y = y;
+			if (z < min_z)
+				min_z = z;
+			if (x > max_x)
+				max_x = x;
+			if (y > max_y)
+				max_y = y;
+			if (z > max_z)
+				max_z = z;
+		}
+		i16 *b = j->bounds + (size_t)c * 6;
+		b[0]   = min_x;
+		b[1]   = min_y;
+		b[2]   = min_z;
+		b[3]   = max_x;
+		b[4]   = max_y;
+		b[5]   = max_z;
+	}
+}
+
+void mesh_data_ensure_chunks(mesh_data_t *raw) {
+	if (raw->_->chunk_bounds != NULL || raw->index_array == NULL || raw->index_array->length < MESH_CHUNK_INDICES * 2) {
+		return;
+	}
+	vertex_array_t *positions = mesh_data_get_vertex_array(raw, "pos");
+	if (positions == NULL || positions->values == NULL) {
+		return;
+	}
+	i32  ind_len    = raw->index_array->length;
+	i32  num_chunks = (ind_len + MESH_CHUNK_INDICES - 1) / MESH_CHUNK_INDICES;
+	i16 *bounds     = malloc((size_t)num_chunks * 6 * sizeof(i16));
+	if (bounds == NULL) {
+		return;
+	}
+	int threads = num_chunks >= 8 ? iron_hardware_threads() : 1;
+	if (threads > MESH_BUILD_MAX_THREADS) {
+		threads = MESH_BUILD_MAX_THREADS;
+	}
+	if (threads > num_chunks) {
+		threads = num_chunks;
+	}
+	if (threads > 1) {
+		mesh_chunk_job_t jobs[MESH_BUILD_MAX_THREADS];
+		iron_thread_t    workers[MESH_BUILD_MAX_THREADS];
+		for (int ti = 0; ti < threads; ++ti) {
+			i32 cs   = num_chunks * ti / threads;
+			i32 ce   = num_chunks * (ti + 1) / threads;
+			jobs[ti] = (mesh_chunk_job_t){positions->values->buffer, raw->index_array->buffer, ind_len, bounds, cs, ce};
+			if (ti > 0) {
+				iron_thread_init(&workers[ti], mesh_chunk_worker, &jobs[ti]);
+			}
+		}
+		mesh_chunk_worker(&jobs[0]);
+		for (int ti = 1; ti < threads; ++ti) {
+			iron_thread_wait_and_destroy(&workers[ti]);
+		}
+	}
+	else {
+		mesh_chunk_job_t job = {positions->values->buffer, raw->index_array->buffer, ind_len, bounds, 0, num_chunks};
+		mesh_chunk_worker(&job);
+	}
+	raw->_->chunk_bounds = bounds;
+	raw->_->chunk_count  = num_chunks;
+}
+
 void mesh_data_delete(mesh_data_t *raw) {
 	gpu_delete_buffer(raw->_->vertex_buffer);
 	gpu_delete_buffer(raw->_->index_buffer);
@@ -982,6 +1196,9 @@ void mesh_data_delete(mesh_data_t *raw) {
 	array_delete(raw->_->udim_tile);
 	raw->_->udim_tex  = NULL;
 	raw->_->udim_tile = NULL;
+	free(raw->_->chunk_bounds);
+	raw->_->chunk_bounds = NULL;
+	raw->_->chunk_count  = 0;
 	if (raw->_->owns_arrays) {
 		// Skip armpack meshes pointing to a decoded blob
 		for (i32 i = 0; i < raw->vertex_arrays->length; ++i) {
@@ -2528,7 +2745,7 @@ void render_path_load_shader(char *handle) {
 }
 
 void render_path_resize(void) {
-	if (iron_window_width() == 0 || iron_window_height() == 0) {
+	if (iron_window_width() == 0 || iron_window_height() == 0 || render_path_render_targets == NULL) {
 		return;
 	}
 	any_array_t *render_targets_keys = map_keys(render_path_render_targets);
