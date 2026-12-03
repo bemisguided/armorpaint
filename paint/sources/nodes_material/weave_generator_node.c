@@ -255,38 +255,37 @@ void weave_generator_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
 	ui_node_t *weave_generator_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
-	                .name   = _tr("Weave Generator"),
-	                .type   = "WEAVE_GENERATOR",
-	                .x      = 0,
-	                .y      = 0,
-	                .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
-	                .inputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Tile X"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 20.0, 1),
-	                        make_image_node_socket(_tr("Tile Y"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 20.0, 1),
-	                        make_image_node_socket(_tr("Shape"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Weave"), "VALUE", value_color, f32_array_create_x(2.0), 1.0, 10.0, 1),
-	                        make_image_node_socket(_tr("Gap X"), "VALUE", value_color, f32_array_create_x(0.1), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Gap Y"), "VALUE", value_color, f32_array_create_x(0.1), 0.0, 1.0, 100),
-	                        make_image_node_vector_socket(),
-	                    },
-	                    WEAVE_GENERATOR_INPUT_COUNT),
-	                .outputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Height"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Mask"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("ID"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                    },
-	                    WEAVE_GENERATOR_OUTPUT_COUNT),
-	                .buttons = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                    },
-	                    WEAVE_GENERATOR_BUTTON_COUNT),
-	                .width = 0,
-	                .flags = 0});
+	    ui_node_create((ui_node_t){.id     = 0,
+	                               .name   = _tr("Weave Generator"),
+	                               .type   = "WEAVE_GENERATOR",
+	                               .x      = 0,
+	                               .y      = 0,
+	                               .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
+	                               .inputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Tile X"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 20.0, 1),
+	                                       make_image_node_socket(_tr("Tile Y"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 20.0, 1),
+	                                       make_image_node_socket(_tr("Shape"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Weave"), "VALUE", value_color, f32_array_create_x(2.0), 1.0, 10.0, 1),
+	                                       make_image_node_socket(_tr("Gap X"), "VALUE", value_color, f32_array_create_x(0.1), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Gap Y"), "VALUE", value_color, f32_array_create_x(0.1), 0.0, 1.0, 100),
+	                                       make_image_node_vector_socket(),
+	                                   },
+	                                   WEAVE_GENERATOR_INPUT_COUNT),
+	                               .outputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Height"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Mask"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("ID"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                   },
+	                                   WEAVE_GENERATOR_OUTPUT_COUNT),
+	                               .buttons = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	                                   },
+	                                   WEAVE_GENERATOR_BUTTON_COUNT),
+	                               .width = 0,
+	                               .flags = 0});
 
 	any_array_push(nodes_material_pattern, weave_generator_node_def);
 	any_map_set(parser_material_node_values, "WEAVE_GENERATOR", weave_generator_node_value);
