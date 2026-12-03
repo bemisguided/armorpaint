@@ -2,7 +2,7 @@
 #include "global.h"
 
 node_shader_t *node_shader_create(node_shader_context_t *ctx) {
-	node_shader_t *raw = ALLOC_INIT(node_shader_t, {0});
+	node_shader_t *raw = calloc(1, sizeof(node_shader_t));
 	raw->context       = ctx;
 	raw->ins           = any_array_create_from_raw((void *[]){}, 0);
 	raw->outs          = any_array_create_from_raw((void *[]){}, 0);
@@ -42,7 +42,9 @@ void node_shader_context_add_constant(node_shader_context_t *raw, char *ctype, c
 		}
 	}
 
-	shader_const_t *c = ALLOC_INIT(shader_const_t, {.name = name, .type = ctype});
+	shader_const_t *c = calloc(1, sizeof(shader_const_t));
+	c->name           = name;
+	c->type           = ctype;
 	if (link != NULL) {
 		c->link = string_copy(link);
 	}
@@ -72,7 +74,7 @@ void node_shader_context_add_texture_unit(node_shader_context_t *raw, char *name
 		}
 	}
 
-	tex_unit_t *c = ALLOC_INIT(tex_unit_t, {.name = string_copy(name), .link = string_copy(link)});
+	tex_unit_t *c = tex_unit_create(string_copy(name), string_copy(link));
 	any_array_push(raw->data->texture_units, c);
 }
 
@@ -156,8 +158,34 @@ void node_shader_vstruct_to_vsin(node_shader_t *raw) {
 	}
 }
 
+// True when a part of the shader (stage code or function) contains the text
+static bool node_shader_uses(node_shader_t *raw, char *text) {
+	buffer_t *parts[] = {&raw->vert, &raw->vert_end, &raw->vert_normal, &raw->vert_attribs, &raw->frag, &raw->frag_end, &raw->frag_normal, &raw->frag_attribs};
+	for (i32 i = 0; i < 8; ++i) {
+		if (string_index_of(string_buffer_get(parts[i]), text) > -1) {
+			return true;
+		}
+	}
+	string_array_t *keys = map_keys(raw->functions);
+	bool            used = false;
+	for (i32 i = 0; i < keys->length && !used; ++i) {
+		used = string_index_of(any_map_get(raw->functions, keys->buffer[i]), text) > -1;
+	}
+	array_free(keys);
+	free(keys);
+	return used;
+}
+
 char *node_shader_get(node_shader_t *raw) {
 	node_shader_vstruct_to_vsin(raw);
+
+	// The engine binds ONE sampler to a draw. A shader reads with sampler_linear (hardware filtering) or sampler_point (exact texel loads: the
+	// image nodes read at texel centres and interpolate by hand, so that no filtering of a float texture is needed). A pass that allows it
+	// (allow_point_sampler: the image node passes) whose shader reads only with sampler_point declares sampler_point and is drawn with the point
+	// sampler (point_sampler, make_image_node_gpu_pass). Any other shader (it also filters, or it is a material) declares sampler_linear and
+	// reads its sampler_point loads with it: they sit at texel centres, which a linear sampler returns exactly.
+	bool uses_point    = node_shader_uses(raw, "sampler_point");
+	raw->point_sampler = raw->allow_point_sampler && uses_point && !node_shader_uses(raw, "sampler_linear");
 
 	static buffer_t out;
 	static bool     out_first = true;
@@ -200,7 +228,7 @@ char *node_shader_get(node_shader_t *raw) {
 	string_buffer_append(sb, "};\n\n");
 
 	if (raw->textures->length > 0) {
-		string_buffer_append(sb, "sampler sampler_linear;\n\n");
+		string_buffer_append(sb, raw->point_sampler ? "sampler sampler_point;\n\n" : "sampler sampler_linear;\n\n");
 	}
 
 	for (i32 i = 0; i < raw->textures->length; ++i) {
@@ -256,6 +284,13 @@ char *node_shader_get(node_shader_t *raw) {
 	string_buffer_free(&raw->frag_normal);
 	string_buffer_free(&raw->frag_attribs);
 
+	if (uses_point && !raw->point_sampler) {
+		char *linear = string_replace_all(string_buffer_get(&out), "sampler_point", "sampler_linear");
+		string_buffer_reset(&out);
+		string_buffer_append(&out, linear);
+		free(linear);
+	}
+
 	if (node_shader_dump_to_script) {
 		node_shader_dump_to_script = false;
 		tab_scripts_set(string_buffer_get(&out));
@@ -289,36 +324,36 @@ void node_shader_context_free(node_shader_context_t *raw) {
 }
 
 node_shader_context_t *node_shader_context_create(material_t *material, shader_context_t *props) {
-	node_shader_context_t *raw = ALLOC_INIT(node_shader_context_t, {0});
+	node_shader_context_t *raw = calloc(1, sizeof(node_shader_context_t));
 	raw->material              = material;
 
 	vertex_element_t_array_t *vertex_elements = props->vertex_elements;
 	if (vertex_elements == NULL) {
 		vertex_elements = any_array_create_from_raw(
 		    (void *[]){
-		        ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-		        ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
+		        vertex_element_create("pos", "short4norm"),
+		        vertex_element_create("nor", "short2norm"),
 		    },
 		    2);
 	}
 
-	raw->data = ALLOC_INIT(shader_context_t, {.name                    = props->name,
-	                                          .depth_write             = props->depth_write,
-	                                          .compare_mode            = props->compare_mode,
-	                                          .cull_mode               = props->cull_mode,
-	                                          .blend_source            = props->blend_source,
-	                                          .blend_destination       = props->blend_destination,
-	                                          .alpha_blend_source      = props->alpha_blend_source,
-	                                          .alpha_blend_destination = props->alpha_blend_destination,
-	                                          .fragment_shader         = "",
-	                                          .vertex_shader           = "",
-	                                          .vertex_elements         = vertex_elements,
-	                                          .bind_textures           = any_array_create_from_raw((void *[]){}, 0),
-	                                          .color_attachments       = props->color_attachments,
-	                                          .depth_attachment        = props->depth_attachment});
-
-	shader_context_t *rw = raw->data;
-	rw->_                = ALLOC_INIT(shader_context_runtime_t, {0});
+	shader_context_t *rw        = calloc(1, sizeof(shader_context_t));
+	rw->name                    = props->name;
+	rw->depth_write             = props->depth_write;
+	rw->compare_mode            = props->compare_mode;
+	rw->cull_mode               = props->cull_mode;
+	rw->blend_source            = props->blend_source;
+	rw->blend_destination       = props->blend_destination;
+	rw->alpha_blend_source      = props->alpha_blend_source;
+	rw->alpha_blend_destination = props->alpha_blend_destination;
+	rw->fragment_shader         = "";
+	rw->vertex_shader           = "";
+	rw->vertex_elements         = vertex_elements;
+	rw->bind_textures           = any_array_create_from_raw((void *[]){}, 0);
+	rw->color_attachments       = props->color_attachments;
+	rw->depth_attachment        = props->depth_attachment;
+	raw->data                   = rw;
+	rw->_                       = calloc(1, sizeof(shader_context_runtime_t));
 
 	if (props->color_writes_red != NULL) {
 		raw->data->color_writes_red = props->color_writes_red;
@@ -347,7 +382,7 @@ void node_shader_context_add_elem(node_shader_context_t *raw, char *name, char *
 			return;
 		}
 	}
-	vertex_element_t *elem = ALLOC_INIT(vertex_element_t, {.name = name, .data = data_type});
+	vertex_element_t *elem = vertex_element_create(name, data_type);
 	any_array_push(raw->data->vertex_elements, elem);
 }
 

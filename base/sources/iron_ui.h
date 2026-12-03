@@ -90,7 +90,8 @@ typedef struct ui_window {
 
 typedef struct ui_window_array {
 	ui_window_t **buffer;
-	int           length, capacity;
+	size_t        length;
+	size_t        capacity;
 } ui_window_array_t;
 
 typedef uintptr_t ui_id_t;
@@ -125,8 +126,8 @@ typedef struct ui_coloring {
 
 typedef struct ui_coloring_array {
 	ui_coloring_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } ui_coloring_array_t;
 
 typedef struct ui_text_coloring {
@@ -152,6 +153,7 @@ typedef struct ui {
 	bool                highlight_on_select; // Highlight text edit contents on selection
 	bool                tab_switch_enabled;  // Allow switching focus to the next element by pressing tab
 	ui_text_coloring_t *text_coloring;       // Set coloring scheme for ui_draw_string() calls
+	int                 slider_decimals;     // Decimals of ui_slider() values, 0: up to 2
 	int                 window_border_top;
 	int                 window_border_bottom;
 	int                 window_border_left;
@@ -489,14 +491,14 @@ typedef struct ui_node_button {
 
 typedef struct ui_node_socket_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_array_t;
 
 typedef struct ui_node_button_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_array_t;
 
 typedef enum ui_node_flag {
@@ -508,6 +510,9 @@ typedef enum ui_node_flag {
 	// A set bit means "toggled away from the default of the section" (closed_by_default), so 0, the value of every node saved before and of every new node,
 	// is the default state of all sections. Presentation only: no undo step, no compile, no format change (flags is saved as is).
 	UI_NODE_FLAG_SECTION_0 = 256,
+	// Marker of the section bits (8 and up): set = they follow the table order of today (image nodes: Texture last), clear = a node saved before
+	// the order was changed (Texture first), remapped once on load by make_image_node_sections_remap. Every node of the new layout carries it.
+	UI_NODE_FLAG_SECTIONS_V2 = 128,
 } ui_node_flag_t;
 
 #define UI_NODE_SECTIONS_MAX 23
@@ -532,7 +537,7 @@ typedef struct ui_node_section {
 	bool            closed_by_default; // State while the flag bit is clear
 	int             inputs_first;      // Mixed section (kind BUTTON only): index of its first input
 	int             inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
-	bool            after_inputs;      // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (a visual order, the index and the flag bit of the section stay)
+	bool            after_inputs;      // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button list of the node but come last in the table)
 } ui_node_section_t;
 
 typedef struct ui_node {
@@ -559,14 +564,14 @@ typedef struct ui_node_link {
 
 typedef struct ui_node_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_array_t;
 
 typedef struct ui_node_link_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_array_t;
 
 typedef struct ui_node_canvas {
@@ -628,10 +633,11 @@ extern void (*ui_nodes_on_node_changed)(ui_node_t *);
 extern bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int);
 extern const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *);
 extern bool ui_nodes_grid_snap;
+extern int  ui_nodes_value_decimals;
 
-void     ui_node_canvas_encode(ui_node_canvas_t *canvas);
-uint32_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
-char    *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
+void   ui_node_canvas_encode(ui_node_canvas_t *canvas);
+size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);
+char  *ui_node_canvas_to_json(ui_node_canvas_t *canvas);
 
 float UI_NODE_X(ui_node_t *node);
 float UI_NODE_Y(ui_node_t *node);
@@ -648,9 +654,13 @@ float UI_LINE_H();
 float UI_NODES_PAN_X();
 float UI_NODES_PAN_Y();
 
-float           ui_p(float f);
-int             ui_get_socket_id(ui_node_array_t *nodes);
-ui_node_link_t *ui_get_link(ui_node_link_array_t *links, int id);
-int             ui_next_link_id(ui_node_link_array_t *links);
-ui_node_t      *ui_get_node(ui_node_array_t *nodes, int id);
-int             ui_next_node_id(ui_node_array_t *nodes);
+float             ui_p(float f);
+ui_node_socket_t *ui_node_socket_create(ui_node_socket_t raw);
+ui_node_button_t *ui_node_button_create(ui_node_button_t raw);
+ui_node_t        *ui_node_create(ui_node_t raw);
+ui_node_link_t   *ui_node_link_create(int id, int from_id, int from_socket, int to_id, int to_socket);
+int               ui_get_socket_id(ui_node_array_t *nodes);
+ui_node_link_t   *ui_get_link(ui_node_link_array_t *links, int id);
+int               ui_next_link_id(ui_node_link_array_t *links);
+ui_node_t        *ui_get_node(ui_node_array_t *nodes, int id);
+int               ui_next_node_id(ui_node_array_t *nodes);
