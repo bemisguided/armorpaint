@@ -635,9 +635,8 @@ void advanced_noise_node_init() {
 	char *feature_items = string_tmp("%s\n%s\n%s\n%s\n%s\n%s", _tr("Distance"), _tr("Edges"), _tr("Cells"), _tr("Crystals"), _tr("Smooth F1"), _tr("Distance to Edge"));
 	char *metric_items  = string_tmp("%s\n%s\n%s\n%s", _tr("Euclidean"), _tr("Manhattan"), _tr("Chebyshev"), _tr("Minkowski"));
 
-	ui_node_t *advanced_noise_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *advanced_noise_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Advanced Noise"),
 	                .type   = "TEX_ADVANCED_NOISE",
 	                .x      = 0,
