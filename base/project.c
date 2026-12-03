@@ -3,27 +3,27 @@
 project_t *main() {
 	project_t *project = project_create("Base");
 	add_include_dir(project, "sources");
-	add_include_dir(project, "sources/libs");
+	add_include_dir(project, "tools/minic");
 	add_shaders(project, "shaders/*.shader");
 	add_assets(project, "assets/*", "data/{name}", 0);
 	add_assets(project, "assets/licenses/**", "data/licenses/{name}", 0);
 	add_assets(project, "assets/themes/*.json", "data/themes/{name}", 0);
 	add_cfiles(project, "sources/*.c");
-	add_cfiles(project, "sources/kong/dir.c");
+	add_cfiles(project, "tools/kong/dir.c");
 	add_define(project, string("EMBED_H_PATH=\"%s/build/embed.h\"", flags->dirname));
 
 	if (platform == PLATFORM_WINDOWS) {
 		add_cfiles(project, "sources/backends/windows_system.*");
 		add_cfiles(project, "sources/backends/windows_net.*");
 		add_cfiles(project, "sources/backends/windows_thread.*");
-		add_cfiles(project, "sources/backends/direct3d12_gpu.*");
+		add_cfiles(project, "sources/backends/vulkan_gpu.*");
 		add_define(project, "_CRT_SECURE_NO_WARNINGS");
 		add_define(project, "_WINSOCK_DEPRECATED_NO_WARNINGS");
-		add_define(project, "IRON_DIRECT3D12");
-		add_lib(project, "dxguid");
+		add_define(project, "IRON_VULKAN");
+		add_define(project, "VK_USE_PLATFORM_WIN32_KHR");
+		add_include_dir(project, "$(VULKAN_SDK)/Include"); // https://vulkan.lunarg.com/sdk/home
+		add_lib(project, "$(VULKAN_SDK)/Lib/vulkan-1");
 		add_lib(project, "Winhttp");
-		add_lib(project, "dxgi");
-		add_lib(project, "d3d12");
 		add_lib(project, "Dwmapi"); // DWMWA_USE_IMMERSIVE_DARK_MODE
 		if (flags->with_audio) {
 			add_lib(project, "dsound");
@@ -31,11 +31,6 @@ project_t *main() {
 		}
 		if (flags->with_gamepad) {
 			add_lib(project, "dinput8");
-		}
-		if (flags->with_d3dcompiler) {
-			add_define(project, "WITH_D3DCOMPILER");
-			add_lib(project, "d3d11");
-			add_lib(project, "d3dcompiler");
 		}
 	}
 	else if (platform == PLATFORM_LINUX) {
@@ -155,23 +150,17 @@ project_t *main() {
 		add_assets(project, "sources/backends/data/wasm/*", NULL, 0);
 	}
 
-	if (graphics == GRAPHICS_METAL || (graphics == GRAPHICS_VULKAN && platform != PLATFORM_ANDROID)) {
-		add_define(project, "IRON_BGRA");
-	}
-
 	if (flags->with_kong) {
 		add_define(project, "WITH_KONG");
-		add_cfiles(project, "sources/kong/dir.c");
-		add_cfiles(project, "sources/kong/kong.c");
-		add_cfiles(project, "sources/kong/kong_cstyle.c");
-		add_cfiles(project, "sources/kong/stb_ds.c");
-		add_cfiles(project, "sources/kong/kong_spirv.c");
-		add_cfiles(project, "sources/kong/kong_wgsl.c");
-		if (platform == PLATFORM_WINDOWS) {
-			add_cfiles(project, "sources/kong/kong_hlsl.c");
-		}
+		add_cfiles(project, "tools/kong/dir.c");
+		add_cfiles(project, "tools/kong/kong.c");
+		add_cfiles(project, "tools/kong/kong_cstyle.c");
+		add_cfiles(project, "tools/kong/stb_ds.c");
+		add_cfiles(project, "tools/kong/kong_spirv.c");
+		add_cfiles(project, "tools/kong/kong_spirv_opt.c");
+		add_cfiles(project, "tools/kong/kong_wgsl.c");
 		if (platform == PLATFORM_MACOS || platform == PLATFORM_IOS) {
-			add_cfiles(project, "sources/kong/kong_metal.c");
+			add_cfiles(project, "tools/kong/kong_metal.c");
 		}
 	}
 
@@ -188,23 +177,19 @@ project_t *main() {
 
 	if (flags->with_physics) {
 		add_define(project, "WITH_PHYSICS");
+		add_shader(project, "shaders/compute/gpu_sim.shader", "gpu_sim", graphics == GRAPHICS_WEBGPU ? "_QUEUE_AHEAD" : "");
 	}
 
 	if (flags->with_raytrace) {
 		add_define(project, "WITH_RAYTRACE");
 		add_assets(project, "assets/raytrace/*", "data/{name}", 0);
-		if (graphics == GRAPHICS_DIRECT3D12) {
-			add_assets(project, "shaders/raytrace/*.cso", "data/{name}", 0);
-		}
-		else if (graphics == GRAPHICS_VULKAN) {
-			add_assets(project, "shaders/raytrace/*.spirv", "data/{name}", 0);
-		}
-		else if (graphics == GRAPHICS_METAL) {
-			add_assets(project, "shaders/raytrace/*.metal", "data/{name}", 0);
-		}
-		else if (graphics == GRAPHICS_WEBGPU) {
-			add_assets(project, "shaders/raytrace/*.wgsl", "data/{name}", 0);
-		}
+		char *low = graphics == GRAPHICS_VULKAN ? "" : "_LOW_SAMPLES";
+		add_shader(project, "shaders/raytrace/raytrace_brute.shader", "raytrace_brute_core", low);
+		add_shader(project, "shaders/raytrace/raytrace_brute.shader", "raytrace_brute_full", string("%s _FULL", low));
+		add_shader(project, "shaders/raytrace/raytrace_bake_ao.shader", "raytrace_bake_ao", low);
+		add_shader(project, "shaders/raytrace/raytrace_bake_light.shader", "raytrace_bake_light", low);
+		add_shader(project, "shaders/raytrace/raytrace_bake_bent.shader", "raytrace_bake_bent", low);
+		add_shader(project, "shaders/raytrace/raytrace_bake_thick.shader", "raytrace_bake_thick", low);
 	}
 
 	if (flags->export_version_info) {
@@ -232,18 +217,19 @@ project_t *main() {
 
 	if (flags->with_audio) {
 		add_define(project, "IRON_AUDIO");
-		add_cfiles(project, "sources/libs/stb_vorbis.c");
 	}
 
 	if (flags->with_eval) {
 		add_define(project, "WITH_EVAL");
-		add_cfiles(project, "sources/libs/minic.c");
-		add_cfiles(project, "sources/libs/minic_tests.c");
+		add_cfiles(project, "tools/minic/minic.c");
+		add_cfiles(project, "tools/minic/minic_tests.c");
 	}
 
 	if (flags->with_bc7) {
 		add_define(project, "WITH_BC7");
-		add_cfiles(project, "sources/libs/bc7enc.c");
+		if (graphics != GRAPHICS_WEBGPU) {
+			add_shader(project, "shaders/compute/gpu_bc7.shader", "gpu_bc7", "");
+		}
 	}
 
 	if (flags->with_gamepad) {
@@ -284,7 +270,6 @@ project_t *main() {
 
 	if (flags->with_nfd && (platform == PLATFORM_WINDOWS || platform == PLATFORM_LINUX || platform == PLATFORM_MACOS)) {
 		add_define(project, "WITH_NFD");
-		add_cfiles(project, "sources/libs/nfd.c");
 		if (platform == PLATFORM_LINUX) {
 			add_include_dir(project, "/usr/include/gtk-3.0");
 			add_include_dir(project, "/usr/include/glib-2.0");
@@ -296,26 +281,11 @@ project_t *main() {
 			add_include_dir(project, "/usr/lib64/glib-2.0/include");
 			add_include_dir(project, "/usr/lib/glib-2.0/include");
 			add_include_dir(project, "/usr/include/harfbuzz");
-			add_lib(project, "gtk-3");
-			add_lib(project, "gobject-2.0");
-			add_lib(project, "glib-2.0");
+			add_lib(project, "dl"); // gtk-3 is loaded at runtime, see nfd_gtk.h
 		}
 		else if (platform == PLATFORM_MACOS) {
-			add_cfiles(project, "sources/libs/nfd.m");
+			add_cfiles(project, "sources/nfd.m");
 		}
-	}
-
-	if (flags->with_compress) {
-		add_define(project, "WITH_COMPRESS");
-		add_cfiles(project, "sources/libs/untar.c");
-	}
-
-	if (flags->with_image_write) {
-		add_define(project, "WITH_IMAGE_WRITE");
-	}
-
-	if (flags->with_video_write) {
-		add_define(project, "WITH_VIDEO_WRITE");
 	}
 
 	project_flatten(project);
