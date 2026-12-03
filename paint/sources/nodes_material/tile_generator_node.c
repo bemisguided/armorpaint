@@ -604,57 +604,56 @@ char *tile_generator_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
 void tile_generator_node_init() {
 
 	// The pattern inputs default to 1, a full square tile
-	ui_node_t *tile_generator_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
-	                .name   = _tr("Tile Generator"),
-	                .type   = "TEX_TILE_GENERATOR",
-	                .x      = 0,
-	                .y      = 0,
-	                .color  = NODES_MATERIAL_IMAGE_COLOR,
-	                .inputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Pattern 1"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Pattern 2"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Pattern 3"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Pattern 4"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Mask"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Scale Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Rotation Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Color Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Pattern Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Tiles X"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(4.0), 0.0, TILE_GENERATOR_MAX_TILES, 1),
-	                        make_image_node_socket(_tr("Tiles Y"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(4.0), 0.0, TILE_GENERATOR_MAX_TILES, 1),
-	                        make_image_node_socket(_tr("Scale"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.9), 0.0, 2.0, 100),
-	                        make_image_node_socket(_tr("Rotation"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 360.0, 10), // Degrees
-	                        make_image_node_socket(_tr("Scale Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Rotation Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Offset Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Brightness Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Seed"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1000.0, 1),
-	                    },
-	                    18),
-	                .outputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Mask"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("ID"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Position"), "VECTOR", NODES_MATERIAL_VECTOR_COLOR, f32_array_create_xyz(0.0, 0.0, 0.0), 0.0, 1.0, 100),
-	                    },
-	                    4),
-	                .buttons = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_setting(_tr("Size"), "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS),
-	                        make_image_node_state_button(),
-	                        make_image_node_setting(_tr("Patterns"), "ENUM", 0, "1 Pattern\n2 Patterns\n3 Patterns\n4 Patterns"),
-	                        make_image_node_setting(_tr("Pattern Mode"), "ENUM", 0, "Random\nCycle\nBy Map"),
-	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                        make_image_node_setting(_tr("Filter"), "ENUM", TILE_GENERATOR_FILTER_LINEAR, "Linear\nNearest"),
-	                        make_image_node_setting(_tr("Blend"), "ENUM", TILE_GENERATOR_BLEND_MAX, "Max\nReplace"),
-	                    },
-	                    7),
-	                .width = 0,
-	                .flags = 0});
+	ui_node_t *tile_generator_node_def = ui_node_create((ui_node_t){
+	    .id     = 0,
+	    .name   = _tr("Tile Generator"),
+	    .type   = "TEX_TILE_GENERATOR",
+	    .x      = 0,
+	    .y      = 0,
+	    .color  = NODES_MATERIAL_IMAGE_COLOR,
+	    .inputs = any_array_create_from_raw(
+	        (void *[]){
+	            make_image_node_socket(_tr("Pattern 1"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Pattern 2"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Pattern 3"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Pattern 4"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Mask"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Scale Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Rotation Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Color Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Pattern Map"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Tiles X"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(4.0), 0.0, TILE_GENERATOR_MAX_TILES, 1),
+	            make_image_node_socket(_tr("Tiles Y"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(4.0), 0.0, TILE_GENERATOR_MAX_TILES, 1),
+	            make_image_node_socket(_tr("Scale"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.9), 0.0, 2.0, 100),
+	            make_image_node_socket(_tr("Rotation"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 360.0, 10), // Degrees
+	            make_image_node_socket(_tr("Scale Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Rotation Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Offset Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Brightness Random"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Seed"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(0.0), 0.0, 1000.0, 1),
+	        },
+	        18),
+	    .outputs = any_array_create_from_raw(
+	        (void *[]){
+	            make_image_node_socket(_tr("Image"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Mask"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("ID"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	            make_image_node_socket(_tr("Position"), "VECTOR", NODES_MATERIAL_VECTOR_COLOR, f32_array_create_xyz(0.0, 0.0, 0.0), 0.0, 1.0, 100),
+	        },
+	        4),
+	    .buttons = any_array_create_from_raw(
+	        (void *[]){
+	            make_image_node_setting(_tr("Size"), "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS),
+	            make_image_node_state_button(),
+	            make_image_node_setting(_tr("Patterns"), "ENUM", 0, "1 Pattern\n2 Patterns\n3 Patterns\n4 Patterns"),
+	            make_image_node_setting(_tr("Pattern Mode"), "ENUM", 0, "Random\nCycle\nBy Map"),
+	            make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	            make_image_node_setting(_tr("Filter"), "ENUM", TILE_GENERATOR_FILTER_LINEAR, "Linear\nNearest"),
+	            make_image_node_setting(_tr("Blend"), "ENUM", TILE_GENERATOR_BLEND_MAX, "Max\nReplace"),
+	        },
+	        7),
+	    .width = 0,
+	    .flags = 0});
 
 	any_array_push(nodes_material_pattern, tile_generator_node_def);
 	any_map_set(parser_material_node_values, "TEX_TILE_GENERATOR", tile_generator_node_value);
