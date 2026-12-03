@@ -1,5 +1,4 @@
 #include "iron_ui.h"
-#include "iron_alloc.h"
 #include "iron_draw.h"
 #include "iron_file.h"
 #include "iron_gpu.h"
@@ -37,7 +36,7 @@ void (*ui_on_tab_drop)(int *, int, int *, int) = NULL; // Tab reorder via drag a
 void (*ui_on_tab_context_menu)(int *, int)     = NULL; // Tab name was right clicked
 bool (*ui_on_tab_dock)(int *)                  = NULL; // Tab group takes part in drag and drop, all groups do when not set
 #ifdef WITH_EVAL
-#include "libs/minic.h"
+#include "minic.h"
 #endif
 
 f32_array_t *_ui_row2 = NULL;
@@ -628,9 +627,11 @@ bool ui_get_initial_hover(float elem_h) {
 
 bool ui_get_hover(float elem_h) {
 	if (current->scissor && current->input_y < current->_window_y + current->window_header_h) {
+		current->is_hovered = false;
 		return false;
 	}
 	if (current->current_window != NULL && !ui_input_in_rect(current->_window_x, current->_window_y, current->_window_w, current->_window_h)) {
+		current->is_hovered = false;
 		return false;
 	}
 	current->is_hovered = current->enabled && current->input_enabled && current->input_x >= current->_window_x + current->_x &&
@@ -1546,7 +1547,7 @@ static void ui_update_text_edit(int align, bool editable) {
 		}
 		bool selecting =
 		    current->is_shift_down && (current->key_code == KEY_CODE_LEFT || current->key_code == KEY_CODE_RIGHT || current->key_code == KEY_CODE_SHIFT ||
-		                               current->key_code == KEY_CODE_HOME || current->key_code == KEY_CODE_END);
+			                           current->key_code == KEY_CODE_HOME || current->key_code == KEY_CODE_END);
 		// is_ctrl_down && is_alt_down is the condition for AltGr was pressed
 		// AltGr is part of the German keyboard layout and part of key combinations like AltGr + e -> €
 		bool ctrl_nav = current->is_ctrl_down && !current->is_shift_down &&
@@ -1719,7 +1720,7 @@ void ui_draw_tabs() {
 		current->_y      = base_y + tab_y;
 		current->_w =
 		    current->tab_vertical ? UI_ELEMENT_W()
-		    : theme->FULL_TABS
+			: theme->FULL_TABS
 		        ? (current->_window_w / current->tab_count)
 		        : (draw_string_width(current->ops->font, current->font_size, current->tab_names[i]) + current->button_offset_y * 2.0 + 18.0 * UI_SCALE());
 		if (current->tab_align_right) {
@@ -2756,11 +2757,13 @@ float ui_slider(float *value, char *text, float from, float to, bool filled, flo
 	bool hover = ui_get_hover(UI_ELEMENT_H());
 	ui_draw_slider((*value), from, to, filled, hover); // Slider
 
+	int decimals = precision > 1.0 ? current->slider_decimals : 0; // Whole numbers have no decimals
+
 	// Text edit
 	bool start_edit = (ui_get_released(UI_ELEMENT_H()) || current->tab_pressed) && text_edit;
 	if (start_edit) { // Mouse did not move
 		char tmp[256];
-		sprintf(tmp, "%.2f", (*value));
+		sprintf(tmp, "%.*f", decimals > 0 ? decimals : 2, (*value));
 		string_strip_trailing_zeros(tmp);
 		ui_start_edit(id, tmp, UI_ALIGN_LEFT);
 		current->item_changed = current->changed = true;
@@ -2781,8 +2784,13 @@ float ui_slider(float *value, char *text, float from, float to, bool filled, flo
 	if (display_value) {
 		draw_set_color(theme->TEXT_COL); // Value
 		if (current->text_selected_id != id) {
-			sprintf(temp, "%.2f", round((*value) * precision) / precision);
-			string_strip_trailing_zeros(temp);
+			if (decimals > 0) {
+				sprintf(temp, "%.*f", decimals, (*value));
+			}
+			else {
+				sprintf(temp, "%.2f", round((*value) * precision) / precision);
+				string_strip_trailing_zeros(temp);
+			}
 			ui_draw_string(temp, theme->TEXT_OFFSET, 0, lalign, true);
 		}
 		else {
