@@ -131,6 +131,25 @@ void script_set_tilesheet_anim(object_t *o, char *anim) {
 	}
 }
 
+static bool _script_tween_awake = false;
+
+static void script_tween_awake(void *_) {
+	if (tween_active()) {
+		iron_delay_idle_sleep();
+		return;
+	}
+	sys_remove_update(script_tween_awake);
+	_script_tween_awake = false;
+}
+
+static void script_tween_keep_awake(void) {
+	iron_delay_idle_sleep();
+	if (!_script_tween_awake) {
+		_script_tween_awake = true;
+		sys_notify_on_update(script_tween_awake, NULL);
+	}
+}
+
 static transform_t *_script_tween_transform = NULL;
 
 static void script_tween_done(void) {
@@ -139,6 +158,17 @@ static void script_tween_done(void) {
 
 static void script_tween_tick(void) {
 	_script_tween_transform->dirty = true;
+}
+
+static void script_tween(f32 *target, f32 to, f32 duration, ease_t ease, void (*tick)(void), void (*done)(void *)) {
+	tween_anim_t *a = calloc(1, sizeof(tween_anim_t));
+	a->target       = target;
+	a->to           = to;
+	a->duration     = duration;
+	a->ease         = ease;
+	a->tick         = tick;
+	a->done         = done;
+	tween_to(a);
 }
 
 void script_tween_to(object_t *o, vec4_t to, f32 speed) {
@@ -150,10 +180,10 @@ void script_tween_to(object_t *o, vec4_t to, f32 speed) {
 	_script_tween_transform = t;
 	f32    duration         = vec4_dist(t->loc, to) / speed;
 	ease_t ease             = EASE_LINEAR;
-	tween_to(
-	    ALLOC_INIT(tween_anim_t, {.target = &t->loc.x, .to = to.x, .duration = duration, .ease = ease, .tick = script_tween_tick, .done = script_tween_done}));
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.y, .to = to.y, .duration = duration, .ease = ease}));
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &t->loc.z, .to = to.z, .duration = duration, .ease = ease}));
+	script_tween(&t->loc.x, to.x, duration, ease, script_tween_tick, script_tween_done);
+	script_tween(&t->loc.y, to.y, duration, ease, NULL, NULL);
+	script_tween(&t->loc.z, to.z, duration, ease, NULL, NULL);
+	script_tween_keep_awake();
 }
 
 static void script_timer_done(void *fn) {
@@ -162,12 +192,13 @@ static void script_timer_done(void *fn) {
 
 void script_timer(f32 delay, void *fn) {
 	tween_timer(delay, script_timer_done, fn);
+	script_tween_keep_awake();
 }
 
 void *script_update_fn = NULL;
 void  script_on_update(void *_) {
-    iron_delay_idle_sleep();
-    minic_call_fn(script_update_fn, NULL, 0);
+	iron_delay_idle_sleep();
+	minic_call_fn(script_update_fn, NULL, 0);
 }
 void script_notify_on_update(void *fn) {
 	if (script_update_fn == NULL) {
@@ -178,11 +209,11 @@ void script_notify_on_update(void *fn) {
 
 void *script_next_frame_fn = NULL;
 void  script_on_next_frame(void *_) {
-    void *fn             = script_next_frame_fn;
-    script_next_frame_fn = NULL;
-    if (fn != NULL) {
-        minic_call_fn(fn, NULL, 0);
-    }
+	void *fn             = script_next_frame_fn;
+	script_next_frame_fn = NULL;
+	if (fn != NULL) {
+		minic_call_fn(fn, NULL, 0);
+	}
 }
 void script_notify_on_next_frame(void *fn) {
 	sys_notify_on_next_frame(script_on_next_frame, NULL);
@@ -203,8 +234,8 @@ void script_stop(void) {
 
 void *_ui_files_done;
 void  _ui_files_show_done(char *path) {
-    minic_val_t args[1] = {minic_val_ptr(path)};
-    minic_call_fn(_ui_files_done, args, 1);
+	minic_val_t args[1] = {minic_val_ptr(path)};
+	minic_call_fn(_ui_files_done, args, 1);
 }
 void ui_files_show2(char *filters, bool is_save, bool open_multiple, void *files_done) {
 	_ui_files_done = files_done;
@@ -1784,8 +1815,11 @@ i32 script_mesh_group_create(char *name) {
 		return 0;
 	}
 	nodes_mesh_init();
-	ui_node_canvas_t *c = mesh_group_canvas(string_copy(name));
-	any_array_push(g_project->_->mesh_groups, ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()}));
+	ui_node_canvas_t *c  = mesh_group_canvas(string_copy(name));
+	node_group_t     *ng = calloc(1, sizeof(node_group_t));
+	ng->canvas           = c;
+	ng->nodes            = ui_nodes_create();
+	any_array_push(g_project->_->mesh_groups, ng);
 	script_mesh_redraw();
 	return 1;
 }
@@ -2066,7 +2100,7 @@ void script_physics_set_shape(object_t *o, i32 shape) {
 		return;
 	}
 
-	bool dynamic = shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE;
+	bool dynamic = shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE || shape == PHYSICS_SHAPE_WIND || shape == PHYSICS_SHAPE_ATTRACTOR;
 	util_physics_set(o, shape, shape < 0 ? 0.0 : (dynamic ? 1.0 : 0.0));
 	g_project->mesh_physics_shapes = i32_array_create(0);
 }
@@ -2144,9 +2178,9 @@ static bool script_pick_hit(object_t *o, ray_t *ray, f32 margin, f32 *out_t) {
 
 	vec4_t scale = o->transform->scale;
 	vec4_t grow  = (vec4_t){scale.x != 0.0 ? margin / math_abs(scale.x) : 0.0, scale.y != 0.0 ? margin / math_abs(scale.y) : 0.0,
-                           scale.z != 0.0 ? margin / math_abs(scale.z) : 0.0, 0.0};
-	min = (vec4_t){min.x - grow.x, min.y - grow.y, min.z - grow.z, 0.0};
-	max = (vec4_t){max.x + grow.x, max.y + grow.y, max.z + grow.z, 0.0};
+	                        scale.z != 0.0 ? margin / math_abs(scale.z) : 0.0, 0.0};
+	min          = (vec4_t){min.x - grow.x, min.y - grow.y, min.z - grow.z, 0.0};
+	max          = (vec4_t){max.x + grow.x, max.y + grow.y, max.z + grow.z, 0.0};
 
 	mat4_t inv    = mat4_inv(o->transform->world);
 	vec4_t origin = vec4_apply_mat4((vec4_t){ray->origin.x, ray->origin.y, ray->origin.z, 1.0}, inv);
@@ -2525,7 +2559,7 @@ static void script_fade_in_done(void *_) {
 static void script_fade_out_done(void *_) {
 	script_set_stage(_script_fade_stage);
 	tween_reset();
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &_script_fade_opacity, .to = 0.0f, .duration = 1.0f, .ease = EASE_LINEAR, .done = script_fade_in_done}));
+	script_tween(&_script_fade_opacity, 0.0f, 1.0f, EASE_LINEAR, NULL, script_fade_in_done);
 }
 
 void script_fade_to_stage(char *stage) {
@@ -2538,7 +2572,7 @@ void script_fade_to_stage(char *stage) {
 	sys_notify_on_update(script_fade_draw, NULL);
 
 	// Fade to black, set the stage, then fade back in
-	tween_to(ALLOC_INIT(tween_anim_t, {.target = &_script_fade_opacity, .to = 1.0f, .duration = 1.0f, .ease = EASE_LINEAR, .done = script_fade_out_done}));
+	script_tween(&_script_fade_opacity, 1.0f, 1.0f, EASE_LINEAR, NULL, script_fade_out_done);
 }
 
 void script_timeline_resume(void) {
@@ -2700,7 +2734,7 @@ static void script_screenshot_capture(void *_) {
 		sys_notify_on_next_frame(script_screenshot_capture, NULL);
 		return;
 	}
-	_script_screenshot_target = gpu_create_render_target(iron_window_width(), iron_window_height(), GPU_TEXTURE_FORMAT_RGBA32);
+	_script_screenshot_target = gpu_create_render_target(iron_window_width(), iron_window_height(), GPU_TEXTURE_FORMAT_FRAMEBUFFER);
 	gpu_framebuffer_redirect  = _script_screenshot_target;
 	sys_notify_on_end_frame(script_screenshot_end_frame, NULL);
 }
@@ -2717,7 +2751,10 @@ void script_screenshot_queue(char *path, i32 frames, void (*done)(void)) {
 	if (_script_screenshot_queue == NULL) {
 		_script_screenshot_queue = any_array_create(0);
 	}
-	script_screenshot_request_t *r = ALLOC_INIT(script_screenshot_request_t, {.path = string_copy(path), .frames = frames, .done = done});
+	script_screenshot_request_t *r = calloc(1, sizeof(script_screenshot_request_t));
+	r->path                        = string_copy(path);
+	r->frames                      = frames;
+	r->done                        = done;
 	any_array_push(_script_screenshot_queue, r);
 	if (_script_screenshot_queue->length == 1) {
 		script_screenshot_next();
