@@ -345,15 +345,15 @@ void base_update(void *_) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
 				// Dropped onto a mesh of a multi mesh project, fill only that mesh
-				mesh_object_t *o           = base_drop_object();
-				i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask);
+				mesh_object_t *o         = base_drop_object();
+				i32            object_id = o != NULL ? o->paint_id : 0;
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_id);
 			}
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
 				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
-				                          -1);
+				                          0);
 			}
 
 			base_drag_swatch = NULL;

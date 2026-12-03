@@ -93,7 +93,7 @@ slot_layer_t          *layers_new_text_layer();
 void                   layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id);
 void                   layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id);
 void                   layers_create_image_mask(asset_t *asset);
-void                   layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask);
+void                   layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id);
 void                   layers_duplicate_layer(slot_layer_t *l);
 void                   layers_merge_down();
 slot_layer_t          *layers_merge_group(slot_layer_t *l);

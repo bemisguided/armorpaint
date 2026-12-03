@@ -1043,18 +1043,25 @@ void layers_create_color_layer_on_next_frame(void *_) {
 	}
 	history_new_layer();
 	l->uv_type = UV_TYPE_UVMAP;
-	slot_layer_coverage_from_filter(l);
+	if (_layers_object_id > 0) {
+		slot_layer_set_objects(l, &_layers_object_id, 1, false);
+		layers_update_paint_set();
+		make_material_parse_mesh_material();
+	}
+	else {
+		slot_layer_coverage_from_filter(l);
+	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-// object_mask -1 keeps the layer filter
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+// object_id (paint id) 0 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id) {
 	_layers_base_color  = base_color;
 	_layers_occlusion   = occlusion;
 	_layers_roughness   = roughness;
 	_layers_metallic    = metallic;
 	_layers_position    = position;
-	_layers_object_mask = object_mask;
+	_layers_object_id   = object_id;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
