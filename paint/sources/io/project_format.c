@@ -5,14 +5,14 @@
 //
 // Version: manifest_version_project is "99" (defined in globals.h, it has to exist before every unity included file).
 // Upstream compares versions by exact string and has converters for 0..22 only, so "99" files cleanly fail to load there.
-// Upstream "23" files load through import_arm_from_version_23 below, older ones chain into it from import_legacy.c.
+// Upstream "24" files load through import_arm_from_version_24 below, older ones chain into it from import_legacy.c.
 // Projects decode by field position (armpack), so these types.h fields must stay in the order written here:
 // - project_t: metas, next_object_id, mesh_ids, udim_tiles, mesh_tiles, tile_res_x, tile_res_y (after mesh_groups, before _)
 // - meta_t:    category, index, tags, bool_keys, bool_values, i32_keys, i32_values, i32_array_keys,
 //              i32_array_values (the entry maps of metas, every field written in this order)
 // layer_data_t has the upstream layout, its object_mask is written as 0 (layer coverage is in metas).
-// project_t atlas_objects / atlas_names of upstream "23" are only read to convert atlas group object masks (Export > Atlases was removed).
-// Upstream "23" name based udim projects (objects X.1001, ...) get udim_tiles / mesh_tiles from the names, see project_format_migrate_udim_names.
+// project_t atlas_objects / atlas_names of upstream "24" are only read to convert atlas group object masks (Export > Atlases was removed).
+// Upstream "24" name based udim projects (objects X.1001, ...) get udim_tiles / mesh_tiles from the names, see project_format_migrate_udim_names.
 // History steps are not saved.
 // Metadata (meta_t, see util_meta.c): one list of sparse entries, one per item that has metadata. category says which list
 // the item is in, index its position there when the project was saved: layers (META_CATEGORY_LAYER) by their position in layer_datas,
@@ -92,8 +92,8 @@ void project_format_encode_project(project_t *raw) {
 	armpack_encode_i32(raw->tile_res_y);
 }
 
-i32 project_format_encode_size(project_t *raw) {
-	i32 size = 64;
+size_t project_format_encode_size(project_t *raw) {
+	size_t size = 64;
 	for (i32 i = 0; raw->metas != NULL && i < raw->metas->length; ++i) {
 		meta_t *m = raw->metas->buffer[i];
 		size += 256;
@@ -339,7 +339,7 @@ void project_format_load_tiles(project_t *raw, i32 layer_res) {
 	base_res   = config_get_texture_res_pos(res);
 }
 
-// Upstream "23" object masks (layer_data_t.object_mask of the old format):
+// Upstream "24" object masks (layer_data_t.object_mask of the old format):
 // 0 every object, 1..N paint object mask - 1 (N paint objects in file order, their ids become 1..N),
 // N + 1 + k the k-th used atlas group of Export > Atlases (see project_format_atlas_ids).
 // Upstream only applied a mask on paint layers, masks and filters used their parent layer's and groups ignored theirs,
@@ -414,7 +414,7 @@ static void project_format_convert_object_mask(any_map_t *old, project_t *projec
 	array_delete(ids);
 }
 
-// Upstream "23" name based udim projects: the udim import split a mesh into one object per tile, named X.1001, X.1002, ...
+// Upstream "24" name based udim projects: the udim import split a mesh into one object per tile, named X.1001, X.1002, ...
 // Upstream (22097dfdd util_mesh.c _util_mesh_udim_build_tiles / util_mesh_udim_slot) laid the atlas out from those names:
 // slots are the sorted distinct ids (at most 64, extra tiles shared slot 63), the stride is ceil(sqrt(count)) and objects
 // without a tile name were drawn in slot 0. A layer was read tile-local, a whole tile at the atlas size, when the object mask
@@ -576,9 +576,9 @@ void project_format_load_tile_layers(project_t *raw) {
 	project_format_reset_tile_layers();
 }
 
-// Upstream "23": layer object masks and atlas groups become object id sets in metas, every layer covers all tiles.
+// Upstream "24": layer object masks and atlas groups become object id sets in metas, every layer covers all tiles.
 // Name based udim projects get tile data from their object names (project_format_migrate_udim_names).
-project_t *import_arm_from_version_23(any_map_t *old) {
+project_t *import_arm_from_version_24(any_map_t *old) {
 	project_format_reset_tile_layers();
 	project_t *project = import_arm_from_map_to_arm(old);
 	project_format_set_defaults(project);

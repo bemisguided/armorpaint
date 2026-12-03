@@ -120,10 +120,6 @@ void render_path_paint_init() {
 
 	render_path_load_shader("Scene/copy_mrt3_pass/copy_mrt3_pass");
 	render_path_load_shader("Scene/copy_mrt3_pass/copy_mrt3RGBA64_pass");
-	render_path_load_shader("Scene/copy_mrt3_pass/copy_mrt3RGBA128_pass");
-	render_path_load_shader("Scene/dilate_pass/dilate_pass");
-	render_path_load_shader("Scene/dilate_pass/dilateRGBA64_pass");
-	render_path_load_shader("Scene/dilate_pass/dilateRGBA128_pass");
 }
 
 void render_path_paint_draw_fullscreen_triangle() {
@@ -175,6 +171,111 @@ static void render_path_paint_draw_object(mesh_object_t *o) {
 	render_path_paint_mirror_end(o, scale);
 }
 
+static bool render_path_paint_aabb_in_brush(mat4_t world, f32 x0, f32 y0, f32 z0, f32 x1, f32 y1, f32 z1, f32 bx0, f32 by0, f32 bx1, f32 by1, f32 r) {
+	f32    cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, cz = (z0 + z1) * 0.5f;
+	f32    hx = (x1 - x0) * 0.5f, hy = (y1 - y0) * 0.5f, hz = (z1 - z0) * 0.5f;
+	f32    wcx   = world.m[0] * cx + world.m[4] * cy + world.m[8] * cz + world.m[12];
+	f32    wcy   = world.m[1] * cx + world.m[5] * cy + world.m[9] * cz + world.m[13];
+	f32    wcz   = world.m[2] * cx + world.m[6] * cy + world.m[10] * cz + world.m[14];
+	f32    whx   = fabsf(world.m[0]) * hx + fabsf(world.m[4]) * hy + fabsf(world.m[8]) * hz + r;
+	f32    why   = fabsf(world.m[1]) * hx + fabsf(world.m[5]) * hy + fabsf(world.m[9]) * hz + r;
+	f32    whz   = fabsf(world.m[2]) * hx + fabsf(world.m[6]) * hy + fabsf(world.m[10]) * hz + r;
+	f32    ex[2] = {wcx - whx, wcx + whx};
+	f32    ey[2] = {wcy - why, wcy + why};
+	f32    ez[2] = {wcz - whz, wcz + whz};
+	f32    sx0 = 1e30f, sy0 = 1e30f, sx1 = -1e30f, sy1 = -1e30f;
+	mat4_t vp = scene_camera->vp;
+	for (i32 i = 0; i < 8; ++i) {
+		f32 x = ex[i & 1], y = ey[(i >> 1) & 1], z = ez[(i >> 2) & 1];
+		f32 cw = vp.m[3] * x + vp.m[7] * y + vp.m[11] * z + vp.m[15];
+		if (cw <= 0.001f) {
+			return true;
+		}
+		f32 inv_w = 0.5f / cw;
+		f32 sx    = (vp.m[0] * x + vp.m[4] * y + vp.m[8] * z + vp.m[12]) * inv_w + 0.5f;
+		f32 sy    = -(vp.m[1] * x + vp.m[5] * y + vp.m[9] * z + vp.m[13]) * inv_w + 0.5f;
+		if (sx < sx0)
+			sx0 = sx;
+		if (sy < sy0)
+			sy0 = sy;
+		if (sx > sx1)
+			sx1 = sx;
+		if (sy > sy1)
+			sy1 = sy;
+	}
+	return sx1 >= bx0 && sx0 <= bx1 && sy1 >= by0 && sy0 <= by1;
+}
+
+static void render_path_paint_draw_object_culled(mesh_object_t *o) {
+	mesh_data_t *data = o->data;
+	if (data->_->skin_blob != NULL || data->index_array == NULL || data->index_array->length < MESH_CHUNK_INDICES * 2) {
+		render_path_paint_draw_object(o);
+		return;
+	}
+	mesh_data_ensure_chunks(data);
+	i32 num_chunks = data->_->chunk_count;
+	if (num_chunks <= 0 || data->_->chunk_bounds == NULL) {
+		render_path_paint_draw_object(o);
+		return;
+	}
+
+	transform_t *t = o->base->transform;
+	transform_update(t);
+	f32 bx0 = fminf(g_context->paint_vec.x, g_context->last_paint_vec_x);
+	f32 bx1 = fmaxf(g_context->paint_vec.x, g_context->last_paint_vec_x);
+	f32 by0 = fminf(g_context->paint_vec.y, g_context->last_paint_vec_y);
+	f32 by1 = fmaxf(g_context->paint_vec.y, g_context->last_paint_vec_y);
+	f32 r   = uniforms_ext_f32_link(NULL, NULL, "_brush_radius") * 1.05f + 0.001f;
+	f32 f   = data->scale_pos / 32767.0f;
+
+	static int *starts = NULL;
+	static int *counts = NULL;
+	static i32  cap    = 0;
+	if (num_chunks > cap) {
+		starts = realloc(starts, (size_t)num_chunks * sizeof(int));
+		counts = realloc(counts, (size_t)num_chunks * sizeof(int));
+		cap    = num_chunks;
+	}
+
+	i32        ind_len     = data->index_array->length;
+	const i16 *bounds      = data->_->chunk_bounds;
+	i32        range_count = 0;
+	for (i32 c = 0; c < num_chunks; ++c) {
+		const i16 *b = bounds + (size_t)c * 6;
+		if (render_path_paint_aabb_in_brush(t->world, b[0] * f, b[1] * f, b[2] * f, b[3] * f, b[4] * f, b[5] * f, bx0, by0, bx1, by1, r)) {
+			i32 s   = c * MESH_CHUNK_INDICES;
+			i32 len = ind_len - s;
+			if (len > MESH_CHUNK_INDICES) {
+				len = MESH_CHUNK_INDICES;
+			}
+			if (range_count > 0 && starts[range_count - 1] + counts[range_count - 1] == s) {
+				counts[range_count - 1] += len;
+			}
+			else {
+				starts[range_count] = s;
+				counts[range_count] = len;
+				range_count++;
+			}
+		}
+	}
+
+	if (range_count == 0) {
+		return;
+	}
+
+	uniforms_pos_unpack = data->scale_pos;
+	uniforms_tex_unpack = data->scale_tex;
+	if (make_material_paint_scon->_->pipe != _mesh_object_last_pipeline) {
+		gpu_set_pipeline(make_material_paint_scon->_->pipe);
+		_mesh_object_last_pipeline = make_material_paint_scon->_->pipe;
+	}
+	uniforms_set_context_consts(make_material_paint_scon, _render_path_bind_params);
+	uniforms_set_obj_consts(make_material_paint_scon, o->base);
+	gpu_set_vertex_buffer(data->_->vertex_buffer);
+	gpu_set_index_buffer(data->_->index_buffer);
+	gpu_draw_indexed(starts, counts, range_count);
+}
+
 // Texture space, the whole mesh is drawn wherever the camera looks
 void render_path_paint_draw_target() {
 	mesh_object_t *o = render_path_paint_target();
@@ -188,6 +289,14 @@ void render_path_paint_draw_target() {
 					render_path_paint_draw_object(p);
 				}
 			}
+		}
+		else if (!render_path_paint_mirrored() && !g_context->paint2d && !g_context->xray && !context_is_brush_camera_align() && !context_is_pixel_snap() &&
+		         !g_context->material_preview && !gpu_vertex_textures && !util_udim_active() && g_context->layer->fill_material == NULL &&
+		         !slot_layer_is_path(g_context->layer) &&
+		         (g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
+		          g_context->tool == TOOL_TYPE_BLUR) &&
+		         g_context->last_paint_vec_x >= 0.0f && g_context->last_paint_vec_y >= 0.0f) {
+			render_path_paint_draw_object_culled(o);
 		}
 		else {
 			render_path_paint_draw_object(o);
@@ -221,11 +330,11 @@ static void render_path_paint_pick_fill_submesh() {
 
 // Mesh fill, only the clicked paint object is drawn, submesh fill only its clicked connected part
 static void render_path_paint_draw_fill_object() {
-	mesh_object_t *o       = render_path_paint_fill_object;
-	mesh_object_t *target  = render_path_paint_target();
-	bool           merged  = target != NULL && target == g_context->merged_object;
-	bool           painted = o != NULL && (merged || o == target) && array_index_of(g_project->_->paint_objects, o) >= 0 && layer_covers_object(g_context->layer, o);
-	bool           submesh = g_context->fill_type == FILL_TYPE_SUBMESH;
+	mesh_object_t *o      = render_path_paint_fill_object;
+	mesh_object_t *target = render_path_paint_target();
+	bool           merged = target != NULL && target == g_context->merged_object;
+	bool painted = o != NULL && (merged || o == target) && array_index_of(g_project->_->paint_objects, o) >= 0 && layer_covers_object(g_context->layer, o);
+	bool submesh = g_context->fill_type == FILL_TYPE_SUBMESH;
 	if (submesh && render_path_paint_fill_indices == NULL) {
 		painted = false;
 	}
@@ -312,7 +421,7 @@ static void render_path_paint_ref_snapshot(i32 tid, bool is_mask) {
 		render_path_draw_shader("Scene/copy_pass/copy_pass");
 		return;
 	}
-	char *format = base_bits == TEXTURE_BITS_BITS8 ? "RGBA32" : base_bits == TEXTURE_BITS_BITS16 ? "RGBA64" : "RGBA128";
+	char *format = base_bits == TEXTURE_BITS_BITS8 ? "RGBA32" : "RGBA64";
 	render_path_paint_ref_target("texpaint_ref", format);
 	render_path_paint_ref_target("texpaint_nor_ref", format);
 	render_path_paint_ref_target("texpaint_pack_ref", format);
@@ -326,14 +435,14 @@ static void render_path_paint_ref_snapshot(i32 tid, bool is_mask) {
 	render_path_bind_target(string_tmp("texpaint%d", tid), "tex0");
 	render_path_bind_target(string_tmp("texpaint_nor%d", tid), "tex1");
 	render_path_bind_target(string_tmp("texpaint_pack%d", tid), "tex2");
-	char *pipe = string_equals(format, "RGBA32") ? "copy_mrt3_pass" : string_equals(format, "RGBA64") ? "copy_mrt3RGBA64_pass" : "copy_mrt3RGBA128_pass";
+	char *pipe = string_equals(format, "RGBA32") ? "copy_mrt3_pass" : "copy_mrt3RGBA64_pass";
 	render_path_draw_shader(string_tmp("Scene/copy_mrt3_pass/%s", pipe));
 }
 
 // Clone source for the visible layers mode
 static void render_path_paint_clone_snapshot() {
 	layers_flatten(false, NULL);
-	char *format = base_bits == TEXTURE_BITS_BITS8 ? "RGBA32" : base_bits == TEXTURE_BITS_BITS16 ? "RGBA64" : "RGBA128";
+	char *format = base_bits == TEXTURE_BITS_BITS8 ? "RGBA32" : "RGBA64";
 	render_path_paint_ref_target("texpaint_ref", format);
 	render_path_paint_ref_target("texpaint_nor_ref", format);
 	render_path_paint_ref_target("texpaint_pack_ref", format);
@@ -347,7 +456,7 @@ static void render_path_paint_clone_snapshot() {
 	render_path_bind_target("expa", "tex0");
 	render_path_bind_target("expb", "tex1");
 	render_path_bind_target("expc", "tex2");
-	char *pipe = string_equals(format, "RGBA32") ? "copy_mrt3_pass" : string_equals(format, "RGBA64") ? "copy_mrt3RGBA64_pass" : "copy_mrt3RGBA128_pass";
+	char *pipe = string_equals(format, "RGBA32") ? "copy_mrt3_pass" : "copy_mrt3RGBA64_pass";
 	render_path_draw_shader(string_tmp("Scene/copy_mrt3_pass/%s", pipe));
 }
 
@@ -386,11 +495,7 @@ static mesh_object_t *render_path_paint_pick_object() {
 	render_target_t *rt    = any_map_get(render_path_render_targets, "texpaint_picker");
 	buffer_t        *pixel = gpu_get_texture_pixels(rt->_image);
 	if (buffer_get_u8(pixel, 3) > 0) {
-#ifdef IRON_BGRA
-		i32 r_byte = buffer_get_u8(pixel, 2);
-#else
 		i32 r_byte = buffer_get_u8(pixel, 0);
-#endif
 		i32 g_byte = buffer_get_u8(pixel, 1);
 		i32 index  = r_byte + g_byte * 256 - 1;
 		if (index >= 0 && index < g_project->_->paint_objects->length) {
@@ -422,20 +527,11 @@ void render_path_paint_commands_paint(bool dilation) {
 		render_path_set_target("texpaint_colorid", NULL, NULL, GPU_CLEAR_COLOR, 0xff000000, 0.0);
 		render_path_bind_target("gbuffer2", "gbuffer2");
 		render_path_paint_draw_fullscreen_triangle();
-		render_target_t *rt = any_map_get(render_path_render_targets, "texpaint_colorid");
-		buffer_t        *a  = gpu_get_texture_pixels(rt->_image);
-#ifdef IRON_BGRA
-		i32 i0 = 2;
-		i32 i1 = 1;
-		i32 i2 = 0;
-#else
-		i32 i0 = 0;
-		i32 i1 = 1;
-		i32 i2 = 2;
-#endif
-		g_context->colorid_picked_color = color_set_rb(g_context->colorid_picked_color, buffer_get_u8(a, i0));
-		g_context->colorid_picked_color = color_set_gb(g_context->colorid_picked_color, buffer_get_u8(a, i1));
-		g_context->colorid_picked_color = color_set_bb(g_context->colorid_picked_color, buffer_get_u8(a, i2));
+		render_target_t *rt             = any_map_get(render_path_render_targets, "texpaint_colorid");
+		buffer_t        *a              = gpu_get_texture_pixels(rt->_image);
+		g_context->colorid_picked_color = color_set_rb(g_context->colorid_picked_color, buffer_get_u8(a, 0));
+		g_context->colorid_picked_color = color_set_gb(g_context->colorid_picked_color, buffer_get_u8(a, 1));
+		g_context->colorid_picked_color = color_set_bb(g_context->colorid_picked_color, buffer_get_u8(a, 2));
 		ui_header_handle->redraws       = 2;
 		ui_toolbar_handle->redraws      = 1;
 	}
@@ -523,36 +619,26 @@ void render_path_paint_commands_paint(bool dilation) {
 				g_context->color_picker_callback(g_context->picked_color);
 			}
 
-// Picked surface values
-#ifdef IRON_BGRA
-			i32 i0 = 2;
-			i32 i1 = 1;
-			i32 i2 = 0;
-#else
-			i32 i0 = 0;
-			i32 i1 = 1;
-			i32 i2 = 2;
-#endif
-			i32 i3                           = 3;
-			g_context->picked_color->base    = color_set_rb(g_context->picked_color->base, buffer_get_u8(a, i0));
-			g_context->picked_color->base    = color_set_gb(g_context->picked_color->base, buffer_get_u8(a, i1));
-			g_context->picked_color->base    = color_set_bb(g_context->picked_color->base, buffer_get_u8(a, i2));
-			g_context->picked_color->opacity = buffer_get_u8(a, i3) / 255.0;
-			g_context->uvx_picked            = buffer_get_u8(d, i0) / 255.0;
-			g_context->uvy_picked            = buffer_get_u8(d, i1) / 255.0;
+			// Picked surface values
+			g_context->picked_color->base    = color_set_rb(g_context->picked_color->base, buffer_get_u8(a, 0));
+			g_context->picked_color->base    = color_set_gb(g_context->picked_color->base, buffer_get_u8(a, 1));
+			g_context->picked_color->base    = color_set_bb(g_context->picked_color->base, buffer_get_u8(a, 2));
+			g_context->picked_color->opacity = buffer_get_u8(a, 3) / 255.0;
+			g_context->uvx_picked            = buffer_get_u8(d, 0) / 255.0;
+			g_context->uvy_picked            = buffer_get_u8(d, 1) / 255.0;
 
 			if (!is_mask) {
 				render_target_t *texpaint_nor_picker  = any_map_get(render_path_render_targets, "texpaint_nor_picker");
 				render_target_t *texpaint_pack_picker = any_map_get(render_path_render_targets, "texpaint_pack_picker");
 				buffer_t        *b                    = gpu_get_texture_pixels(texpaint_nor_picker->_image);
 				buffer_t        *c                    = gpu_get_texture_pixels(texpaint_pack_picker->_image);
-				g_context->picked_color->normal       = color_set_rb(g_context->picked_color->normal, buffer_get_u8(b, i0));
-				g_context->picked_color->normal       = color_set_gb(g_context->picked_color->normal, buffer_get_u8(b, i1));
-				g_context->picked_color->normal       = color_set_bb(g_context->picked_color->normal, buffer_get_u8(b, i2));
-				g_context->picked_color->occlusion    = buffer_get_u8(c, i0) / 255.0;
-				g_context->picked_color->roughness    = buffer_get_u8(c, i1) / 255.0;
-				g_context->picked_color->metallic     = buffer_get_u8(c, i2) / 255.0;
-				g_context->picked_color->height       = buffer_get_u8(c, i3) / 255.0;
+				g_context->picked_color->normal       = color_set_rb(g_context->picked_color->normal, buffer_get_u8(b, 0));
+				g_context->picked_color->normal       = color_set_gb(g_context->picked_color->normal, buffer_get_u8(b, 1));
+				g_context->picked_color->normal       = color_set_bb(g_context->picked_color->normal, buffer_get_u8(b, 2));
+				g_context->picked_color->occlusion    = buffer_get_u8(c, 0) / 255.0;
+				g_context->picked_color->roughness    = buffer_get_u8(c, 1) / 255.0;
+				g_context->picked_color->metallic     = buffer_get_u8(c, 2) / 255.0;
+				g_context->picked_color->height       = buffer_get_u8(c, 3) / 255.0;
 
 				// Pick material
 				if (g_context->color_picker_callback == NULL) {
@@ -1015,8 +1101,8 @@ bool render_path_paint_paint_enabled() {
 		return false;
 	}
 
-	bool fill_layer = g_context->layer->fill_material != NULL && g_context->tool != TOOL_TYPE_PICKER && g_context->tool != TOOL_TYPE_MATERIAL &&
-	                  g_context->tool != TOOL_TYPE_COLORID;
+	bool fill_layer  = g_context->layer->fill_material != NULL && g_context->tool != TOOL_TYPE_PICKER && g_context->tool != TOOL_TYPE_MATERIAL &&
+	                   g_context->tool != TOOL_TYPE_COLORID;
 	bool group_layer = slot_layer_is_group(g_context->layer);
 
 	// Skip paint if material references this layer and wants to paint into it at the same time
@@ -1087,7 +1173,7 @@ void render_path_paint_begin() {
 		return;
 	}
 
-	if (!render_path_paint_dilated) {
+	if (!render_path_paint_dilated && g_context->pdirty <= 0) {
 		render_path_paint_dilate(false, true);
 		render_path_paint_dilated = true;
 	}
@@ -1398,18 +1484,18 @@ void render_path_paint_set_plane_mesh() {
 		        27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53,
 		    },
 		    54);
-		mesh_data_t *raw =
-		    ALLOC_INIT(mesh_data_t, {.name          = ".PlaneTiled",
-		                             .vertex_arrays = any_array_create_from_raw(
-		                                 (void *[]){
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "pos", .values = i16_array_create_from_array(posa), .data = "short4norm"}),
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "nor", .values = i16_array_create_from_array(nora), .data = "short2norm"}),
-		                                     ALLOC_INIT(vertex_array_t, {.attrib = "tex", .values = i16_array_create_from_array(texa), .data = "short2norm"}),
-		                                 },
-		                                 3),
-		                             .index_array = u32_array_create_from_array(inda),
-		                             .scale_pos   = 1.5,
-		                             .scale_tex   = 1.0});
+		mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+		raw->name          = ".PlaneTiled";
+		raw->vertex_arrays = any_array_create_from_raw(
+		    (void *[]){
+		        vertex_array_create("pos", "short4norm", i16_array_create_from_array(posa)),
+		        vertex_array_create("nor", "short2norm", i16_array_create_from_array(nora)),
+		        vertex_array_create("tex", "short2norm", i16_array_create_from_array(texa)),
+		    },
+		    3);
+		raw->index_array        = u32_array_create_from_array(inda);
+		raw->scale_pos          = 1.5;
+		raw->scale_tex          = 1.0;
 		mesh_data_t   *md       = mesh_data_create(raw);
 		mesh_object_t *mo       = scene_get_child(".Plane")->ext;
 		shader_data_t *material = mo->material;
@@ -1484,37 +1570,119 @@ void render_path_paint_unbind_layers() {
 	}
 }
 
+static gpu_compute_pipeline_t render_path_paint_dilate_index_pipe;
+static gpu_compute_pipeline_t render_path_paint_dilate_pipes[2]; // Indexed by the layer format
+static gpu_compute_pipeline_t render_path_paint_dilate_copy_pipes[2];
+static bool                   render_path_paint_dilate_ready         = false;
+static bool                   render_path_paint_dilate_loaded[2]     = {false, false}; // Per layer format
+static gpu_texture_t         *render_path_paint_dilate_index         = NULL;
+static i32                    render_path_paint_dilate_index_version = -1;
+static i32                    render_path_paint_dilate_index_radius  = -1;
+static gpu_texture_t         *render_path_paint_dilate_temp          = NULL; // For masks in 16 bit projects
+
+static void render_path_paint_dilate_load_pipeline(gpu_compute_pipeline_t *pipe, char *name) {
+	char     *file   = string_tmp("%s%s", name, sys_shader_ext());
+	buffer_t *shader = data_get_blob(file);
+	if (shader == NULL || !gpu_compute_pipeline_init(pipe, shader->buffer, shader->length)) {
+		iron_error("Could not load compute shader %s", file);
+	}
+}
+
+static void render_path_paint_dilate_load(gpu_texture_format_t format) {
+	if (!render_path_paint_dilate_loaded[format]) {
+		char *formats[] = {"rgba32", "rgba64"};
+		render_path_paint_dilate_load_pipeline(&render_path_paint_dilate_pipes[format], string_tmp("dilate_%s", formats[format]));
+		render_path_paint_dilate_load_pipeline(&render_path_paint_dilate_copy_pipes[format], string_tmp("dilate_copy_%s", formats[format]));
+		render_path_paint_dilate_loaded[format] = true;
+	}
+}
+
+void render_path_paint_dilate_init() {
+	render_path_paint_dilate_load_pipeline(&render_path_paint_dilate_index_pipe, "dilate_index");
+	render_path_paint_dilate_load(g_context->layer->texpaint->format);
+	render_path_paint_dilate_ready = true;
+}
+
+static void render_path_paint_dilate_update_index() {
+	gpu_texture_t *map = util_uv_dilatemap;
+	if (render_path_paint_dilate_index != NULL &&
+	    (render_path_paint_dilate_index->width != map->width || render_path_paint_dilate_index->height != map->height)) {
+		gpu_delete_texture(render_path_paint_dilate_index);
+		render_path_paint_dilate_index = NULL;
+	}
+	if (render_path_paint_dilate_index == NULL) {
+		render_path_paint_dilate_index         = gpu_create_render_target(map->width, map->height, GPU_TEXTURE_FORMAT_R32);
+		render_path_paint_dilate_index_version = -1;
+	}
+	if (render_path_paint_dilate_index_version == util_uv_dilatemap_version && render_path_paint_dilate_index_radius == g_config->dilate_radius) {
+		return;
+	}
+	render_path_paint_dilate_index_version = util_uv_dilatemap_version;
+	render_path_paint_dilate_index_radius  = g_config->dilate_radius;
+
+	f32 params[4] = {(f32)g_config->dilate_radius, 0.0, 0.0, 0.0};
+	gpu_compute_set_pipeline(&render_path_paint_dilate_index_pipe);
+	gpu_compute_set_texture(0, render_path_paint_dilate_index);
+	gpu_compute_set_texture(1, map);
+	gpu_compute_set_constants(params, sizeof(params));
+	gpu_compute_dispatch(map->width, map->height);
+}
+
+static gpu_texture_t *render_path_paint_dilate_get_temp(gpu_texture_t *t) {
+	gpu_texture_t *temp = ((render_target_t *)any_map_get(render_path_render_targets, "temptex0"))->_image;
+	if (temp->format == t->format) {
+		return temp;
+	}
+	if (render_path_paint_dilate_temp != NULL && (render_path_paint_dilate_temp->width != t->width || render_path_paint_dilate_temp->height != t->height ||
+	                                              render_path_paint_dilate_temp->format != t->format)) {
+		gpu_delete_texture(render_path_paint_dilate_temp);
+		render_path_paint_dilate_temp = NULL;
+	}
+	if (render_path_paint_dilate_temp == NULL) {
+		render_path_paint_dilate_temp = gpu_create_render_target(t->width, t->height, t->format);
+	}
+	return render_path_paint_dilate_temp;
+}
+
+static void render_path_paint_dilate_compute(char *target) {
+	gpu_texture_t       *t      = ((render_target_t *)any_map_get(render_path_render_targets, target))->_image;
+	gpu_texture_t       *temp   = render_path_paint_dilate_get_temp(t);
+	gpu_texture_format_t format = t->format;
+	render_path_paint_dilate_load(format);
+
+	gpu_compute_set_pipeline(&render_path_paint_dilate_pipes[format]);
+	gpu_compute_set_texture(0, temp);
+	gpu_compute_set_texture(1, t);
+	gpu_compute_set_texture(2, render_path_paint_dilate_index);
+	gpu_compute_dispatch(t->width, t->height);
+
+	gpu_compute_set_pipeline(&render_path_paint_dilate_copy_pipes[format]);
+	gpu_compute_set_texture(0, t);
+	gpu_compute_set_texture(1, render_path_paint_dilate_index);
+	gpu_compute_set_texture(2, temp);
+	gpu_compute_dispatch(t->width, t->height);
+}
+
 void render_path_paint_dilate(bool base, bool nor_pack) {
 	if (g_config->dilate_radius > 0 && !g_context->paint2d) {
 		util_uv_cache_dilate_map();
 		layers_make_temp_img();
 		i32 tid = g_context->layer->id;
 
-		char *format      = base_bits == TEXTURE_BITS_BITS8 ? "RGBA32" : base_bits == TEXTURE_BITS_BITS16 ? "RGBA64" : "RGBA128";
-		char *copy_pass   = string_equals(format, "RGBA64") ? "copyRGBA64_pass" : string_equals(format, "RGBA128") ? "copyRGBA128_pass" : "copy_pass";
-		char *dilate_pass = string_equals(format, "RGBA64") ? "dilateRGBA64_pass" : string_equals(format, "RGBA128") ? "dilateRGBA128_pass" : "dilate_pass";
-
+		// Compute runs between render passes
+		if (_render_path_current_image != NULL) {
+			render_path_end();
+		}
+		if (gpu_in_use || !render_path_paint_dilate_ready) {
+			return;
+		}
+		render_path_paint_dilate_update_index();
 		if (base) {
-			render_path_set_target("temptex0", NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target(string_tmp("texpaint%d", tid), "tex");
-			render_path_draw_shader(string_tmp("Scene/copy_pass/%s", copy_pass));
-			render_path_set_target(string_tmp("texpaint%d", tid), NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target("temptex0", "tex");
-			render_path_draw_shader(string_tmp("Scene/dilate_pass/%s", dilate_pass));
+			render_path_paint_dilate_compute(string_tmp("texpaint%d", tid));
 		}
 		if (nor_pack && !slot_layer_is_mask(g_context->layer)) {
-			render_path_set_target("temptex0", NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target(string_tmp("texpaint_nor%d", tid), "tex");
-			render_path_draw_shader(string_tmp("Scene/copy_pass/%s", copy_pass));
-			render_path_set_target(string_tmp("texpaint_nor%d", tid), NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target("temptex0", "tex");
-			render_path_draw_shader(string_tmp("Scene/dilate_pass/%s", dilate_pass));
-			render_path_set_target("temptex0", NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target(string_tmp("texpaint_pack%d", tid), "tex");
-			render_path_draw_shader(string_tmp("Scene/copy_pass/%s", copy_pass));
-			render_path_set_target(string_tmp("texpaint_pack%d", tid), NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-			render_path_bind_target("temptex0", "tex");
-			render_path_draw_shader(string_tmp("Scene/dilate_pass/%s", dilate_pass));
+			render_path_paint_dilate_compute(string_tmp("texpaint_nor%d", tid));
+			render_path_paint_dilate_compute(string_tmp("texpaint_pack%d", tid));
 		}
 	}
 }
