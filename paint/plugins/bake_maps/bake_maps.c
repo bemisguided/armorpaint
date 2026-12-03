@@ -2329,7 +2329,7 @@ static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
 
 // Writes RGBA8 pixels as png, then adds the file to the project
 // textures or reloads the texture when it is already there
-static void bake_maps_write_file(char *file, u8 *out, i32 w, i32 h) {
+static void bake_maps_write_file(char *file, u8 *out, i32 w, i32 h, bool tiles) {
 	buffer_t pixels = {.buffer = out, .length = w * h * 4};
 	iron_write_png(file, &pixels, w, h, 0);
 	if (tiles) {
@@ -2374,7 +2374,7 @@ static minic_val_t bake_maps_save(minic_val_t *a, int n) {
 		i32 count = bake_rays_imin(bake_rays_outs_count, bake_rays_pair_count);
 		for (i32 k = 0; k < count; ++k) {
 			char *file = string("%s%s%s", folder, PATH_SEP, bake_rays_pair_file(k, suffix));
-			bake_maps_write_file(file, bake_rays_outs[k], bake_rays_w, bake_rays_h);
+			bake_maps_write_file(file, bake_rays_outs[k], bake_rays_w, bake_rays_h, false);
 		}
 		return minic_val_int(count > 0);
 	}
@@ -2385,7 +2385,7 @@ static minic_val_t bake_maps_save(minic_val_t *a, int n) {
 	i32   w    = bake_maps_gpu_last ? bake_maps_gpu_w : bake_rays_w;
 	i32   h    = bake_maps_gpu_last ? bake_maps_gpu_h : bake_rays_h;
 	char *file = string("%s%s%s", folder, PATH_SEP, file_name);
-	bake_maps_write_file(file, out, w, h);
+	bake_maps_write_file(file, out, w, h, bake_maps_gpu_last);
 	return minic_val_int(1);
 }
 
@@ -3208,7 +3208,7 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	}
 	if (count == 0) {
 		free(isl); // The stroke missed this map, it is left as it is
-		stbi_image_free(px);
+		free(px);
 		return minic_val_int(0);
 	}
 	i32 *todo = malloc(sizeof(i32) * bake_rays_imax(count, 1));
