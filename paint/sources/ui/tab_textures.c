@@ -44,6 +44,11 @@ void tab_textures_draw_export_on_next_frame2(void *_) {
 		else {
 			iron_write_png(file, pixels, target->width, target->height, 0);
 		}
+		buffer_t *pixels = gpu_get_texture_pixels(target);
+		buffer_t *b      = export_exr_run(target->width, target->height, pixels, 1, 0);
+		iron_file_save_bytes(string("%s%s%s", path, PATH_SEP, f), b, b->length);
+		array_free(b);
+		free(b);
 		gpu_delete_texture(target);
 	}
 }

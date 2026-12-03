@@ -6,7 +6,7 @@
 #include <iron.h>
 
 char *manifest_title           = "ArmorPaint";
-char *manifest_version         = "1.1";
+char *manifest_version         = "1.2alpha";
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
 char *manifest_version_config  = "4";
 char *manifest_url             = "https://armorpaint.org";
@@ -45,16 +45,12 @@ string_array_t  *box_export_channels;
 string_array_t  *box_export_color_spaces;
 i32              box_export_player_target;
 gpu_pipeline_t  *pipes_copy;
+gpu_pipeline_t  *pipes_copy_fb;
 gpu_pipeline_t  *pipes_copy8;
 gpu_pipeline_t  *pipes_copy64;
 gpu_pipeline_t  *pipes_copy128;
 gpu_pipeline_t  *pipes_copy_bgra;
 gpu_pipeline_t  *pipes_copy_rgb = NULL;
-gpu_pipeline_t  *pipes_merge    = NULL;
-gpu_pipeline_t  *pipes_merge_r  = NULL;
-gpu_pipeline_t  *pipes_merge_g  = NULL;
-gpu_pipeline_t  *pipes_merge_b  = NULL;
-gpu_pipeline_t  *pipes_merge_a  = NULL;
 gpu_pipeline_t  *pipes_merge_mask;
 gpu_pipeline_t  *pipes_invert_mask;
 gpu_pipeline_t  *pipes_apply_mask;
@@ -203,6 +199,7 @@ f32                       render_path_base_bloom_sample_scale;
 bool                      render_path_base_buf_swapped = false;
 string_array_t           *project_default_mesh_list    = NULL;
 gpu_pipeline_t           *ui_view2d_pipe;
+gpu_pipeline_t           *ui_view2d_pipe_fb;
 i32                       ui_view2d_channel_loc;
 view_2d_type_t            ui_view2d_type = VIEW_2D_TYPE_LAYER;
 bool                      ui_view2d_show = false;
@@ -248,8 +245,9 @@ bool                      parser_material_sample_keep_aspect = false; // Adjust 
 #ifdef WITH_MIPMAPS
 bool parser_material_straight_cutouts = false;
 #endif
-char                 *parser_material_sample_uv_scale       = "1.0";
-char                 *parser_material_tex_coord_atlas       = NULL; // Not NULL when "UV: Atlas" image nodes can ask make_texcoord_atlas_uv for the atlas uv (uv map layers), NULL otherwise: they sample tex_coord
+char *parser_material_sample_uv_scale = "1.0";
+char *parser_material_tex_coord_atlas =
+    NULL; // Not NULL when "UV: Atlas" image nodes can ask make_texcoord_atlas_uv for the atlas uv (uv map layers), NULL otherwise: they sample tex_coord
 bool                  parser_material_transform_color_space = true;
 bool                  parser_material_blur_passthrough      = false;
 bool                  parser_material_warp_passthrough      = false;
@@ -340,6 +338,8 @@ ui_node_t            *nodes_mesh_output_def;
 any_map_t            *nodes_mesh_node_evals;
 any_map_t            *nodes_mesh_node_vectors;
 i32                   context_deselected_uid = -1; // Paint object with no outline and gizmo in the viewport
+any_array_t          *nodes_mesh_slots;
+i32                   nodes_mesh_eval_depth;
 ui_node_canvas_t     *nodes_mesh_eval_canvas;
 mesh_nodes_t         *nodes_mesh_eval_slot;
 mesh_object_t        *nodes_mesh_eval_object;
@@ -370,11 +370,11 @@ slot_layer_t   *render_path_paint_live_layer        = NULL;
 i32             render_path_paint_live_layer_drawn  = 0;
 bool            render_path_paint_live_layer_locked = false;
 bool            render_path_paint_push_undo_last;
-bool            render_path_paint_baking    = false;
-bool            render_path_paint_fill_pick = false;
+bool            render_path_paint_baking         = false;
+bool            render_path_paint_fill_pick      = false;
 bool            render_path_paint_cover_pick     = false; // Check the object under the cursor at stroke start, see render_path_paint_stroke_start
 bool            render_path_paint_stroke_skipped = false; // The stroke started on an object the layer does not cover
-bool            ui_box_show                 = false;
+bool            ui_box_show                      = false;
 ui_window_t    *ui_box_hwnd;
 bool            ui_box_click_to_hide  = true;
 i32             ui_box_modalw         = 400;
@@ -389,11 +389,12 @@ gpu_texture_t  *util_uv_trianglemap              = NULL;
 bool            util_uv_trianglemap_cached       = false;
 gpu_texture_t  *util_uv_dilatemap                = NULL;
 bool            util_uv_dilatemap_cached         = false;
+i32             util_uv_dilatemap_version        = 0;
 gpu_texture_t  *util_uv_uvislandmap              = NULL;
 bool            util_uv_uvislandmap_cached       = false;
 bool            util_uv_seammap_cached           = false;
 bool            util_mesh_merged_stale           = false;
-i32             util_mesh_version                = 0; // See util_mesh_changed
+i32             util_mesh_version                = 0;     // See util_mesh_changed
 bool            util_udim_paint_all_tiles        = false; // Paint shaders skip the layer's tile discard (material bake export)
 i32             render_path_raytrace_frame       = 0;
 bool            render_path_raytrace_ready       = false;
@@ -404,6 +405,9 @@ gpu_texture_t  *render_path_raytrace_last_envmap   = NULL;
 bool            render_path_raytrace_is_bake       = false;
 bool            render_path_raytrace_override_pass = false;
 bool            render_path_raytrace_moving        = false;
+f32             render_path_raytrace_fog_density   = 0.0;
+u32             render_path_raytrace_fog_color     = 0xffffffff;
+f32             render_path_raytrace_dof           = 0.0;
 
 bool sculpt_push_undo       = false;
 i32  ui_statusbar_default_h = 33;
@@ -417,9 +421,7 @@ char *account_token = NULL; // NULL when signed out
 char *account_email = NULL; // NULL until /auth/me answers
 char *account_code  = NULL; // Shown while signing in, "" until the server hands one out
 
-#ifdef IRON_DIRECT3D12
-char *render_path_raytrace_ext = ".cso";
-#elif defined(IRON_METAL)
+#if defined(IRON_METAL)
 char *render_path_raytrace_ext = ".metal";
 #elif defined(IRON_WEBGPU)
 char *render_path_raytrace_ext = ".wgsl";
