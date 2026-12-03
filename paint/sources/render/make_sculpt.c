@@ -429,22 +429,23 @@ static char *sculpt_blend_mode(node_shader_t *kong, i32 blending, char *cola, ch
 }
 
 node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
-	char                  *context_id = "paint";
-	shader_context_t      *props      = ALLOC_INIT(shader_context_t, {.name            = context_id,
-	                                                                  .depth_write     = false,
-	                                                                  .compare_mode    = "always",
-	                                                                  .cull_mode       = "none",
-	                                                                  .vertex_elements = any_array_create_from_raw(
-                                                                (void *[]){
-                                                                    ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "float2"}),
-                                                                },
-                                                                1),
-	                                                                  .color_attachments = any_array_create_from_raw(
-                                                                (void *[]){
-                                                                    "RGBA128",
-                                                                    "R8",
-                                                                },
-                                                                2)});
+	char             *context_id = "paint";
+	shader_context_t *props      = calloc(1, sizeof(shader_context_t));
+	props->name                  = context_id;
+	props->depth_write           = false;
+	props->compare_mode          = "always";
+	props->cull_mode             = "none";
+	props->vertex_elements       = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "float2"),
+	    },
+	    1);
+	props->color_attachments = any_array_create_from_raw(
+	    (void *[]){
+	        "RGBA128",
+	        "R8",
+	    },
+	    2);
 	node_shader_context_t *con_paint  = node_shader_context_create(data, props);
 	con_paint->data->color_writes_red = u8_array_create_from_raw(
 	    (u8[]){
@@ -495,8 +496,8 @@ node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
 	// Decal fill layer: displacement must be confined to the decal box projection
 	bool decal_layer = g_context->layer->fill_material != NULL && g_context->layer->uv_type == UV_TYPE_PROJECT && g_context->tool == TOOL_TYPE_FILL;
 
-	bool has_wposition = g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
-	                     g_context->tool == TOOL_TYPE_BLUR || g_context->tool == TOOL_TYPE_PARTICLE || g_context->tool == TOOL_TYPE_FILL || decal;
+	bool has_wposition    = g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
+	                        g_context->tool == TOOL_TYPE_BLUR || g_context->tool == TOOL_TYPE_PARTICLE || g_context->tool == TOOL_TYPE_FILL || decal;
 	bool sculpt_triplanar = has_wposition && !decal && !decal_layer && g_context->tool != TOOL_TYPE_BLUR;
 	node_shader_add_out(kong, "float2 tex_coord");
 	node_shader_write_vert(kong, "float2 madd = float2(0.5, 0.5);");
@@ -1043,7 +1044,7 @@ node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
 				                       string_tmp("adj_nor += cross(adj_p%d - raw_undo.xyz, adj_p%d - raw_undo.xyz) * adj_v%d * adj_v%d;", i, i + 1, i, i + 1));
 				node_shader_write_frag(
 				    kong, string_tmp("adj_nor += cross(adj_p%d - raw_undo.xyz, adj_p0 - raw_undo.xyz) * adj_v%d * (1.0 - adj_v%d) * step(-1.5, %s);", i, i,
-				                     i + 1, slots[i + 1]));
+					                 i + 1, slots[i + 1]));
 			}
 			else {
 				node_shader_write_frag(kong, string_tmp("adj_nor += cross(adj_p%d - raw_undo.xyz, adj_p0 - raw_undo.xyz) * adj_v%d;", i, i));
@@ -1466,17 +1467,18 @@ void sculpt_init_meshes() {
 		for (i32 i = 0; i < inda->length; ++i) {
 			inda->buffer[i] = md->index_array->buffer[i];
 		}
-		mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = md->name,
-		                                            .vertex_arrays = any_array_create_from_raw(
-		                                                (void *[]){
-		                                                    ALLOC_INIT(vertex_array_t, {.values = posa, .attrib = "pos", .data = "short4norm"}),
-		                                                    ALLOC_INIT(vertex_array_t, {.values = nora, .attrib = "nor", .data = "short2norm"}),
-		                                                    ALLOC_INIT(vertex_array_t, {.values = texa, .attrib = "tex", .data = "short2norm"}),
-		                                                },
-		                                                3),
-		                                            .index_array = inda,
-		                                            .scale_pos   = 1.0,
-		                                            .scale_tex   = 1.0});
+		mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+		raw->name          = md->name;
+		raw->vertex_arrays = any_array_create_from_raw(
+		    (void *[]){
+		        vertex_array_create("pos", "short4norm", posa),
+		        vertex_array_create("nor", "short2norm", nora),
+		        vertex_array_create("tex", "short2norm", texa),
+		    },
+		    3);
+		raw->index_array = inda;
+		raw->scale_pos   = 1.0;
+		raw->scale_tex   = 1.0;
 		mesh_object_set_data(object, mesh_data_create(raw));
 	}
 
@@ -1557,8 +1559,11 @@ void sculpt_init() {
 }
 
 void sculpt_layers_create_sculpt_layer() {
-	slot_layer_t *l    = layers_new_layer(true, -1, NULL);
-	char         *name = string_copy(slot_layer_unique_name(l, string_tmp("Sculpt %d", l->id + 1)));
+	slot_layer_t *l = layers_new_layer(true, -1, NULL);
+	if (l == NULL) {
+		return;
+	}
+	char *name = string_copy(slot_layer_unique_name(l, string_tmp("Sculpt %d", l->id + 1)));
 	tab_stages_rename_layer(l->name, name);
 	l->name = name;
 	sculpt_init_meshes();
@@ -1785,11 +1790,6 @@ bool sculpt_layer_mask_texels(slot_layer_t *l, f32 *out, i32 len) {
 	if (masks == NULL) {
 		return false;
 	}
-#ifdef IRON_BGRA
-	i32 r_off = 2;
-#else
-	i32 r_off = 0;
-#endif
 	bool any = false;
 	for (i32 mi = 0; mi < masks->length; ++mi) {
 		slot_layer_t *m = masks->buffer[mi];
@@ -1813,7 +1813,7 @@ bool sculpt_layer_mask_texels(slot_layer_t *l, f32 *out, i32 len) {
 			i32          y    = math_floor(texa->buffer[v * 2 + 1] / 32767.0 * mh);
 			x                 = x < 0 ? 0 : (x >= mw ? mw - 1 : x);
 			y                 = y < 0 ? 0 : (y >= mh ? mh - 1 : y);
-			f32 r             = buffer_get_u8(mp, (y * mw + x) * 4 + r_off) / 255.0;
+			f32 r             = buffer_get_u8(mp, (y * mw + x) * 4) / 255.0;
 			out[t] *= (1.0 - opac) + r * opac;
 		}
 	}
