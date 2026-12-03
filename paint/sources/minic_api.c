@@ -2,12 +2,11 @@
 // Exposes the engine and app api to minic scripts
 
 #include "engine.h"
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_draw.h"
 #include "iron_file.h"
-#include "iron_image.h"
+#include "iron_image_write.h"
 #include "iron_input.h"
 #include "iron_json.h"
 #include "iron_map.h"
@@ -587,7 +586,8 @@ void minic_register_builtins() {
 
 	MINIC_ENUM("gpu_texture_format_t", "GPU_TEXTURE_FORMAT_RGBA32", "GPU_TEXTURE_FORMAT_RGBA64", "GPU_TEXTURE_FORMAT_RGBA128", "GPU_TEXTURE_FORMAT_R8",
 	           "GPU_TEXTURE_FORMAT_R16", "GPU_TEXTURE_FORMAT_R32", "GPU_TEXTURE_FORMAT_D32", "GPU_TEXTURE_FORMAT_RGBA32_BC7");
-	MINIC_ENUM("physics_shape_t", "PHYSICS_SHAPE_BOX", "PHYSICS_SHAPE_SPHERE", "PHYSICS_SHAPE_TERRAIN", "PHYSICS_SHAPE_MESH");
+	MINIC_ENUM("physics_shape_t", "PHYSICS_SHAPE_BOX", "PHYSICS_SHAPE_SPHERE", "PHYSICS_SHAPE_TERRAIN", "PHYSICS_SHAPE_MESH", "PHYSICS_SHAPE_WIND",
+	           "PHYSICS_SHAPE_ATTRACTOR", "PHYSICS_SHAPE_DOMAIN");
 	MINIC_ENUM("render_pass_stage_t", "RENDER_PASS_LIGHT", "RENDER_PASS_POST");
 	MINIC_ENUM("tools_t", "TOOLS_PAINT", "TOOLS_SCULPT", "TOOLS_OBJECT");
 	MINIC_ENUM("platform_t", "PLATFORM_WINDOWS", "PLATFORM_LINUX", "PLATFORM_MACOS", "PLATFORM_IOS", "PLATFORM_ANDROID", "PLATFORM_WASM");
@@ -912,6 +912,8 @@ void minic_register_builtins() {
 	MINIC_I(node_previews);
 	MINIC_I(material_live);
 	MINIC_I(tools);
+	MINIC_I(pathtrace_mode);
+	MINIC_I(pathtrace_frames);
 	MINIC_END();
 
 	MINIC_STRUCT(context_t);
