@@ -213,7 +213,6 @@ typedef enum {
 typedef enum {
 	TEXTURE_BITS_BITS8  = 0,
 	TEXTURE_BITS_BITS16 = 1,
-	TEXTURE_BITS_BITS32 = 2,
 } texture_bits_t;
 
 typedef enum {
@@ -382,6 +381,7 @@ typedef enum {
 	CONSOLE_MODEL_CLAUDE = 1,
 	CONSOLE_MODEL_GROK   = 2,
 	CONSOLE_MODEL_CODEX  = 3,
+	CONSOLE_MODEL_GEMINI = 4,
 } console_model_t;
 
 typedef enum {

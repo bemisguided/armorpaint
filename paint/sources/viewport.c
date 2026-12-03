@@ -2,13 +2,17 @@
 #include "global.h"
 
 void viewport_scale_to_bounds(f32 bounds) {
-	mesh_object_t *po = context_main_object();
+	mesh_object_t *po    = context_main_object();
+	bool           moved = false;
 	for (i32 i = 0; i < po->base->children->length; ++i) {
-		object_t *c       = po->base->children->buffer[i];
-		c->transform->loc = (vec4_t){0, 0, 0, 1.0};
-		transform_build_matrix(c->transform);
+		object_t *c = po->base->children->buffer[i];
+		if (c->transform->loc.x != 0.0f || c->transform->loc.y != 0.0f || c->transform->loc.z != 0.0f) {
+			c->transform->loc = (vec4_t){0, 0, 0, 1.0};
+			transform_build_matrix(c->transform);
+			moved = true;
+		}
 	}
-	if (g_context->merged_object != NULL) {
+	if (moved && g_context->merged_object != NULL) {
 		util_mesh_transform_changed();
 	}
 
@@ -73,7 +77,7 @@ void viewport_orbit_opposite() {
 	camera_object_t *cam  = scene_camera;
 	vec4_t           look = camera_object_look(cam);
 	f32              z    = math_abs(look.z) - 1.0;
-    (z < 0.0001 && z > -0.0001) ? viewport_orbit(0, math_pi()) : viewport_orbit(math_pi(), 0);
+	(z < 0.0001 && z > -0.0001) ? viewport_orbit(0, math_pi()) : viewport_orbit(math_pi(), 0);
 }
 
 void viewport_zoom(f32 f) {
@@ -116,8 +120,9 @@ void viewport_save_texture(gpu_texture_t *screenshot) {
 			abs = string("/packed/screenshot%d.png", num);
 		}
 	}
-	packed_asset_t *pa =
-	    ALLOC_INIT(packed_asset_t, {.name = abs, .bytes = iron_encode_png(gpu_get_texture_pixels(screenshot), screenshot->width, screenshot->height, 0)});
+	packed_asset_t *pa = calloc(1, sizeof(packed_asset_t));
+	pa->name           = abs;
+	pa->bytes          = iron_encode_png(gpu_get_texture_pixels(screenshot), screenshot->width, screenshot->height, 0);
 	any_array_push(g_project->packed_assets, pa);
 	any_map_set(data_cached_textures, abs, screenshot);
 	import_texture_run(abs, true);
@@ -167,7 +172,7 @@ void viewport_capture_video_frame() {
 	i32            x         = math_min(sys_x(), frame->width - w);
 	i32            y         = math_min(sys_y(), frame->height - h);
 	draw_begin(NULL, false, 0);
-	draw_set_pipeline(pipes_copy);
+	draw_set_pipeline(pipes_copy_fb);
 	draw_scaled_sub_image(frame, x, y, w, h, x, y, w, h);
 	draw_set_pipeline(NULL);
 	draw_end();
@@ -175,6 +180,9 @@ void viewport_capture_video_frame() {
 	f64 time = iron_time();
 	if (viewport_video_stepped) {
 		if (viewport_video_time < 0.0) {
+			return;
+		}
+		if (render_path_base_path_trace_converging()) {
 			return;
 		}
 		time                = viewport_video_time;
@@ -186,9 +194,7 @@ void viewport_capture_video_frame() {
 	for (i32 i = 0; i < h; ++i) {
 		memmove(pixels->buffer + i * w * 4, pixels->buffer + ((y + i) * frame->width + x) * 4, w * 4);
 	}
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_encode(pixels, time);
-#endif
 }
 
 void viewport_capture_video_draw() {
@@ -237,7 +243,7 @@ void viewport_capture_video_begin() {
 	viewport_video_w     = sys_w();
 	viewport_video_h     = sys_h();
 	viewport_video_start = iron_time();
-	viewport_video_frame = gpu_create_render_target(iron_window_width(), iron_window_height(), GPU_TEXTURE_FORMAT_RGBA32);
+	viewport_video_frame = gpu_create_render_target(iron_window_width(), iron_window_height(), GPU_TEXTURE_FORMAT_FRAMEBUFFER);
 
 	// Keep post effects that change every frame out of the video
 	viewport_video_vignette = g_config->rp_vignette;
@@ -245,15 +251,11 @@ void viewport_capture_video_begin() {
 	g_config->rp_vignette   = 0.0;
 	g_config->rp_grain      = 0.0;
 	g_context->ddirty       = 2;
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_begin(path, viewport_video_w, viewport_video_h);
-#endif
 }
 
 void viewport_capture_video_end() {
-#ifdef WITH_VIDEO_WRITE
 	iron_mp4_end();
-#endif
 	gpu_delete_texture(viewport_video_frame);
 	viewport_video_frame   = NULL;
 	viewport_recording     = false;
