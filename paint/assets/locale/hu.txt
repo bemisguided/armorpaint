@@ -101,6 +101,7 @@ Mégse
 Háttér rögzítése
 Kimenet rögzítése
 Képernyőkép rögzítése
+
 Videó rögzítése
 Plafon (Ceil)
 Cella mérete pixelben
@@ -307,6 +308,7 @@ Bolyhosság
 G
 Gabor textúra
 Gamma
+
 Generált
 Geometria
 Geometria az origóba
@@ -394,6 +396,7 @@ Réteg UV méretezése
 Réteg UV típusa
 Réteg láthatósága
 Rétegek
+
 Lusta sugár
 Lusta lépés
 Balra
@@ -415,6 +418,7 @@ Egyedivé tétel
 Kézikönyv
 Tartomány leképzése
 Leképzés
+
 Maszk
 Maszk színe
 Massza
@@ -530,6 +534,7 @@ Kitöltés (Padding)
 Festés
 Festő réteg
 Festő maszk
+
 Parametrikus
 Szülő
 Parciális derivált
@@ -555,6 +560,7 @@ Csípés
 Ping-Pong
 Középpont (Pivot)
 Pixel méret
+
 Plató
 Lejátszás
 Player

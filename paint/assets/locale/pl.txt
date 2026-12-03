@@ -101,6 +101,7 @@ Anuluj
 Przechwyć tło
 Przechwyć wyjście
 Przechwyć zrzut ekranu
+
 Przechwyć wideo
 Zaokrąglij w górę
 Rozmiar komórki w pikselach
@@ -307,6 +308,7 @@ Rozmycie
 G
 Tekstura Gabora
 Gamma
+
 Wygenerowane
 Geometria
 Geometria do początku układu
@@ -394,6 +396,7 @@ Skala UV warstwy
 Typ UV warstwy
 Widoczność warstwy
 Warstwy
+
 Promień leniwy
 Krok leniwy
 Lewy
@@ -415,6 +418,7 @@ Uczyń unikalnym
 Instrukcja
 Mapa zakresu
 Mapowanie
+
 Maska
 Kolor maski
 Masa
@@ -530,6 +534,7 @@ Wypełnienie
 Malowanie
 Warstwa malowania
 Maska malowania
+
 Parametryczny
 Rodzic
 Częściowa pochodna
@@ -555,6 +560,7 @@ Przypnij do nagłówka
 Ping-Pong
 Punkt obrotu
 Rozmiar piksela
+
 Płaskowyż
 Odtwórz
 Odtwarzacz

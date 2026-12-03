@@ -101,6 +101,7 @@ Annuler
 Capturer l'arrière-plan
 Capturer sortie
 Capturer capture d'écran
+
 Capturer une vidéo
 Plafond
 Taille de cellule en pixels
@@ -307,6 +308,7 @@ Flou
 V
 Texture Gabor
 Gamma
+
 Générées
 Géométrie
 Géométrie vers origine
@@ -394,6 +396,7 @@ Opacité du calque
 Type UV du calque
 Visibilité du calque
 Calques
+
 Rayon du ralenti
 Étape du ralenti
 Gauche
@@ -415,6 +418,7 @@ Rendre unique
 Manuel
 Plage de carte
 Mappage
+
 Masque
 Couleur de masque
 Masse
@@ -530,6 +534,7 @@ Marge
 Peindre
 Calque de peinture
 Masque de peinture
+
 Paramétrique
 Parent
 Dérivée partielle
@@ -555,6 +560,7 @@ Pincer
 Ping-pong
 Pivot
 Taille de pixel
+
 Plateau
 Lecture
 Lecteur

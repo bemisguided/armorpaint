@@ -101,6 +101,7 @@ Cancelar
 Capturar fondo
 Capturar salida
 Capturar captura de pantalla
+
 Capturar vídeo
 Techo
 Tamaño de celda en píxeles
@@ -307,6 +308,7 @@ Difuminado
 V
 Textura Gabor
 Gama
+
 Generado
 Geometría
 Geometria al origen
@@ -394,6 +396,7 @@ Escala UV de capa
 Tipo UV de capa
 Visibilidad de capa
 Capas
+
 Radio perezoso
 Paso perezoso
 Izquierda
@@ -415,6 +418,7 @@ Hacer único
 Manual
 Mapear Rango
 Mapeado
+
 Máscara
 Color de máscara
 Masa
@@ -530,6 +534,7 @@ Relleno
 Pintar
 Capa de pintura
 Máscara de pintura
+
 Paramétrico
 Padre
 Derivada parcial
@@ -555,6 +560,7 @@ Pellizcar
 Ping - Pong
 Pivote
 Tamaño de píxel
+
 Meseta
 Reproducir
 Reproductor

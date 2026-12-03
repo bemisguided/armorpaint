@@ -101,6 +101,7 @@ Cancelar
 Capturar Fundo
 Capturar Saída
 Capturar Tela
+
 Capturar Vídeo
 Teto
 Tamanho da célula em pixels
@@ -307,6 +308,7 @@ Borrosidade
 G
 Textura Gabor
 Gama
+
 Gerada
 Geometria
 Geometria para Origem
@@ -394,6 +396,7 @@ Escala UV da Camada
 Tipo de UV da Camada
 Visibilidade da Camada
 Camadas
+
 Raio Preguiçoso
 Passo Preguiçoso
 Esquerda
@@ -415,6 +418,7 @@ Tornar Único
 Manual
 Mapear Intervalo
 Mapeamento
+
 Máscara
 Cor da Máscara
 Massa
@@ -530,6 +534,7 @@ Preenchimento
 Pintar
 Camada de Pintura
 Máscara de Pintura
+
 Paramétrico
 Pai
 Derivada Parcial
@@ -555,6 +560,7 @@ Beliscar
 Ping-Pong
 Pivô
 Tamanho do Pixel
+
 Platô
 Reproduzir
 Player

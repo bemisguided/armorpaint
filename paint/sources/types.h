@@ -582,6 +582,11 @@ typedef struct node_shader {
 	buffer_t frag_attribs;
 	i32      frag_write_normal;
 
+	// Samplers of an image node pass (the sampler_point and sampler_linear names, see node_shader_get): a pass that may use the point
+	// sampler sets allow_point_sampler before node_shader_get, which sets point_sampler when the shader only reads with sampler_point
+	bool allow_point_sampler;
+	bool point_sampler;
+
 	// References
 	bool vert_n;
 	bool frag_bposition;
@@ -1144,6 +1149,15 @@ enum {
 	IMAGE_FILTER_CUBIC   = 2,
 };
 
+// Capture formats of an image node type (image_node_type_t.capture_format): the bytes per pixel and the channels are in the type
+enum {
+	IMAGE_CAPTURE_RGBA8   = 0,
+	IMAGE_CAPTURE_RGBA32F = 1,
+	IMAGE_CAPTURE_R32F    = 2,
+	IMAGE_CAPTURE_R16F    = 3,
+	IMAGE_CAPTURE_R8      = 4,
+};
+
 #define MAKE_IMAGE_NODE_SIZE_ITEMS "512\n1024\n2048\n4096" // The Size setting of every image node
 
 // How a cpu read (make_image_node_sample_rgba) treats a texel index outside the image
@@ -1166,18 +1180,75 @@ typedef struct image_node_type {
 	// Readback may swap R and B on some backends: a single value goes into R, G and B.
 	char *(*capture)(ui_node_t *node);
 	// Copies the settings and scalar inputs the processing needs into params (zeroed, params_size bytes).
-	// They are part of the signature; the node itself is not kept for the bake.
+	// They are part of the signature; the node itself is not kept for the bake. Runs before the captures:
+	// the capture callbacks may read it with make_image_node_capture_params (Distance puts its Threshold into the capture).
 	void (*params)(ui_node_t *node, void *params);
-	// false: the capture is 8 bit per channel (RGBA8), enough for masks. true: 32 bit float per channel (size * size * 16 bytes,
-	// 268 MB at 4096), for height maps and blurs that would band; process then gets the pixels as a f32 array (cast to f32 *).
-	bool capture_float;
+	// Number of captures of the node, NULL for one. Capture k (make_image_node_capture_index) calls capture again;
+	// the captures are handed to process one after the other, each starting at a multiple of 16 bytes
+	// (make_image_node_capture_next gives the start of the capture after one).
+	i32 (*capture_count)(ui_node_t *node);
+	// Width and height of capture k, NULL (or 0) for the node size on every capture. A small capture is enough for inputs that are
+	// read at few points (Tile Generator per tile maps, a linked scalar: 1).
+	i32 (*capture_size)(ui_node_t *node, i32 k);
+	// Format of every capture (IMAGE_CAPTURE_*), RGBA8 when left out: 4 bytes per pixel, enough for masks.
+	// The capture shader writes float4: a single channel format keeps the red channel (write the value there, a single value
+	// is also written to G and B for the RGBA formats, a red/blue swap on readback does not matter for them).
+	// The capture formats and what process finds in the bytes of a capture (size * size pixels, row by row, no padding):
+	//   RGBA8   4 bytes per pixel: u8 r, g, b, a (0..255)
+	//   RGBA32F 16 bytes per pixel: f32 r, g, b, a
+	//   R32F    4 bytes per pixel: f32 (a plane)
+	//   R16F    2 bytes per pixel: half float (render_path_raytrace_half_to_float)
+	//   R8      1 byte per pixel: u8 (0..255, value * 255 rounded)
+	i32 capture_format;
+	// Optional: the format of capture k, for a type whose captures differ (overrides capture_format).
+	i32 (*capture_format_at)(ui_node_t *node, i32 k);
+	// GPU baked node, result by reference: the result texture IS the render target the capture shader draws into (result_format,
+	// RGBA128 or R32 for a float result, RGBA64 or R16 for half floats). Nothing is read back, hashed, processed or uploaded:
+	// process stays NULL, capture_count and capture_size are not used, capture writes the result per pixel (a float4, a single
+	// channel result keeps R). The signature of a bake is the source of the capture shader (every literal of every input and
+	// setting is in it) with the size, the params, the asset version and the baked signatures of the image nodes the shader samples;
+	// an unchanged signature does not render again. See the section GPU baked nodes of specs/image-nodes/IMAGE_NODES.md.
+	bool result_by_reference;
+	// With result_by_reference, a GPU baked node that needs passes of its own (a blur, a Sobel and a reduction, a tile composition): capture_count captures
+	// (capture_format_at, capture_size, capture(node) with make_image_node_capture_index) are drawn into render targets, NOT read back, and
+	// gpu_bake(node, size, params, captures, count) runs the passes (make_image_node_gpu_pass over shaders of make_image_node_gpu_shader, a
+	// make_image_node_ping_pong_t for passes that read the one before) and returns the render target of the result (result_format, size x size):
+	// a new target or one of the captures. The shared pass deletes the other captures. NULL = failed (Console error, not retried for this
+	// signature). The node is the node of the capture: read its settings from params, not from the node. NULL: the result is capture 0 itself.
+	gpu_texture_t *(*gpu_bake)(ui_node_t *node, i32 size, void *params, gpu_texture_t **captures, i32 count);
 	// false: the result is read at the nearest texel (ids, labels, anything that must not blend). true: cubic on the mesh
 	// (bilinear in a capture), for smooth results (blurs, edges) that would show texel steps and slope jumps when magnified.
 	bool smooth_sample;
-	// Turns the captured pixels (size * size RGBA8, or size * size * 4 floats with capture_float) into size * size * 4 floats (RGBA).
+	// Turns the captured pixels (the captures one after the other, see capture_format) into size * size * 4 floats (RGBA).
 	// Returns -1 when memory runs out, else 0 or a count of the type's own (Flood Fill: islands).
 	i32 (*process)(u8 *pixels, i32 size, void *params, f32 *result);
+	// Pass-through with capture (a grey node, NODES_MATERIAL_PASS_THROUGH_COLOR): the node bakes nothing. Its image input (input
+	// image_input) is rendered in image space into a render target of the node (capture_format RGBA32F, the size of size(node), the
+	// Capture Size setting) that is kept as a texture and bound in the material shader; the node functions (*_node_value, *_node_vector)
+	// write the shader that samples it (make_image_node_sample_input_at). No readback, no hash of pixels, no params, no process, no
+	// result_format, no state row and no Regenerate. The capture is rendered again only when the text of the capture shader changes
+	// (the graph above the image input, not a parameter of the node: a slider drag never recaptures), the image assets, the capture
+	// size or an image node it samples change. An image input linked straight to the Image output (output 0, RGBA) of a baked image node
+	// is not captured at all: its result texture is bound instead (no copy, its own resolution). Needs size and capture; a type with
+	// this flag must not set params, process, capture_count, capture_size, capture_format_at or smooth_sample.
+	bool pass_through_capture;
+	// Pass-through with capture: index of the input socket that is captured (0 when left out)
+	i32 image_input;
+	// Pass-through with capture: optional SECOND captured input, for an input the node reads at the neighbours of a pixel (Warp: the Map
+	// in Slope mode), which cannot be a shader input evaluated at the current pixel. Returns the index of the input socket to capture
+	// into a second render target of the node (node_previews[id + "_2"], the capture format and size of the first, direct binding of a baked
+	// node's result included), or -1 when the node needs none right now (decided on the links and settings; a target that is no longer
+	// needed is freed). NULL: never. Reads the links of the parser scope. The capture callback is called with make_image_node_capture_index()
+	// == 1 for it. Sampled with make_image_node_fetch_input(node, 1, ...).
+	i32 (*image_input2)(ui_node_t *node);
 } image_node_type_t;
+
+// A pair of render targets for a GPU pass that reads its previous result (a separable blur, a reduction chain): the pass reads
+// src and writes dst, make_image_node_ping_pong_swap exchanges them. See make_image_node_gpu_pass.
+typedef struct make_image_node_ping_pong {
+	gpu_texture_t *targets[2];
+	i32            src; // Index of the target the next pass reads, the other one is written
+} make_image_node_ping_pong_t;
 typedef struct util_skin_header {
 	u32 magic;
 	u32 version;
