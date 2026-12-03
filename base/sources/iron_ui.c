@@ -1,5 +1,4 @@
 #include "iron_ui.h"
-#include "iron_alloc.h"
 #include "iron_draw.h"
 #include "iron_file.h"
 #include "iron_gpu.h"
@@ -37,7 +36,7 @@ void (*ui_on_tab_drop)(int *, int, int *, int) = NULL; // Tab reorder via drag a
 void (*ui_on_tab_context_menu)(int *, int)     = NULL; // Tab name was right clicked
 bool (*ui_on_tab_dock)(int *)                  = NULL; // Tab group takes part in drag and drop, all groups do when not set
 #ifdef WITH_EVAL
-#include "libs/minic.h"
+#include "minic.h"
 #endif
 
 f32_array_t *_ui_row2 = NULL;
@@ -2758,11 +2757,13 @@ float ui_slider(float *value, char *text, float from, float to, bool filled, flo
 	bool hover = ui_get_hover(UI_ELEMENT_H());
 	ui_draw_slider((*value), from, to, filled, hover); // Slider
 
+	int decimals = precision > 1.0 ? current->slider_decimals : 0; // Whole numbers have no decimals
+
 	// Text edit
 	bool start_edit = (ui_get_released(UI_ELEMENT_H()) || current->tab_pressed) && text_edit;
 	if (start_edit) { // Mouse did not move
 		char tmp[256];
-		sprintf(tmp, "%.2f", (*value));
+		sprintf(tmp, "%.*f", decimals > 0 ? decimals : 2, (*value));
 		string_strip_trailing_zeros(tmp);
 		ui_start_edit(id, tmp, UI_ALIGN_LEFT);
 		current->item_changed = current->changed = true;
@@ -2783,8 +2784,13 @@ float ui_slider(float *value, char *text, float from, float to, bool filled, flo
 	if (display_value) {
 		draw_set_color(theme->TEXT_COL); // Value
 		if (current->text_selected_id != id) {
-			sprintf(temp, "%.2f", round((*value) * precision) / precision);
-			string_strip_trailing_zeros(temp);
+			if (decimals > 0) {
+				sprintf(temp, "%.*f", decimals, (*value));
+			}
+			else {
+				sprintf(temp, "%.2f", round((*value) * precision) / precision);
+				string_strip_trailing_zeros(temp);
+			}
 			ui_draw_string(temp, theme->TEXT_OFFSET, 0, lalign, true);
 		}
 		else {
