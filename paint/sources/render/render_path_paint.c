@@ -291,7 +291,7 @@ void render_path_paint_draw_target() {
 			}
 		}
 		else if (!render_path_paint_mirrored() && !g_context->paint2d && !g_context->xray && !context_is_brush_camera_align() && !context_is_pixel_snap() &&
-		         !g_context->material_preview && !gpu_vertex_textures && !util_mesh_udim_active() && g_context->layer->fill_material == NULL &&
+		         !g_context->material_preview && !gpu_vertex_textures && !util_udim_active() && g_context->layer->fill_material == NULL &&
 		         !slot_layer_is_path(g_context->layer) &&
 		         (g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
 		          g_context->tool == TOOL_TYPE_BLUR) &&

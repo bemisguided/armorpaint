@@ -10,7 +10,7 @@ i32 layers_max_layers = 255;
 uv_type_t _layers_uv_type;
 mat4_t    _layers_decal_mat;
 i32       _layers_position;
-i32       _layers_object_mask;
+i32       _layers_object_id;
 i32       _layers_base_color;
 f32       _layers_occlusion;
 f32       _layers_roughness;
@@ -878,7 +878,14 @@ static slot_layer_t *layers_add_fill_layer() {
 	if (!mat4_isnan(_layers_decal_mat)) {
 		l->decal_mat = _layers_decal_mat;
 	}
-	slot_layer_coverage_from_filter(l);
+	if (_layers_object_id > 0) {
+		slot_layer_set_objects(l, &_layers_object_id, 1, false);
+		layers_update_paint_set();
+		make_material_parse_mesh_material();
+	}
+	else {
+		slot_layer_coverage_from_filter(l);
+	}
 
 	if (g_config->tools == TOOLS_SCULPT) {
 		sculpt_init();
@@ -894,12 +901,12 @@ void layers_create_fill_layer_on_next_frame(void *_) {
 	layers_add_fill_layer();
 }
 
-// object_mask -1 keeps the layer filter
-void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_mask) {
+// object_id: paint id of the only object to cover, 0 keeps the layer filter
+void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id) {
 	_layers_uv_type     = uv_type;
 	_layers_decal_mat   = decal_mat;
 	_layers_position    = position;
-	_layers_object_mask = object_mask;
+	_layers_object_id = object_id;
 	sys_notify_on_next_frame(&layers_create_fill_layer_on_next_frame, NULL);
 }
 
@@ -928,12 +935,12 @@ void layers_create_fill_layers_on_next_frame(void *_) {
 	}
 }
 
-void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_mask) {
+void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id) {
 	_layers_fill_materials = materials;
 	_layers_uv_type        = uv_type;
 	_layers_decal_mat      = decal_mat;
 	_layers_position       = position;
-	_layers_object_mask    = object_mask;
+	_layers_object_id    = object_id;
 	sys_notify_on_next_frame(&layers_create_fill_layers_on_next_frame, NULL);
 }
 
@@ -1031,18 +1038,25 @@ void layers_create_color_layer_on_next_frame(void *_) {
 	}
 	history_new_layer();
 	l->uv_type = UV_TYPE_UVMAP;
-	slot_layer_coverage_from_filter(l);
+	if (_layers_object_id > 0) {
+		slot_layer_set_objects(l, &_layers_object_id, 1, false);
+		layers_update_paint_set();
+		make_material_parse_mesh_material();
+	}
+	else {
+		slot_layer_coverage_from_filter(l);
+	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-// object_mask -1 keeps the layer filter
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+// object_id: paint id of the only object to cover, 0 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id) {
 	_layers_base_color  = base_color;
 	_layers_occlusion   = occlusion;
 	_layers_roughness   = roughness;
 	_layers_metallic    = metallic;
 	_layers_position    = position;
-	_layers_object_mask = object_mask;
+	_layers_object_id = object_id;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
@@ -1578,7 +1592,7 @@ static gpu_pipeline_t *_layers_coverage_pipe(mesh_data_t *md) {
 		gpu_pipeline_t *pipe       = gpu_create_pipeline();
 		pipe->vertex_shader        = sys_get_shader("dilate_map.vert");
 		pipe->fragment_shader      = sys_get_shader("dilate_map.frag");
-		gpu_vertex_structure_t *vs = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
 		*vs                        = mesh_data_get_vertex_struct(md->vertex_arrays);
 		pipe->input_layout         = vs;
 		pipe->depth_write          = false;

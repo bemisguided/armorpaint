@@ -80,7 +80,7 @@ bool base_is_dragging_material() {
 }
 
 mesh_object_t *base_drop_object() {
-	if (g_project->_->paint_objects->length <= 1 || g_context->layer_filter != 0 || !context_in_3d_view()) {
+	if (g_project->_->paint_objects->length <= 1 || g_context->layer_filter_object != 0 || g_context->layer_filter_tile != 0 || !context_in_3d_view()) {
 		return NULL;
 	}
 	return util_render_pick_object();
@@ -93,14 +93,14 @@ void base_material_dropped() {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
 		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
 		// Dropped onto a mesh of a multi mesh project, fill only that mesh
-		mesh_object_t *o           = base_drop_object();
-		i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
-		layers_create_fill_layers(materials, uv_type, decal_mat, -1, object_mask);
+		mesh_object_t *o         = base_drop_object();
+		i32            object_id = o != NULL ? o->paint_id : 0;
+		layers_create_fill_layers(materials, uv_type, decal_mat, -1, object_id);
 	}
 	if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
 		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
-		layers_create_fill_layers(materials, uv_type, decal_mat, g_context->drag_dest, -1);
+		layers_create_fill_layers(materials, uv_type, decal_mat, g_context->drag_dest, 0);
 	}
 	else if (context_in_nodes()) {
 		i32_array_t *indices = asset_selection_drag_indices(META_CATEGORY_MATERIAL, base_drag_material);
@@ -343,15 +343,15 @@ void base_update(void *_) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
 				// Dropped onto a mesh of a multi mesh project, fill only that mesh
-				mesh_object_t *o           = base_drop_object();
-				i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask);
+				mesh_object_t *o         = base_drop_object();
+				i32            object_id = o != NULL ? o->paint_id : 0;
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_id);
 			}
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 				i32 color = base_drag_swatch->base;
 				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
 				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
-				                          -1);
+				                          0);
 			}
 
 			base_drag_swatch = NULL;
