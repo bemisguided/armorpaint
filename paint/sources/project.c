@@ -298,8 +298,7 @@ void project_import_material() {
 }
 
 ui_node_link_t *project_create_node_link(ui_node_link_t_array_t *links, i32 from_id, i32 from_socket, i32 to_id, i32 to_socket) {
-	ui_node_link_t *link =
-	    ALLOC_INIT(ui_node_link_t, {.id = ui_next_link_id(links), .from_id = from_id, .from_socket = from_socket, .to_id = to_id, .to_socket = to_socket});
+	ui_node_link_t *link = ui_node_link_create(ui_next_link_id(links), from_id, from_socket, to_id, to_socket);
 	return link;
 }
 
@@ -396,14 +395,20 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	}
 	md->_->skin_pending = false;
 
-	vertex_array_t *pos = mesh_data_get_vertex_array(md, "pos");
-	vertex_array_t *nor = mesh_data_get_vertex_array(md, "nor");
+	vertex_array_t *pos       = mesh_data_get_vertex_array(md, "pos");
+	vertex_array_t *nor       = mesh_data_get_vertex_array(md, "nor");
+	f32             scale_pos = md->scale_pos;
 	if (!util_skin_apply(md->_->skin_blob, mesh_frame, pos->values, nor->values, &md->scale_pos)) {
 		return false;
+	}
+	if (md->scale_pos != scale_pos) {
+		o->base->transform->scale_world = md->scale_pos;
+		transform_build_matrix(o->base->transform);
 	}
 
 	md->_->skin_frame = mesh_frame;
 	mesh_data_build_vertices(md->_->vertex_buffer, md->vertex_arrays);
+	nodes_mesh_source_changed(o);
 	return true;
 }
 
@@ -453,25 +458,65 @@ void project_reskin_finish() {
 	render_path_raytrace_ready = false;
 }
 
+static mesh_object_t_array_t *project_unwrap_objects = NULL;
+
 void project_unwrap_mesh_box_draw() {
-	ui_end_element();
+	static f32 margin = -1.0;
+	if (margin < 0.0) {
+		margin = util_uv_unwrap_margin * 100.0;
+	}
+	ui_slider(&margin, tr("Island Margin"), 0.0, 5.0, true, 100.0, true, UI_ALIGN_RIGHT, true);
+
+	static f32 angle = -1.0;
+	if (angle < 0.0) {
+		angle = util_uv_unwrap_angle;
+	}
+	ui_slider(&angle, tr("Angle Limit"), 1.0, 180.0, true, 1.0, true, UI_ALIGN_RIGHT, true);
+
+	string_array_t *rotation_combo = any_array_create_from_raw_tmp(
+	    (void *[]){
+	        "0",
+	        "90",
+	        "180",
+	        "270",
+	    },
+	    4);
+	ui_combo(&util_uv_unwrap_rotation, rotation_combo, tr("Rotation"), true, UI_ALIGN_LEFT, false);
+
 	ui_row2();
 	if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
 		ui_box_hide();
 	}
 	if (ui_icon_button(tr("Unwrap"), ICON_CHECK, UI_ALIGN_CENTER) || g_ui->is_return_down) {
+		mesh_object_t_array_t *objects = project_unwrap_objects;
+		project_unwrap_objects         = NULL;
 		ui_box_hide();
 
 #if defined(IRON_ANDROID) || defined(IRON_IOS)
 		console_toast(tr("Unwrapping mesh"));
 #endif
 
-		util_mesh_uv_unwrap(NULL);
+		util_uv_unwrap_margin = margin / 100.0;
+		util_uv_unwrap_angle  = angle;
+		util_mesh_uv_unwrap(objects);
+		if (objects != NULL) {
+			array_delete(objects);
+		}
+		g_context->ddirty = 2;
 	}
 }
 
-void project_unwrap_mesh_box() {
-	ui_box_show_custom(&project_unwrap_mesh_box_draw, 400, 200, NULL, true, tr("Unwrap Mesh"));
+void project_unwrap_mesh_box_hide() {
+	if (project_unwrap_objects != NULL) {
+		array_delete(project_unwrap_objects);
+		project_unwrap_objects = NULL;
+	}
+}
+
+void project_unwrap_mesh_box(mesh_object_t_array_t *objects) {
+	project_unwrap_mesh_box_hide();
+	project_unwrap_objects = objects;
+	ui_box_show_custom(&project_unwrap_mesh_box_draw, 400, 190, &project_unwrap_mesh_box_hide, true, tr("Unwrap Mesh"));
 }
 
 void project_import_asset_on_file_picked(char *path) {
@@ -622,28 +667,30 @@ void project_export_swatches() {
 }
 
 swatch_color_t *project_make_swatch(i32 base) {
-	swatch_color_t *s = ALLOC_INIT(swatch_color_t, {.base       = base,
-	                                                .opacity    = 1.0,
-	                                                .occlusion  = 1.0,
-	                                                .roughness  = 0.8,
-	                                                .metallic   = 0.0,
-	                                                .normal     = 0xff8080ff,
-	                                                .emission   = 0.0,
-	                                                .height     = 0.0,
-	                                                .subsurface = 0.0});
+	swatch_color_t *s = calloc(1, sizeof(swatch_color_t));
+	s->base           = base;
+	s->opacity        = 1.0;
+	s->occlusion      = 1.0;
+	s->roughness      = 0.8;
+	s->metallic       = 0.0;
+	s->normal         = 0xff8080ff;
+	s->emission       = 0.0;
+	s->height         = 0.0;
+	s->subsurface     = 0.0;
 	return s;
 }
 
 swatch_color_t *project_clone_swatch(swatch_color_t *swatch) {
-	swatch_color_t *s = ALLOC_INIT(swatch_color_t, {.base       = swatch->base,
-	                                                .opacity    = swatch->opacity,
-	                                                .occlusion  = swatch->occlusion,
-	                                                .roughness  = swatch->roughness,
-	                                                .metallic   = swatch->metallic,
-	                                                .normal     = swatch->normal,
-	                                                .emission   = swatch->emission,
-	                                                .height     = swatch->height,
-	                                                .subsurface = swatch->subsurface});
+	swatch_color_t *s = calloc(1, sizeof(swatch_color_t));
+	s->base           = swatch->base;
+	s->opacity        = swatch->opacity;
+	s->occlusion      = swatch->occlusion;
+	s->roughness      = swatch->roughness;
+	s->metallic       = swatch->metallic;
+	s->normal         = swatch->normal;
+	s->emission       = swatch->emission;
+	s->height         = swatch->height;
+	s->subsurface     = swatch->subsurface;
 	return s;
 }
 

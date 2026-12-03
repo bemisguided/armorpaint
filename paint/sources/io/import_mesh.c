@@ -8,9 +8,48 @@ bool import_mesh_no_scale      = false;
 bool import_mesh_keep_timeline = false;
 bool import_mesh_append        = false;
 
+any_array_t *import_mesh_textures = NULL; // Base color, normal and occlusion-roughness-metallic to apply to the first layer
+
 static mesh_object_t *import_mesh_appended = NULL;
 
+static void import_mesh_free_textures() {
+	if (import_mesh_textures == NULL) {
+		return;
+	}
+	for (i32 i = 0; i < 3; ++i) {
+		if (import_mesh_textures->buffer[i] != NULL) {
+			gpu_delete_texture(import_mesh_textures->buffer[i]);
+		}
+	}
+	array_free(import_mesh_textures);
+	free(import_mesh_textures);
+	import_mesh_textures = NULL;
+}
+
+static void import_mesh_apply_textures(void *_) {
+	slot_layer_t *l = g_project->_->layers->buffer[0];
+	if (import_mesh_textures == NULL || !slot_layer_is_layer(l)) {
+		import_mesh_free_textures();
+		return;
+	}
+	gpu_texture_t *targets[3] = {l->texpaint, l->texpaint_nor, l->texpaint_pack};
+	for (i32 i = 0; i < 3; ++i) {
+		gpu_texture_t *t = import_mesh_textures->buffer[i];
+		if (t != NULL) {
+			draw_begin(targets[i], false, 0);
+			draw_set_pipeline(pipes_copy_rgb);
+			draw_scaled_image(t, 0, 0, targets[i]->width, targets[i]->height);
+			draw_set_pipeline(NULL);
+			draw_end();
+		}
+	}
+	import_mesh_free_textures();
+	g_context->layer_preview_dirty = true;
+}
+
 void import_mesh_run(char *path, bool _clear_layers, bool replace_existing, bool keep_camera) {
+	import_mesh_free_textures();
+
 	if (!path_is_mesh(path)) {
 		if (!context_enable_import_plugin(path)) {
 			console_error(strings_unknown_asset_format());
@@ -89,6 +128,14 @@ i32 import_mesh_finish_import_sort(void **pa, void **pb) {
 }
 
 void import_mesh_finish_import(void *_) {
+	if (import_mesh_textures != NULL) {
+		sys_notify_on_next_frame(&import_mesh_apply_textures, NULL);
+	}
+
+	if (g_context->paint_body != NULL) { // Collider of the merged mesh for particle painting
+		physics_body_remove(g_context->paint_body);
+		g_context->paint_body = NULL;
+	}
 	if (g_context->merged_object != NULL) {
 		mesh_data_delete(g_context->merged_object->data);
 		mesh_object_remove(g_context->merged_object);
@@ -160,7 +207,7 @@ void import_mesh_finish_import(void *_) {
 
 	if (import_mesh_needs_unwrap) {
 		import_mesh_needs_unwrap = false;
-		project_unwrap_mesh_box();
+		project_unwrap_mesh_box(NULL);
 	}
 
 	import_mesh_append = false;
@@ -229,8 +276,8 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	import_mesh_needs_unwrap = mesh->texa == NULL;
 	if (mesh->texa == NULL) {
-		i32 verts  = mesh->posa->length / 4;
-		mesh->texa = i16_array_create(verts * 2);
+		size_t verts = mesh->posa->length / 4;
+		mesh->texa   = i16_array_create(verts * 2);
 	}
 
 	mesh_data_t *raw = import_mesh_raw_mesh(mesh);
@@ -260,10 +307,10 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	mesh_object_t_array_t *old_paint_objects = g_project->_->paint_objects;
 	g_project->_->paint_objects              = any_array_create_from_raw(
-        (void *[]){
-            g_context->paint_object,
-        },
-        1);
+	    (void *[]){
+	        g_context->paint_object,
+	    },
+	    1);
 	array_delete(old_paint_objects);
 
 	if (!import_mesh_keep_timeline) {
@@ -299,8 +346,8 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 void import_mesh_add_mesh(raw_mesh_t *mesh) {
 	if (mesh->texa == NULL) {
-		i32 verts  = mesh->posa->length / 4;
-		mesh->texa = i16_array_create(verts * 2);
+		size_t verts = mesh->posa->length / 4;
+		mesh->texa   = i16_array_create(verts * 2);
 	}
 
 	mesh_data_t *raw = import_mesh_raw_mesh(mesh);
@@ -337,23 +384,24 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 }
 
 mesh_data_t *import_mesh_raw_mesh(raw_mesh_t *mesh) {
-	mesh_data_t *raw = ALLOC_INIT(mesh_data_t, {.name          = mesh->name,
-	                                            .vertex_arrays = any_array_create_from_raw(
-	                                                (void *[]){
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->posa, .attrib = "pos", .data = "short4norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->nora, .attrib = "nor", .data = "short2norm"}),
-	                                                    ALLOC_INIT(vertex_array_t, {.values = mesh->texa, .attrib = "tex", .data = "short2norm"}),
-	                                                },
-	                                                3),
-	                                            .index_array = mesh->inda,
-	                                            .scale_pos   = mesh->scale_pos,
-	                                            .scale_tex   = mesh->scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = mesh->name;
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", mesh->posa),
+	        vertex_array_create("nor", "short2norm", mesh->nora),
+	        vertex_array_create("tex", "short2norm", mesh->texa),
+	    },
+	    3);
+	raw->index_array = mesh->inda;
+	raw->scale_pos   = mesh->scale_pos;
+	raw->scale_tex   = mesh->scale_tex;
 	if (mesh->texa1 != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = mesh->texa1, .attrib = "tex1", .data = "short2norm"});
+		vertex_array_t *va = vertex_array_create("tex1", "short2norm", mesh->texa1);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	if (mesh->cola != NULL) {
-		vertex_array_t *va = ALLOC_INIT(vertex_array_t, {.values = mesh->cola, .attrib = "col", .data = "short4norm"});
+		vertex_array_t *va = vertex_array_create("col", "short4norm", mesh->cola);
 		any_array_push(raw->vertex_arrays, va);
 	}
 	return raw;

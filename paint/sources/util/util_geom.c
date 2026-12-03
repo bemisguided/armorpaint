@@ -3,7 +3,7 @@
 
 raw_mesh_t *geom_make_plane(f32 size_x, f32 size_y, i32 verts_x, i32 verts_y, f32 uv_scale) {
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {0});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
 	mesh->scale_pos  = 1.0;
 	mesh->scale_tex  = uv_scale;
 	mesh->name       = "Plane";
@@ -51,7 +51,7 @@ raw_mesh_t *geom_make_plane(f32 size_x, f32 size_y, i32 verts_x, i32 verts_y, f3
 
 raw_mesh_t *geom_make_uv_sphere(f32 radius, i32 width_segments, i32 height_segments, bool stretch_uv, f32 uv_scale) {
 
-	raw_mesh_t *mesh = ALLOC_INIT(raw_mesh_t, {0});
+	raw_mesh_t *mesh = calloc(1, sizeof(raw_mesh_t));
 	mesh->scale_pos  = 1.0;
 	mesh->scale_tex  = 1.0;
 	mesh->name       = "Sphere";
@@ -488,6 +488,8 @@ static void geom_smooth(geom_t *g, i32 iterations, f32 factor) {
 	free(cnt);
 }
 
+static geom_t *geom_polygonize(f32 *f, i32 *n, f32 *mn, f32 v, i32 smooth);
+
 geom_t *geom_sdf_end(i32 smooth) {
 	f32 v     = geom_voxel;
 	f32 mn[3] = {1e9f, 1e9f, 1e9f};
@@ -512,6 +514,15 @@ geom_t *geom_sdf_end(i32 smooth) {
 		}
 	}
 
+	geom_t *g = geom_polygonize(f, n, mn, v, smooth);
+	free(f);
+	geom_prim_count = 0;
+	return g;
+}
+
+// Surface nets over a field sampled at mn + index * v, negative inside
+static geom_t *geom_polygonize(f32 *f, i32 *n, f32 *mn, f32 v, i32 smooth) {
+	i32     nx = n[0], ny = n[1], nz = n[2];
 	geom_t *g  = geom_create();
 	i32     cx = nx - 1, cy = ny - 1, cz = nz - 1;
 	i32    *cell = malloc(sizeof(i32) * cx * cy * cz);
@@ -594,11 +605,22 @@ geom_t *geom_sdf_end(i32 smooth) {
 			}
 		}
 	}
-	free(f);
 	free(cell);
 	geom_smooth(g, smooth, 0.6f);
-	geom_prim_count = 0;
 	return g;
+}
+
+// Surface of a field as node geometry, normals are left at zero
+mesh_geo_t *geom_polygonize_geo(f32 *f, i32 nx, i32 ny, i32 nz, f32 *mn, f32 v, i32 smooth) {
+	i32         n[3] = {nx, ny, nz};
+	geom_t     *g    = geom_polygonize(f, n, mn, v, smooth);
+	mesh_geo_t *out  = util_geo_create(g->vcount, g->icount);
+	memcpy(out->pos, g->pos, sizeof(f32) * 3 * g->vcount);
+	memcpy(out->ind, g->ind, sizeof(u32) * g->icount);
+	free(g->pos);
+	free(g->ind);
+	free(g);
+	return out;
 }
 
 // Direct primitives
@@ -851,14 +873,20 @@ void geom_unwrap(geom_t *g, f32 margin) {
 		mesh->nora->buffer[v * 2]     = (i16)(n[v * 3] * 32767.0f);
 		mesh->nora->buffer[v * 2 + 1] = (i16)(n[v * 3 + 1] * 32767.0f);
 	}
-	mesh->vertex_count    = g->vcount;
-	mesh->index_count     = g->icount;
-	mesh->scale_pos       = scale;
-	mesh->scale_tex       = 1.0f;
-	f32 last_margin       = util_uv_unwrap_margin;
-	util_uv_unwrap_margin = margin;
+	mesh->vertex_count      = g->vcount;
+	mesh->index_count       = g->icount;
+	mesh->scale_pos         = scale;
+	mesh->scale_tex         = 1.0f;
+	f32 last_margin         = util_uv_unwrap_margin;
+	i32 last_rotation       = util_uv_unwrap_rotation;
+	f32 last_angle          = util_uv_unwrap_angle;
+	util_uv_unwrap_margin   = margin;
+	util_uv_unwrap_rotation = 0;
+	util_uv_unwrap_angle    = 66.0;
 	util_uv_unwrap_run(mesh);
-	util_uv_unwrap_margin = last_margin;
+	util_uv_unwrap_margin   = last_margin;
+	util_uv_unwrap_rotation = last_rotation;
+	util_uv_unwrap_angle    = last_angle;
 	// Output vertex i is face corner i; texa stores (1 - u, v)
 	free(g->uv);
 	g->uv = malloc(sizeof(f32) * 2 * g->icount);
@@ -1247,8 +1275,6 @@ static f32 geom_rng_normal() {
 	return sqrtf(-2.0f * logf(u)) * cosf(2.0f * 3.14159265f * v);
 }
 
-int stbi_write_png(char const *filename, int w, int h, int comp, const void *data, int stride_in_bytes);
-
 void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 	if (g->uv == NULL) {
 		return;
@@ -1299,7 +1325,7 @@ void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 	for (i32 i = 0; i < cells * cells; ++i) {
 		noise[i] = geom_rng_normal();
 	}
-	u8 *out = malloc(3 * size * size);
+	u8 *out = malloc(4 * size * size);
 	for (i32 y = 0; y < size; ++y) {
 		f32 ty = (y + 0.5f) / 16 - 0.5f;
 		i32 j0 = (i32)fminf(fmaxf(floorf(ty), 0), cells - 1);
@@ -1315,11 +1341,13 @@ void geom_atlas(geom_t *g, i32 size, i32 seed, char *path) {
 			f32 n  = a * (1 - fy) + b * fy;
 			for (i32 k = 0; k < 3; ++k) {
 				f32 c                       = img[(y * size + x) * 3 + k] * (1.0f + 0.035f * n);
-				out[(y * size + x) * 3 + k] = (u8)(fminf(fmaxf(c, 0), 255) + 0.5f);
+				out[(y * size + x) * 4 + k] = (u8)(fminf(fmaxf(c, 0), 255) + 0.5f);
 			}
+			out[(y * size + x) * 4 + 3] = 255;
 		}
 	}
-	stbi_write_png(path, size, size, 3, out, size * 3);
+	buffer_t b = {.buffer = out, .length = (u32)(4 * size * size)};
+	iron_write_png(path, &b, size, size, 2);
 	free(out);
 	free(noise);
 	free(img);

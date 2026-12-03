@@ -116,9 +116,8 @@ void tile_uv_node_init() {
 	u32 value_color  = 0xffa1a1a1;
 	u32 vector_color = 0xff6363c7;
 
-	ui_node_t *tile_uv_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *tile_uv_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Tile UV"),
 	                .type   = "TEX_TILE_UV",
 	                .x      = 0,

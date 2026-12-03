@@ -293,26 +293,29 @@ static u64 make_image_node_signature(u8 *pixels, i32 pixel_bytes, i32 size, void
 // [0, 1] across the target, no mesh (parser_material_image_space gives mesh based inputs a neutral value).
 // The node writes the expression while make_image_node_capturing is set.
 static shader_context_t *make_image_node_capture_shader(ui_node_t *node, char *(*expr)(ui_node_t *), char *format) {
-	shader_context_t      *props = ALLOC_INIT(shader_context_t, {.name            = "mesh",
-	                                                             .depth_write     = false,
-	                                                             .compare_mode    = "always",
-	                                                             .cull_mode       = "none",
-	                                                             .vertex_elements = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "pos", .data = "short4norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "nor", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "tex", .data = "short2norm"}),
-	                                                                     ALLOC_INIT(vertex_element_t, {.name = "col", .data = "short4norm"}),
-	                                                                 },
-	                                                                 4),
-	                                                             .color_attachments = any_array_create_from_raw(
-	                                                                 (void *[]){
-	                                                                     format,
-	                                                                 },
-	                                                                 1)});
-	material_t            *data  = ALLOC_INIT(material_t, {.name = "Material", .canvas = g_context->material->canvas});
-	node_shader_context_t *con   = node_shader_context_create(data, props);
-	node_shader_t         *kong  = node_shader_context_make_kong(con);
+	shader_context_t *props = calloc(1, sizeof(shader_context_t));
+	props->name             = "mesh";
+	props->depth_write      = false;
+	props->compare_mode     = "always";
+	props->cull_mode        = "none";
+	props->vertex_elements  = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_element_create("pos", "short4norm"),
+	        vertex_element_create("nor", "short2norm"),
+	        vertex_element_create("tex", "short2norm"),
+	        vertex_element_create("col", "short4norm"),
+	    },
+	    4);
+	props->color_attachments = any_array_create_from_raw(
+	    (void *[]){
+	        format,
+	    },
+	    1);
+	material_t *data            = calloc(1, sizeof(material_t));
+	data->name                  = "Material";
+	data->canvas                = g_context->material->canvas;
+	node_shader_context_t *con  = node_shader_context_create(data, props);
+	node_shader_t         *kong = node_shader_context_make_kong(con);
 	// util_render_screen_aligned_full_vb: one triangle covering the target, uv (0, 0) at the top left like the paint uvs
 	node_shader_write_attrib_vert(kong, "output.pos = float4(input.pos.xy * 3.0, 0.0, 1.0);");
 	node_shader_add_out(kong, "float2 tex_coord");
@@ -1282,29 +1285,29 @@ i32 make_image_node_size(ui_node_t *node, i32 button) {
 
 // Socket of an image node definition
 ui_node_socket_t *make_image_node_socket(char *name, char *type, u32 color, f32_array_t *default_value, f32 min, f32 max, f32 precision) {
-	return ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                     .node_id       = 0,
-	                                     .name          = name,
-	                                     .type          = type,
-	                                     .color         = color,
-	                                     .default_value = default_value,
-	                                     .min           = min,
-	                                     .max           = max,
-	                                     .precision     = precision,
-	                                     .display       = 0});
+	return ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                .node_id       = 0,
+	                                                .name          = name,
+	                                                .type          = type,
+	                                                .color         = color,
+	                                                .default_value = default_value,
+	                                                .min           = min,
+	                                                .max           = max,
+	                                                .precision     = precision,
+	                                                .display       = 0});
 }
 
 // Setting (button) of an image node definition, data holds the items of an ENUM
 ui_node_button_t *make_image_node_setting(char *name, char *type, f32 default_value, char *data) {
-	return ALLOC_INIT(ui_node_button_t, {.name          = name,
-	                                     .type          = type,
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(default_value),
-	                                     .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 0});
+	return ui_node_button_create((ui_node_button_t){.name          = name,
+	                                                .type          = type,
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(default_value),
+	                                                .data          = data != NULL ? u8_array_create_from_string(data) : NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 0});
 }
 
 // Bilinear sample of a single channel size x size image at pixel position (x, y), wrapping
@@ -1324,13 +1327,13 @@ f32 make_image_node_sample_bilinear(f32 *img, i32 size, f32 x, f32 y) {
 
 // The state row button of an image node definition, placed right after the Size setting (Size first, then the state row, then the other settings)
 ui_node_button_t *make_image_node_state_button() {
-	return ALLOC_INIT(ui_node_button_t, {.name          = "make_image_node_state_row",
-	                                     .type          = "CUSTOM",
-	                                     .output        = -1,
-	                                     .default_value = f32_array_create_x(0),
-	                                     .data          = NULL,
-	                                     .min           = 0.0,
-	                                     .max           = 1.0,
-	                                     .precision     = 100,
-	                                     .height        = 1});
+	return ui_node_button_create((ui_node_button_t){.name          = "make_image_node_state_row",
+	                                                .type          = "CUSTOM",
+	                                                .output        = -1,
+	                                                .default_value = f32_array_create_x(0),
+	                                                .data          = NULL,
+	                                                .min           = 0.0,
+	                                                .max           = 1.0,
+	                                                .precision     = 100,
+	                                                .height        = 1});
 }

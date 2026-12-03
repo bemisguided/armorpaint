@@ -6,8 +6,8 @@
 #include <iron.h>
 
 char *manifest_title           = "ArmorPaint";
-char *manifest_version         = "1.1rc2";
-char *manifest_version_project = "23";
+char *manifest_version         = "1.2alpha";
+char *manifest_version_project = "24";
 char *manifest_version_config  = "4";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
@@ -45,16 +45,12 @@ string_array_t  *box_export_channels;
 string_array_t  *box_export_color_spaces;
 i32              box_export_player_target;
 gpu_pipeline_t  *pipes_copy;
+gpu_pipeline_t  *pipes_copy_fb;
 gpu_pipeline_t  *pipes_copy8;
 gpu_pipeline_t  *pipes_copy64;
 gpu_pipeline_t  *pipes_copy128;
 gpu_pipeline_t  *pipes_copy_bgra;
 gpu_pipeline_t  *pipes_copy_rgb = NULL;
-gpu_pipeline_t  *pipes_merge    = NULL;
-gpu_pipeline_t  *pipes_merge_r  = NULL;
-gpu_pipeline_t  *pipes_merge_g  = NULL;
-gpu_pipeline_t  *pipes_merge_b  = NULL;
-gpu_pipeline_t  *pipes_merge_a  = NULL;
 gpu_pipeline_t  *pipes_merge_mask;
 gpu_pipeline_t  *pipes_invert_mask;
 gpu_pipeline_t  *pipes_apply_mask;
@@ -203,6 +199,7 @@ f32                       render_path_base_bloom_sample_scale;
 bool                      render_path_base_buf_swapped = false;
 string_array_t           *project_default_mesh_list    = NULL;
 gpu_pipeline_t           *ui_view2d_pipe;
+gpu_pipeline_t           *ui_view2d_pipe_fb;
 i32                       ui_view2d_channel_loc;
 view_2d_type_t            ui_view2d_type = VIEW_2D_TYPE_LAYER;
 bool                      ui_view2d_show = false;
@@ -253,6 +250,7 @@ bool                  parser_material_transform_color_space = true;
 bool                  parser_material_blur_passthrough      = false;
 bool                  parser_material_warp_passthrough      = false;
 bool                  parser_material_image_space           = false; // Image space: over the square of tex_coord, no mesh (image nodes)
+bool                  parser_material_terrain_passthrough   = false;
 bool                  parser_material_atlas_uv              = false; // tex_coord_atlas holds the udim atlas uv
 ui_node_canvas_t     *parser_material_start_group           = NULL;
 ui_node_t_array_t    *parser_material_start_parents         = NULL;
@@ -280,6 +278,8 @@ extern i32            ui_files_selected;
 extern i32            path_point_dragging;
 extern i32            path_layer_last_active;
 extern float          util_uv_unwrap_margin;
+extern int            util_uv_unwrap_rotation;
+extern float          util_uv_unwrap_angle;
 i32                   ui_header_default_h = 30;
 i32                   ui_header_h;
 ui_window_t          *ui_header_handle;
@@ -341,6 +341,8 @@ ui_node_t            *nodes_mesh_output_def;
 any_map_t            *nodes_mesh_node_evals;
 any_map_t            *nodes_mesh_node_vectors;
 i32                   context_deselected_uid = -1; // Paint object with no outline and gizmo in the viewport
+any_array_t          *nodes_mesh_slots;
+i32                   nodes_mesh_eval_depth;
 ui_node_canvas_t     *nodes_mesh_eval_canvas;
 mesh_nodes_t         *nodes_mesh_eval_slot;
 mesh_object_t        *nodes_mesh_eval_object;
@@ -388,6 +390,7 @@ gpu_texture_t  *util_uv_trianglemap              = NULL;
 bool            util_uv_trianglemap_cached       = false;
 gpu_texture_t  *util_uv_dilatemap                = NULL;
 bool            util_uv_dilatemap_cached         = false;
+i32             util_uv_dilatemap_version        = 0;
 gpu_texture_t  *util_uv_uvislandmap              = NULL;
 bool            util_uv_uvislandmap_cached       = false;
 bool            util_uv_seammap_cached           = false;
@@ -401,6 +404,9 @@ gpu_texture_t  *render_path_raytrace_last_envmap   = NULL;
 bool            render_path_raytrace_is_bake       = false;
 bool            render_path_raytrace_override_pass = false;
 bool            render_path_raytrace_moving        = false;
+f32             render_path_raytrace_fog_density   = 0.0;
+u32             render_path_raytrace_fog_color     = 0xffffffff;
+f32             render_path_raytrace_dof           = 0.0;
 
 bool sculpt_push_undo       = false;
 i32  ui_statusbar_default_h = 33;
@@ -414,9 +420,7 @@ char *account_token = NULL; // NULL when signed out
 char *account_email = NULL; // NULL until /auth/me answers
 char *account_code  = NULL; // Shown while signing in, "" until the server hands one out
 
-#ifdef IRON_DIRECT3D12
-char *render_path_raytrace_ext = ".cso";
-#elif defined(IRON_METAL)
+#if defined(IRON_METAL)
 char *render_path_raytrace_ext = ".metal";
 #elif defined(IRON_WEBGPU)
 char *render_path_raytrace_ext = ".wgsl";
