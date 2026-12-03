@@ -39,13 +39,55 @@ typedef struct mesh_geo {
 	i32  index_capacity;
 } mesh_geo_t;
 
+typedef struct mesh_volume {
+	i32                 uid; // Object
+	i32                 n[3];
+	f32                 min[3]; // Grid corner, world space
+	f32                 cell;
+	f32                 box_min[3]; // Around the cells holding gas, world space, empty when min > max
+	f32                 box_max[3];
+	f32                 emission; // Of the flame per unit of distance, 0 for smoke
+	i32                 width;
+	i32                 height;
+	u8                 *atlas; // Rgba per texel: flame, density, empty block
+	u32                 version;
+	struct gpu_texture *texture;
+	u32                 texture_version;
+	struct gpu_texture *record; // Grid, look and box for the path tracer, 5 x 1 rgba128
+	f32                 record_data[20];
+	struct gpu_buffer  *sparks; // Indices of the spark triangles for the path tracer, which leaves out the surface
+	void               *sparks_data;
+	u32                 sparks_version;
+} mesh_volume_t;
+
+typedef struct mesh_scatter {
+	i32               host_uid;
+	i32               target_uid;
+	i32               count;
+	f32               align;
+	f32               offset_z;
+	f32              *pos_local;
+	f32              *nor_local;
+	f32              *yaw;
+	f32              *scale_mult;
+	f32              *urandom;
+	mat4_t           *world;
+	mat4_t           *world_unpack;
+	bool              matrices_valid;
+	mat4_t            host_world;
+	mat4_t            target_world;
+	struct mesh_data *target_data;
+	f32               target_scale_pos;
+	u32               target_topology;
+	f32               target_min_z;
+} mesh_scatter_t;
+
 typedef struct mesh_geo_image {
-	i32  width;
-	i32  height;
-	u8  *pixels;  // As stored in the texture, rows from v 0, read with mesh_geo_image_sample
-	i32  format;  // gpu_texture_format_t of the pixels
-	bool bgra;    // 8 bit rgba pixels in bgra order
-	i32  channel; // 0 - 3 reads that channel in all four, -1 rgba
+	i32 width;
+	i32 height;
+	u8 *pixels;  // As stored in the texture, rows from v 0, read with mesh_geo_image_sample
+	i32 format;  // gpu_texture_format_t of the pixels
+	i32 channel; // 0 - 3 reads that channel in all four, -1 rgba
 } mesh_geo_image_t;
 
 typedef struct slot_layer {
@@ -295,6 +337,7 @@ typedef struct context {
 	mesh_format_t               export_mesh_format;
 	i32                         export_mesh_index;
 	bool                        pack_assets_on_export;
+	bool                        export_mesh_embed_textures;
 	bool                        pack_assets_on_save;
 	vec4_t                      paint_vec;
 	f32                         last_paint_x;
@@ -539,6 +582,11 @@ typedef struct node_shader {
 	buffer_t frag_attribs;
 	i32      frag_write_normal;
 
+	// Samplers of an image node pass (the sampler_point and sampler_linear names, see node_shader_get): a pass that may use the point
+	// sampler sets allow_point_sampler before node_shader_get, which sets point_sampler when the shader only reads with sampler_point
+	bool allow_point_sampler;
+	bool point_sampler;
+
 	// References
 	bool vert_n;
 	bool frag_bposition;
@@ -597,7 +645,8 @@ typedef struct history_step {
 	i32_array_t                 *merge_parents;
 	i32                          merge_start;
 	i32                          merge_length;
-	bool                         with_prev; // Undone and redone together with the previous step
+	i32                          undo_slots; // Undo layers written for this step
+	bool                         with_prev;  // Undone and redone together with the previous step
 } history_step_t;
 
 typedef struct logic_node {
@@ -700,6 +749,7 @@ typedef struct project {
 	struct i32_array                            *mesh_nodes_objects; // Object index for each mesh_nodes canvas
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
+	struct buffer                               *rigs;
 	project_runtime_t                           *_;
 } project_t;
 
@@ -860,182 +910,182 @@ typedef struct float_node {
 
 typedef struct node_group_t_array {
 	node_group_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } node_group_t_array_t;
 
 typedef struct neural_node_model_t_array {
 	neural_node_model_t **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } neural_node_model_t_array_t;
 
 typedef struct buffer_t_array {
 	buffer_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } buffer_t_array_t;
 
 typedef struct f32_array_t_array {
 	f32_array_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } f32_array_t_array_t;
 
 typedef struct slot_material_t_array {
 	slot_material_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } slot_material_t_array_t;
 
 typedef struct mesh_object_t_array {
 	mesh_object_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } mesh_object_t_array_t;
 
 typedef struct ui_node_canvas_t_array {
 	ui_node_canvas_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_canvas_t_array_t;
 
 typedef struct node_list_t_array {
 	node_list_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } node_list_t_array_t;
 
 typedef struct slot_brush_t_array {
 	slot_brush_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_brush_t_array_t;
 
 typedef struct asset_t_array {
 	asset_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } asset_t_array_t;
 
 typedef struct slot_font_t_array {
 	slot_font_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } slot_font_t_array_t;
 
 typedef struct slot_sound_t_array {
 	slot_sound_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_sound_t_array_t;
 
 typedef struct slot_layer_t_array {
 	slot_layer_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_layer_t_array_t;
 
 typedef struct gpu_texture_t_array {
 	gpu_texture_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } gpu_texture_t_array_t;
 
 typedef struct ui_node_socket_t_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_t_array_t;
 
 typedef struct logic_node_t_array {
 	logic_node_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } logic_node_t_array_t;
 
 typedef struct transform_t_array {
 	transform_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } transform_t_array_t;
 
 typedef struct ui_node_button_t_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_t_array_t;
 
 typedef struct logic_node_input_t_array {
 	logic_node_input_t **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } logic_node_input_t_array_t;
 
 typedef struct history_step_t_array {
 	history_step_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } history_step_t_array_t;
 
 typedef struct object_t_array {
 	object_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } object_t_array_t;
 
 typedef struct render_target_t_array {
 	render_target_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } render_target_t_array_t;
 
 typedef struct ui_node_link_t_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_t_array_t;
 
 typedef struct mesh_data_t_array {
 	mesh_data_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } mesh_data_t_array_t;
 
 typedef struct shader_context_t_array {
 	shader_context_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } shader_context_t_array_t;
 
 typedef struct raw_mesh_t_array {
 	raw_mesh_t **buffer;
-	int          length;
-	int          capacity;
+	size_t       length;
+	size_t       capacity;
 } raw_mesh_t_array_t;
 
 typedef struct export_preset_texture_t_array {
 	export_preset_texture_t **buffer;
-	int                       length;
-	int                       capacity;
+	size_t                    length;
+	size_t                    capacity;
 } export_preset_texture_t_array_t;
 
 typedef struct layer_data_t_array {
 	layer_data_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } layer_data_t_array_t;
 
 typedef struct timeline_layer_keyframe_data_t_array {
 	timeline_layer_keyframe_data_t **buffer;
-	int                              length;
-	int                              capacity;
+	size_t                           length;
+	size_t                           capacity;
 } timeline_layer_keyframe_data_t_array_t;
 
 typedef struct timeline_mesh_keyframe_data_t_array {
 	timeline_mesh_keyframe_data_t **buffer;
-	int                             length;
-	int                             capacity;
+	size_t                          length;
+	size_t                          capacity;
 } timeline_mesh_keyframe_data_t_array_t;
 
 typedef struct material_data2 {
@@ -1052,32 +1102,32 @@ typedef struct material_data2 {
 
 typedef struct material_data2_t_array {
 	material_data2_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } material_data2_t_array_t;
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_t_array_t;
 
 typedef struct packed_asset_t_array {
 	packed_asset_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } packed_asset_t_array_t;
 
 typedef struct swatch_color_t_array {
 	swatch_color_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } swatch_color_t_array_t;
 
 typedef struct stage_t_array {
 	stage_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } stage_t_array_t;
 
 // Per node ui state of the custom node editors (ui_nodes_editor_state())
@@ -1143,10 +1193,75 @@ typedef struct image_node_type {
 	i32 capture_format;
 	// Optional: the format of capture k, for a type whose captures differ (overrides capture_format).
 	i32 (*capture_format_at)(ui_node_t *node, i32 k);
+	// GPU baked node, result by reference: the result texture IS the render target the capture shader draws into (result_format,
+	// RGBA128 or R32 for a float result, RGBA64 or R16 for half floats). Nothing is read back, hashed, processed or uploaded:
+	// process stays NULL, capture_count and capture_size are not used, capture writes the result per pixel (a float4, a single
+	// channel result keeps R). The signature of a bake is the source of the capture shader (every literal of every input and
+	// setting is in it) with the size, the params, the asset version and the baked signatures of the image nodes the shader samples;
+	// an unchanged signature does not render again. See the section GPU baked nodes of specs/image-nodes/IMAGE_NODES.md.
+	bool result_by_reference;
+	// With result_by_reference, a GPU baked node that needs passes of its own (a blur, a Sobel and a reduction, a tile composition): capture_count captures
+	// (capture_format_at, capture_size, capture(node) with make_image_node_capture_index) are drawn into render targets, NOT read back, and
+	// gpu_bake(node, size, params, captures, count) runs the passes (make_image_node_gpu_pass over shaders of make_image_node_gpu_shader, a
+	// make_image_node_ping_pong_t for passes that read the one before) and returns the render target of the result (result_format, size x size):
+	// a new target or one of the captures. The shared pass deletes the other captures. NULL = failed (Console error, not retried for this
+	// signature). The node is the node of the capture: read its settings from params, not from the node. NULL: the result is capture 0 itself.
+	gpu_texture_t *(*gpu_bake)(ui_node_t *node, i32 size, void *params, gpu_texture_t **captures, i32 count);
 	// false: the result is read at the nearest texel (ids, labels, anything that must not blend). true: cubic on the mesh
 	// (bilinear in a capture), for smooth results (blurs, edges) that would show texel steps and slope jumps when magnified.
 	bool smooth_sample;
 	// Turns the captured pixels (the captures one after the other, see capture_format) into size * size * 4 floats (RGBA).
 	// Returns -1 when memory runs out, else 0 or a count of the type's own (Flood Fill: islands).
 	i32 (*process)(u8 *pixels, i32 size, void *params, f32 *result);
+	// Pass-through with capture (a grey node, NODES_MATERIAL_PASS_THROUGH_COLOR): the node bakes nothing. Its image input (input
+	// image_input) is rendered in image space into a render target of the node (capture_format RGBA32F, the size of size(node), the
+	// Capture Size setting) that is kept as a texture and bound in the material shader; the node functions (*_node_value, *_node_vector)
+	// write the shader that samples it (make_image_node_sample_input_at). No readback, no hash of pixels, no params, no process, no
+	// result_format, no state row and no Regenerate. The capture is rendered again only when the text of the capture shader changes
+	// (the graph above the image input, not a parameter of the node: a slider drag never recaptures), the image assets, the capture
+	// size or an image node it samples change. An image input linked straight to the Image output (output 0, RGBA) of a baked image node
+	// is not captured at all: its result texture is bound instead (no copy, its own resolution). Needs size and capture; a type with
+	// this flag must not set params, process, capture_count, capture_size, capture_format_at or smooth_sample.
+	bool pass_through_capture;
+	// Pass-through with capture: index of the input socket that is captured (0 when left out)
+	i32 image_input;
+	// Pass-through with capture: optional SECOND captured input, for an input the node reads at the neighbours of a pixel (Warp: the Map
+	// in Slope mode), which cannot be a shader input evaluated at the current pixel. Returns the index of the input socket to capture
+	// into a second render target of the node (node_previews[id + "_2"], the capture format and size of the first, direct binding of a baked
+	// node's result included), or -1 when the node needs none right now (decided on the links and settings; a target that is no longer
+	// needed is freed). NULL: never. Reads the links of the parser scope. The capture callback is called with make_image_node_capture_index()
+	// == 1 for it. Sampled with make_image_node_fetch_input(node, 1, ...).
+	i32 (*image_input2)(ui_node_t *node);
 } image_node_type_t;
+
+// A pair of render targets for a GPU pass that reads its previous result (a separable blur, a reduction chain): the pass reads
+// src and writes dst, make_image_node_ping_pong_swap exchanges them. See make_image_node_gpu_pass.
+typedef struct make_image_node_ping_pong {
+	gpu_texture_t *targets[2];
+	i32            src; // Index of the target the next pass reads, the other one is written
+} make_image_node_ping_pong_t;
+typedef struct util_skin_header {
+	u32 magic;
+	u32 version;
+	u32 vertex_count;
+	u32 index_count;
+	u32 joint_count;
+	u32 frame_count;
+	f32 scale_pos;
+	u32 name_len;
+} util_skin_header_t;
+
+typedef struct util_skin_view {
+	util_skin_header_t *h;
+	char               *name;
+	f32                *pos;
+	f32                *nor;
+	f32                *tex;
+	u32                *ind;
+	u16                *joints;
+	f32                *weights;
+	f32                *mats;
+	i32                *parents; // NULL when the blob has no bone section
+	f32                *heads;
+	f32                *tails;
+} util_skin_view_t;
