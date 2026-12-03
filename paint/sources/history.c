@@ -387,6 +387,7 @@ void history_swap_object_transform(history_step_t *step) {
 	physics_body_t *pb = o->_->body;
 	if (pb != NULL) {
 		physics_body_sync_transform(pb);
+		sim_world_collider_moved();
 	}
 	util_mesh_transform_changed();
 	context_select_paint_object(g_project->_->paint_objects->buffer[step->object]);
@@ -614,7 +615,9 @@ void history_undo() {
 			history_swap_meta(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
-			node_group_t *ng = ALLOC_INIT(node_group_t, {.canvas = NULL, .nodes = ui_nodes_create()});
+			node_group_t *ng = calloc(1, sizeof(node_group_t));
+			ng->canvas       = NULL;
+			ng->nodes        = ui_nodes_create();
 			array_insert(history_groups(step), step->canvas_group, ng);
 			history_swap_canvas(step);
 		}
@@ -720,13 +723,9 @@ bool history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 		render_path_bind_target(string("texpaint_nor%s", from_id_s), "tex1");
 		render_path_bind_target(string("texpaint_pack%s", from_id_s), "tex2");
 
-		gpu_texture_format_t format = base_bits == TEXTURE_BITS_BITS8    ? GPU_TEXTURE_FORMAT_RGBA32
-		                              : base_bits == TEXTURE_BITS_BITS16 ? GPU_TEXTURE_FORMAT_RGBA64
-		                                                                 : GPU_TEXTURE_FORMAT_RGBA128;
+		gpu_texture_format_t format = base_bits == TEXTURE_BITS_BITS8 ? GPU_TEXTURE_FORMAT_RGBA32 : GPU_TEXTURE_FORMAT_RGBA64;
 
-		char *pipe = format == GPU_TEXTURE_FORMAT_RGBA32   ? "copy_mrt3_pass"
-		             : format == GPU_TEXTURE_FORMAT_RGBA64 ? "copy_mrt3RGBA64_pass"
-		                                                   : "copy_mrt3RGBA128_pass";
+		char *pipe = format == GPU_TEXTURE_FORMAT_RGBA32 ? "copy_mrt3_pass" : "copy_mrt3RGBA64_pass";
 		render_path_draw_shader(string_tmp("Scene/copy_mrt3_pass/%s", pipe));
 	}
 	history_undo_i = (history_undo_i + 1) % g_config->undo_steps;
@@ -967,12 +966,15 @@ void history_reset() {
 		array_free(history_steps);
 		free(history_steps);
 	}
-	history_steps = any_array_create_from_raw(
-	    (void *[]){
-	        ALLOC_INIT(history_step_t,
-	                   {.name = tr("New"), .layer = 0, .layer_type = LAYER_SLOT_TYPE_LAYER, .layer_parent = -1, .object = 0, .material = 0, .brush = 0}),
-	    },
-	    1);
+	history_step_t *step       = calloc(1, sizeof(history_step_t));
+	step->name                 = tr("New");
+	step->layer                = 0;
+	step->layer_type           = LAYER_SLOT_TYPE_LAYER;
+	step->layer_parent         = -1;
+	step->object               = 0;
+	step->material             = 0;
+	step->brush                = 0;
+	history_steps              = any_array_create_from_raw((void *[]){step}, 1);
 	history_undos              = 0;
 	history_redos              = 0;
 	history_undo_i             = 0;
@@ -1041,26 +1043,27 @@ history_step_t *history_push(history_action_t action) {
 	i32 mpos = array_index_of(g_project->_->materials, g_context->material);
 	i32 bpos = array_index_of(g_project->_->brushes, g_context->brush);
 
-	history_step_t *step =
-	    ALLOC_INIT(history_step_t, {.name           = name,
-	                                .action         = action,
-	                                .layer          = lpos,
-	                                .layer_type     = slot_layer_is_mask(g_context->layer)    ? LAYER_SLOT_TYPE_MASK
-	                                                  : slot_layer_is_group(g_context->layer) ? LAYER_SLOT_TYPE_GROUP
-	                                                                                          : LAYER_SLOT_TYPE_LAYER,
-	                                .layer_parent   = g_context->layer->parent == NULL ? -1 : array_index_of(g_project->_->layers, g_context->layer->parent),
-	                                .object         = opos,
-	                                .material       = mpos,
-	                                .brush          = bpos,
-	                                .layer_opacity  = g_context->layer->mask_opacity,
-	                                .layer_blending = g_context->layer->blending});
+	history_step_t *step = calloc(1, sizeof(history_step_t));
+	step->name           = name;
+	step->action         = action;
+	step->layer          = lpos;
+	step->layer_type     = slot_layer_is_mask(g_context->layer)    ? LAYER_SLOT_TYPE_MASK
+	                       : slot_layer_is_group(g_context->layer) ? LAYER_SLOT_TYPE_GROUP
+	                                                               : LAYER_SLOT_TYPE_LAYER;
+	step->layer_parent   = g_context->layer->parent == NULL ? -1 : array_index_of(g_project->_->layers, g_context->layer->parent);
+	step->object         = opos;
+	step->material       = mpos;
+	step->brush          = bpos;
+	step->layer_opacity  = g_context->layer->mask_opacity;
+	step->layer_blending = g_context->layer->blending;
+
+	step->undo_slots           = history_pending_undo_slots;
+	history_pending_undo_slots = 0;
 
 	if (history_group_depth > 0) {
 		step->with_prev      = history_group_pushed;
 		history_group_pushed = true;
 	}
-	step->undo_slots           = history_pending_undo_slots;
-	history_pending_undo_slots = 0;
 
 	any_array_push(history_steps, step);
 	history_trim();
@@ -1160,7 +1163,7 @@ history_step_t *history_delete_layer(slot_layer_t *l) {
 
 void history_clear_layer() {
 	history_swap_active();
-	history_pending_undo_slots++;
+	history_pending_undo_slots++; // history_swap_active writes a ring layer without history_copy_to_undo
 	history_push(HISTORY_ACTION_CLEAR_LAYER);
 }
 
