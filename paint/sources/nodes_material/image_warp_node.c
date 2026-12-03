@@ -185,36 +185,36 @@ char *image_warp_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
 void image_warp_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
-	ui_node_t *image_warp_node_def =
-	    ALLOC_INIT(ui_node_t, {.id     = 0,
-	                           .name   = _tr("Warp"),
-	                           .type   = "TEX_IMAGE_WARP",
-	                           .x      = 0,
-	                           .y      = 0,
-	                           .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // Bakes nothing: a shader on the mesh over captures of Image (and Map in Slope mode)
-	                           .inputs = any_array_create_from_raw(
-	                               (void *[]){
-	                                   make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                                   make_image_node_socket(_tr("Map"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                                   make_image_node_socket(_tr("Strength"), "VALUE", value_color, f32_array_create_x(0.05), -0.5, 0.5, 1000),
-	                                   make_image_node_socket(_tr("Angle"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
-	                                   make_image_node_socket(_tr("Blur"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                               },
-	                               5),
-	                           .outputs = any_array_create_from_raw(
-	                               (void *[]){
-	                                   make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                               },
-	                               1),
-	                           .buttons = any_array_create_from_raw(
-	                               (void *[]){
-	                                   make_image_node_capture_size_setting(),
-	                                   make_image_node_setting(_tr("Direction"), "ENUM", 0, "Angle\nSlope of Map"),
-	                                   make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                               },
-	                               3),
-	                           .width = 0,
-	                           .flags = 0});
+	ui_node_t *image_warp_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
+	                .name   = _tr("Warp"),
+	                .type   = "TEX_IMAGE_WARP",
+	                .x      = 0,
+	                .y      = 0,
+	                .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // Bakes nothing: a shader on the mesh over captures of Image (and Map in Slope mode)
+	                .inputs = any_array_create_from_raw(
+	                    (void *[]){
+	                        make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	                        make_image_node_socket(_tr("Map"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	                        make_image_node_socket(_tr("Strength"), "VALUE", value_color, f32_array_create_x(0.05), -0.5, 0.5, 1000),
+	                        make_image_node_socket(_tr("Angle"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
+	                        make_image_node_socket(_tr("Blur"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                    },
+	                    5),
+	                .outputs = any_array_create_from_raw(
+	                    (void *[]){
+	                        make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                    },
+	                    1),
+	                .buttons = any_array_create_from_raw(
+	                    (void *[]){
+	                        make_image_node_capture_size_setting(),
+	                        make_image_node_setting(_tr("Direction"), "ENUM", 0, "Angle\nSlope of Map"),
+	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	                    },
+	                    3),
+	                .width = 0,
+	                .flags = 0});
 
 	any_array_push(nodes_material_filter, image_warp_node_def);
 	any_map_set(parser_material_node_values, "TEX_IMAGE_WARP", image_warp_node_value);
