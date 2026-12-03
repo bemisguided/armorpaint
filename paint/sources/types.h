@@ -49,13 +49,55 @@ typedef struct mesh_geo {
 	i32  index_capacity;
 } mesh_geo_t;
 
+typedef struct mesh_volume {
+	i32                 uid; // Object
+	i32                 n[3];
+	f32                 min[3]; // Grid corner, world space
+	f32                 cell;
+	f32                 box_min[3]; // Around the cells holding gas, world space, empty when min > max
+	f32                 box_max[3];
+	f32                 emission; // Of the flame per unit of distance, 0 for smoke
+	i32                 width;
+	i32                 height;
+	u8                 *atlas; // Rgba per texel: flame, density, empty block
+	u32                 version;
+	struct gpu_texture *texture;
+	u32                 texture_version;
+	struct gpu_texture *record; // Grid, look and box for the path tracer, 5 x 1 rgba128
+	f32                 record_data[20];
+	struct gpu_buffer  *sparks; // Indices of the spark triangles for the path tracer, which leaves out the surface
+	void               *sparks_data;
+	u32                 sparks_version;
+} mesh_volume_t;
+
+typedef struct mesh_scatter {
+	i32               host_uid;
+	i32               target_uid;
+	i32               count;
+	f32               align;
+	f32               offset_z;
+	f32              *pos_local;
+	f32              *nor_local;
+	f32              *yaw;
+	f32              *scale_mult;
+	f32              *urandom;
+	mat4_t           *world;
+	mat4_t           *world_unpack;
+	bool              matrices_valid;
+	mat4_t            host_world;
+	mat4_t            target_world;
+	struct mesh_data *target_data;
+	f32               target_scale_pos;
+	u32               target_topology;
+	f32               target_min_z;
+} mesh_scatter_t;
+
 typedef struct mesh_geo_image {
-	i32  width;
-	i32  height;
-	u8  *pixels;  // As stored in the texture, rows from v 0, read with mesh_geo_image_sample
-	i32  format;  // gpu_texture_format_t of the pixels
-	bool bgra;    // 8 bit rgba pixels in bgra order
-	i32  channel; // 0 - 3 reads that channel in all four, -1 rgba
+	i32 width;
+	i32 height;
+	u8 *pixels;  // As stored in the texture, rows from v 0, read with mesh_geo_image_sample
+	i32 format;  // gpu_texture_format_t of the pixels
+	i32 channel; // 0 - 3 reads that channel in all four, -1 rgba
 } mesh_geo_image_t;
 
 typedef struct slot_layer {
@@ -309,6 +351,7 @@ typedef struct context {
 	mesh_format_t               export_mesh_format;
 	i32                         export_mesh_index;
 	bool                        pack_assets_on_export;
+	bool                        export_mesh_embed_textures;
 	bool                        pack_assets_on_save;
 	vec4_t                      paint_vec;
 	f32                         last_paint_x;
@@ -722,6 +765,7 @@ typedef struct project {
 	struct f32_array_t_array                    *mesh_paths;         // Path and curve tool points
 	struct ui_node_canvas_t_array               *mesh_groups;
 	struct meta_t_array                         *metas;
+	struct buffer                               *rigs;
 	project_runtime_t                           *_;
 } project_t;
 
@@ -883,182 +927,182 @@ typedef struct float_node {
 
 typedef struct node_group_t_array {
 	node_group_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } node_group_t_array_t;
 
 typedef struct neural_node_model_t_array {
 	neural_node_model_t **buffer;
-	int                   length;
-	int                   capacity;
+	size_t                length;
+	size_t                capacity;
 } neural_node_model_t_array_t;
 
 typedef struct buffer_t_array {
 	buffer_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } buffer_t_array_t;
 
 typedef struct f32_array_t_array {
 	f32_array_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } f32_array_t_array_t;
 
 typedef struct slot_material_t_array {
 	slot_material_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } slot_material_t_array_t;
 
 typedef struct mesh_object_t_array {
 	mesh_object_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } mesh_object_t_array_t;
 
 typedef struct ui_node_canvas_t_array {
 	ui_node_canvas_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_canvas_t_array_t;
 
 typedef struct node_list_t_array {
 	node_list_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } node_list_t_array_t;
 
 typedef struct slot_brush_t_array {
 	slot_brush_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_brush_t_array_t;
 
 typedef struct asset_t_array {
 	asset_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } asset_t_array_t;
 
 typedef struct slot_font_t_array {
 	slot_font_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } slot_font_t_array_t;
 
 typedef struct slot_sound_t_array {
 	slot_sound_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_sound_t_array_t;
 
 typedef struct slot_layer_t_array {
 	slot_layer_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } slot_layer_t_array_t;
 
 typedef struct gpu_texture_t_array {
 	gpu_texture_t **buffer;
-	int             length;
-	int             capacity;
+	size_t          length;
+	size_t          capacity;
 } gpu_texture_t_array_t;
 
 typedef struct ui_node_socket_t_array {
 	ui_node_socket_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_socket_t_array_t;
 
 typedef struct logic_node_t_array {
 	logic_node_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } logic_node_t_array_t;
 
 typedef struct transform_t_array {
 	transform_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } transform_t_array_t;
 
 typedef struct ui_node_button_t_array {
 	ui_node_button_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } ui_node_button_t_array_t;
 
 typedef struct logic_node_input_t_array {
 	logic_node_input_t **buffer;
-	int                  length;
-	int                  capacity;
+	size_t               length;
+	size_t               capacity;
 } logic_node_input_t_array_t;
 
 typedef struct history_step_t_array {
 	history_step_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } history_step_t_array_t;
 
 typedef struct object_t_array {
 	object_t **buffer;
-	int        length;
-	int        capacity;
+	size_t     length;
+	size_t     capacity;
 } object_t_array_t;
 
 typedef struct render_target_t_array {
 	render_target_t **buffer;
-	int               length;
-	int               capacity;
+	size_t            length;
+	size_t            capacity;
 } render_target_t_array_t;
 
 typedef struct ui_node_link_t_array {
 	ui_node_link_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } ui_node_link_t_array_t;
 
 typedef struct mesh_data_t_array {
 	mesh_data_t **buffer;
-	int           length;
-	int           capacity;
+	size_t        length;
+	size_t        capacity;
 } mesh_data_t_array_t;
 
 typedef struct shader_context_t_array {
 	shader_context_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } shader_context_t_array_t;
 
 typedef struct raw_mesh_t_array {
 	raw_mesh_t **buffer;
-	int          length;
-	int          capacity;
+	size_t       length;
+	size_t       capacity;
 } raw_mesh_t_array_t;
 
 typedef struct export_preset_texture_t_array {
 	export_preset_texture_t **buffer;
-	int                       length;
-	int                       capacity;
+	size_t                    length;
+	size_t                    capacity;
 } export_preset_texture_t_array_t;
 
 typedef struct layer_data_t_array {
 	layer_data_t **buffer;
-	int            length;
-	int            capacity;
+	size_t         length;
+	size_t         capacity;
 } layer_data_t_array_t;
 
 typedef struct timeline_layer_keyframe_data_t_array {
 	timeline_layer_keyframe_data_t **buffer;
-	int                              length;
-	int                              capacity;
+	size_t                           length;
+	size_t                           capacity;
 } timeline_layer_keyframe_data_t_array_t;
 
 typedef struct timeline_mesh_keyframe_data_t_array {
 	timeline_mesh_keyframe_data_t **buffer;
-	int                             length;
-	int                             capacity;
+	size_t                          length;
+	size_t                          capacity;
 } timeline_mesh_keyframe_data_t_array_t;
 
 typedef struct material_data2 {
@@ -1075,38 +1119,38 @@ typedef struct material_data2 {
 
 typedef struct material_data2_t_array {
 	material_data2_t **buffer;
-	int                length;
-	int                capacity;
+	size_t             length;
+	size_t             capacity;
 } material_data2_t_array_t;
 
 typedef struct meta_t_array {
 	meta_t **buffer;
-	int      length;
-	int      capacity;
+	size_t   length;
+	size_t   capacity;
 } meta_t_array_t;
 
 typedef struct ui_node_t_array {
 	ui_node_t **buffer;
-	int         length;
-	int         capacity;
+	size_t      length;
+	size_t      capacity;
 } ui_node_t_array_t;
 
 typedef struct packed_asset_t_array {
 	packed_asset_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } packed_asset_t_array_t;
 
 typedef struct swatch_color_t_array {
 	swatch_color_t **buffer;
-	int              length;
-	int              capacity;
+	size_t           length;
+	size_t           capacity;
 } swatch_color_t_array_t;
 
 typedef struct stage_t_array {
 	stage_t **buffer;
-	int       length;
-	int       capacity;
+	size_t    length;
+	size_t    capacity;
 } stage_t_array_t;
 
 // Per node ui state of the custom node editors (ui_nodes_editor_state())
@@ -1119,3 +1163,29 @@ typedef struct ui_nodes_editor_state {
 	ui_color_state_t color_state;
 	i32              line;
 } ui_nodes_editor_state_t;
+
+typedef struct util_skin_header {
+	u32 magic;
+	u32 version;
+	u32 vertex_count;
+	u32 index_count;
+	u32 joint_count;
+	u32 frame_count;
+	f32 scale_pos;
+	u32 name_len;
+} util_skin_header_t;
+
+typedef struct util_skin_view {
+	util_skin_header_t *h;
+	char               *name;
+	f32                *pos;
+	f32                *nor;
+	f32                *tex;
+	u32                *ind;
+	u16                *joints;
+	f32                *weights;
+	f32                *mats;
+	i32                *parents; // NULL when the blob has no bone section
+	f32                *heads;
+	f32                *tails;
+} util_skin_view_t;

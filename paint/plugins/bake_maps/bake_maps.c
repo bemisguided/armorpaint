@@ -11,6 +11,7 @@
 #include "engine.h"
 #include "iron_array.h"
 #include "iron_image.h"
+#include "iron_image_write.h"
 #include "iron_input.h"
 #include "iron_map.h"
 #include "iron_obj.h"
@@ -48,8 +49,6 @@ i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
 extern bool        bake_texture_node_baking;
 extern i32         render_path_raytrace_bake_current_sample;
-unsigned char     *stbi_load_from_memory(unsigned char const *buffer, int len, int *x, int *y, int *comp, int req_comp);
-void               stbi_image_free(void *p);
 
 #define BAKE_TYPE_CAVITY 14 // Cpu only, signed curvature of the sampled surface
 
@@ -1741,10 +1740,6 @@ static void bake_maps_gpu_done(void *_) {
 		bake_maps_gpu_h   = t->height;
 	}
 	memcpy(bake_maps_gpu_out, pixels->buffer, t->width * t->height * 4);
-#ifdef IRON_BGRA
-	buffer_t out = {.buffer = bake_maps_gpu_out, .length = t->width * t->height * 4};
-	buffer_bgra_swap(&out); // Render targets read back in the native order
-#endif
 	bake_maps_gpu_last = true;
 }
 
@@ -1867,13 +1862,7 @@ static minic_val_t bake_maps_save(minic_val_t *a, int n) {
 	i32      h      = bake_maps_gpu_last ? bake_maps_gpu_h : bake_rays_h;
 	char    *file   = string("%s%s%s", folder, PATH_SEP, file_name);
 	buffer_t pixels = {.buffer = out, .length = w * h * 4};
-#ifdef IRON_BGRA
-	buffer_bgra_swap(&pixels); // The png writer takes the native order, the bake is RGBA
-#endif
 	iron_write_png(file, &pixels, w, h, 0);
-#ifdef IRON_BGRA
-	buffer_bgra_swap(&pixels);
-#endif
 
 	asset_t_array_t *assets = g_project->_->assets;
 	for (i32 i = 0; i < assets->length; ++i) {
@@ -2546,12 +2535,12 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	}
 	i32 w = bake_rays_w, h = bake_rays_h;
 	i32 iw, ih, comp;
-	u8 *px = stbi_load_from_memory(blob->buffer, blob->length, &iw, &ih, &comp, 4);
+	u8 *px = iron_image_load(blob->buffer, blob->length, &iw, &ih, &comp);
 	free(blob->buffer);
 	free(blob);
 	if (px == NULL || iw != w || ih != h) {
 		if (px != NULL) {
-			stbi_image_free(px);
+			free(px);
 		}
 		return minic_val_int(0);
 	}
@@ -2593,16 +2582,13 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 		inpaint_normalize(&j, todo, count);
 	}
 	buffer_t b = {.buffer = px, .length = w * h * 4};
-#ifdef IRON_BGRA
-	buffer_bgra_swap(&b); // The png writer takes the native order, the decoded png is RGBA
-#endif
 	iron_write_png(path, &b, w, h, 0);
 	project_reimport_texture(asset);
 	free(j.known);
 	free(j.src);
 	free(todo);
 	free(isl);
-	stbi_image_free(px);
+	free(px);
 	return minic_val_int(count > 0);
 }
 
