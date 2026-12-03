@@ -76,6 +76,7 @@ void tab_materials_delete_material(slot_material_t *m) {
 			l->fill_material = NULL;
 		}
 	}
+	g_context->material = m; // History stores the selected material
 	history_delete_material();
 	context_select_material(i == g_project->_->materials->length - 1 ? i - 1 : i + 1);
 	array_splice(g_project->_->materials, i, 1);
@@ -161,7 +162,7 @@ void tab_materials_draw_slots_menu() {
 
 	if (ui_menu_button(tr("To Fill Layer"), "", ICON_SPHERE)) {
 		context_select_material(i);
-		layers_create_fill_layer(UV_TYPE_UVMAP, mat4_nan(), -1);
+		layers_create_fill_layer(UV_TYPE_UVMAP, mat4_nan(), -1, -1);
 	}
 
 	if (ui_menu_button(tr("Export"), "", ICON_EXPORT)) {

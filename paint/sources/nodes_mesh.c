@@ -4,9 +4,7 @@
 #define NODES_MESH_SOCKET_COL 0xff00d6a3
 #define NODES_MESH_MAX_DEPTH  64
 
-static any_array_t *nodes_mesh_slots           = NULL;
-static bool         nodes_mesh_refresh_pending = false;
-static i32          nodes_mesh_eval_depth;
+static bool nodes_mesh_refresh_pending = false;
 
 static mesh_geo_t *nodes_mesh_eval_node(ui_node_t *node);
 
@@ -14,20 +12,19 @@ static mesh_geo_t *nodes_mesh_eval_node(ui_node_t *node);
 
 static ui_node_socket_t *nodes_mesh_socket(char *name, char *type, f32_array_t *value, f32 min, f32 max, f32 precision) {
 	bool is_mesh = string_equals(type, "MESH");
-	return ALLOC_INIT(ui_node_socket_t, {.name          = name,
-	                                     .type          = type,
-	                                     .color         = is_mesh ? NODES_MESH_SOCKET_COL : nodes_material_get_socket_color(type),
-	                                     .default_value = value,
-	                                     .min           = min,
-	                                     .max           = max,
-	                                     .precision     = precision,
-	                                     .display       = string_equals(type, "VECTOR") ? 1 : 0});
+	return ui_node_socket_create((ui_node_socket_t){.name          = name,
+	                                                .type          = type,
+	                                                .color         = is_mesh ? NODES_MESH_SOCKET_COL : nodes_material_get_socket_color(type),
+	                                                .default_value = value,
+	                                                .min           = min,
+	                                                .max           = max,
+	                                                .precision     = precision,
+	                                                .display       = string_equals(type, "VECTOR") ? 1 : 0});
 }
 
 ui_node_t *nodes_mesh_def(ui_node_t_array_t *category, char *name, char *type, u32 color, char *output_type) {
-	ui_node_t *n =
-	    ALLOC_INIT(ui_node_t,
-	               {.name = name, .type = type, .color = color, .inputs = any_array_create(0), .outputs = any_array_create(0), .buttons = any_array_create(0)});
+	ui_node_t *n = ui_node_create(
+	    (ui_node_t){.name = name, .type = type, .color = color, .inputs = any_array_create(0), .outputs = any_array_create(0), .buttons = any_array_create(0)});
 	if (output_type != NULL) {
 		char        *output_name = string_equals(output_type, "MESH") ? _tr("Mesh") : string_equals(output_type, "VECTOR") ? _tr("Vector") : _tr("Value");
 		f32_array_t *value       = string_equals(output_type, "VECTOR") ? f32_array_create_xyz(0.0, 0.0, 0.0) : f32_array_create_x(0.0);
@@ -53,15 +50,15 @@ void nodes_mesh_def_vector(ui_node_t *n, char *name, f32 x, f32 y, f32 z, f32 mi
 }
 
 void nodes_mesh_def_button(ui_node_t *n, char *name, char *type, f32 value, char *texts) {
-	ui_node_button_t *b = ALLOC_INIT(ui_node_button_t, {.name          = name,
-	                                                    .type          = type,
-	                                                    .output        = 0,
-	                                                    .default_value = f32_array_create_x(value),
-	                                                    .data          = texts != NULL ? u8_array_create_from_string(texts) : NULL,
-	                                                    .min           = 0.0,
-	                                                    .max           = 1.0,
-	                                                    .precision     = 100,
-	                                                    .height        = 0});
+	ui_node_button_t *b = ui_node_button_create((ui_node_button_t){.name          = name,
+	                                                               .type          = type,
+	                                                               .output        = 0,
+	                                                               .default_value = f32_array_create_x(value),
+	                                                               .data          = texts != NULL ? u8_array_create_from_string(texts) : NULL,
+	                                                               .min           = 0.0,
+	                                                               .max           = 1.0,
+	                                                               .precision     = 100,
+	                                                               .height        = 0});
 	any_array_push(n->buttons, b);
 }
 
@@ -83,12 +80,18 @@ void nodes_mesh_init() {
 	nodes_mesh_modifier = any_array_create(0);
 	mesh_transform_node_init();
 	mesh_array_node_init();
+	mesh_scatter_node_init();
 	mesh_mirror_node_init();
 	mesh_subdivide_node_init();
 	mesh_smooth_node_init();
 	mesh_decimate_node_init();
 	mesh_bevel_node_init();
 	mesh_displace_node_init();
+	mesh_fluid_node_init();
+	mesh_cloth_node_init();
+	mesh_fracture_node_init();
+	mesh_smoke_node_init();
+	mesh_fire_node_init();
 	mesh_script_node_init();
 
 	nodes_mesh_combine = any_array_create(0);
@@ -147,6 +150,68 @@ void util_geo_free(mesh_geo_t *g) {
 	free(g->tex);
 	free(g->ind);
 	free(g);
+}
+
+// Uvs box projected over a box which holds all of the mesh, so the uvs stay in 0 - 1
+void util_geo_uv_box(mesh_geo_t *g, f32 *mn, f32 *mx) {
+	f32 size       = fmaxf(fmaxf(fmaxf(mx[0] - mn[0], mx[1] - mn[1]), mx[2] - mn[2]), 1e-6f); // Same scale on all axes
+	f32 gap        = 1.0f / 256.0f;                                                           // Around each cell
+	f32 cell       = 0.5f - gap * 2.0f;
+	i32 keep[3][2] = {{1, 2}, {0, 2}, {0, 1}};                   // Position axes on the plane of each axis
+	f32 at[3][2]   = {{0.5f, 0.0f}, {0.0f, 0.5f}, {0.0f, 0.0f}}; // Corner of the cell of each plane
+
+	// A vertex for each plane its faces are on
+	i32 *split = malloc(sizeof(i32) * g->vertex_count * 3);
+	i32 *src   = malloc(sizeof(i32) * g->vertex_count * 3);
+	u8  *plane = malloc(g->vertex_count * 3);
+	for (i32 i = 0; i < g->vertex_count * 3; ++i) {
+		split[i] = -1;
+	}
+	i32 count = 0;
+	for (i32 t = 0; t + 2 < g->index_count; t += 3) {
+		f32 *a    = &g->pos[g->ind[t] * 3];
+		f32 *b    = &g->pos[g->ind[t + 1] * 3];
+		f32 *c    = &g->pos[g->ind[t + 2] * 3];
+		f32  e[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+		f32  f[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+		f32  n[3] = {fabsf(e[1] * f[2] - e[2] * f[1]), fabsf(e[2] * f[0] - e[0] * f[2]), fabsf(e[0] * f[1] - e[1] * f[0])};
+		u8   axis = n[0] > n[1] && n[0] > n[2] ? 0 : n[1] > n[2] ? 1 : 2;
+		for (i32 k = 0; k < 3; ++k) {
+			i32 key = g->ind[t + k] * 3 + axis;
+			if (split[key] < 0) {
+				split[key]   = count;
+				src[count]   = g->ind[t + k];
+				plane[count] = axis;
+				count++;
+			}
+			g->ind[t + k] = split[key];
+		}
+	}
+
+	f32 *pos = malloc(sizeof(f32) * (count * 3 + 1));
+	f32 *nor = malloc(sizeof(f32) * (count * 3 + 1));
+	f32 *tex = malloc(sizeof(f32) * (count * 2 + 1));
+	for (i32 i = 0; i < count; ++i) {
+		memcpy(&pos[i * 3], &g->pos[src[i] * 3], sizeof(f32) * 3);
+		memcpy(&nor[i * 3], &g->nor[src[i] * 3], sizeof(f32) * 3);
+		u8 p = plane[i];
+		for (i32 k = 0; k < 2; ++k) { // A surface may reach a little past the box, stay in the cell
+			i32 axis       = keep[p][k];
+			f32 x          = fminf(fmaxf((pos[i * 3 + axis] - mn[axis]) / size, 0.0f), 1.0f);
+			tex[i * 2 + k] = at[p][k] + gap + x * cell;
+		}
+	}
+	free(split);
+	free(src);
+	free(plane);
+	free(g->pos);
+	free(g->nor);
+	free(g->tex);
+	g->pos             = pos;
+	g->nor             = nor;
+	g->tex             = tex;
+	g->vertex_count    = count;
+	g->vertex_capacity = count;
 }
 
 mesh_geo_t *nodes_mesh_geo_from_data(mesh_data_t *md) {
@@ -210,17 +275,18 @@ mesh_data_t *nodes_mesh_geo_to_data(mesh_geo_t *g, char *name) {
 	}
 	memcpy(inda->buffer, g->ind, g->index_count * sizeof(u32));
 
-	mesh_data_t *raw   = ALLOC_INIT(mesh_data_t, {.name          = string_copy(name),
-	                                              .vertex_arrays = any_array_create_from_raw(
-                                                    (void *[]){
-                                                        ALLOC_INIT(vertex_array_t, {.values = va0, .attrib = "pos", .data = "short4norm"}),
-                                                        ALLOC_INIT(vertex_array_t, {.values = va1, .attrib = "nor", .data = "short2norm"}),
-                                                        ALLOC_INIT(vertex_array_t, {.values = va2, .attrib = "tex", .data = "short2norm"}),
-                                                    },
-                                                    3),
-	                                              .index_array = inda,
-	                                              .scale_pos   = scale_pos,
-	                                              .scale_tex   = scale_tex});
+	mesh_data_t *raw   = calloc(1, sizeof(mesh_data_t));
+	raw->name          = string_copy(name);
+	raw->vertex_arrays = any_array_create_from_raw(
+	    (void *[]){
+	        vertex_array_create("pos", "short4norm", va0),
+	        vertex_array_create("nor", "short2norm", va1),
+	        vertex_array_create("tex", "short2norm", va2),
+	    },
+	    3);
+	raw->index_array   = inda;
+	raw->scale_pos     = scale_pos;
+	raw->scale_tex     = scale_tex;
 	mesh_data_t *md    = mesh_data_create(raw);
 	md->_->owns_arrays = true;
 	return md;
@@ -258,6 +324,63 @@ void nodes_mesh_geo_transform(mesh_geo_t *g, mat4_t m) {
 	if (mat4_determinant(m) < 0.0) {
 		nodes_mesh_geo_flip(g);
 	}
+}
+
+static i32 nodes_mesh_sort_f32(const void *a, const void *b) {
+	f32 x = *(f32 *)a, y = *(f32 *)b;
+	return (x > y) - (x < y);
+}
+
+// Surface crossings of a ray up from (x, y), sorted
+static i32 nodes_mesh_column_hits(f32 *pos, u32 *ind, i32 index_count, f32 x, f32 y, f32 *hits) {
+	i32 count = 0;
+	for (i32 t = 0; t + 2 < index_count; t += 3) {
+		f32 *a = &pos[ind[t] * 3];
+		f32 *b = &pos[ind[t + 1] * 3];
+		f32 *c = &pos[ind[t + 2] * 3];
+		f32  d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+		if (fabsf(d) < 1e-12f) {
+			continue; // Parallel to the ray
+		}
+		f32 u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
+		f32 v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
+		f32 w = 1.0f - u - v;
+		if (u < 0.0f || v < 0.0f || w < 0.0f) {
+			continue;
+		}
+		hits[count++] = u * a[2] + v * b[2] + w * c[2];
+	}
+	qsort(hits, count, sizeof(f32), nodes_mesh_sort_f32);
+	return count;
+}
+
+// Marks the lattice points origin + index * cell which are inside the closed mesh, by casting a ray up each column
+void nodes_mesh_geo_voxelize(f32 *pos, u32 *ind, i32 index_count, f32 *origin, f32 cell, i32 nx, i32 ny, i32 nz, u8 *inside) {
+	f32 *hits = malloc(sizeof(f32) * (index_count / 3 + 1));
+	for (i32 j = 0; j < ny; ++j) {
+		for (i32 i = 0; i < nx; ++i) {
+			f32 x     = origin[0] + i * cell;
+			f32 y     = origin[1] + j * cell;
+			i32 count = nodes_mesh_column_hits(pos, ind, index_count, x, y, hits);
+			if (count % 2 == 1) {
+				// The ray went through an edge and counted it twice or not at all, try again beside it
+				count = nodes_mesh_column_hits(pos, ind, index_count, x + cell * 0.0137f, y + cell * 0.0071f, hits);
+				if (count % 2 == 1) {
+					count = 0;
+				}
+			}
+			// Points between pairs of surface crossings are inside
+			i32 h = 0;
+			for (i32 k = 0; k < nz; ++k) {
+				f32 z = origin[2] + k * cell;
+				while (h < count && hits[h] < z) {
+					h++;
+				}
+				inside[i + nx * (j + ny * k)] = h % 2;
+			}
+		}
+	}
+	free(hits);
 }
 
 // Evaluation
@@ -305,8 +428,6 @@ i32 nodes_mesh_button(ui_node_t *node, i32 button) {
 	return (i32)node->buttons->buffer[button]->default_value->buffer[0];
 }
 
-static mesh_object_t *nodes_mesh_object(i32 uid);
-
 static ui_node_t_array_t *nodes_mesh_all_nodes(ui_node_canvas_t *c) {
 	ui_node_t_array_t *nodes    = any_array_create(0);
 	any_array_t       *canvases = any_array_create(0);
@@ -338,6 +459,28 @@ static bool nodes_mesh_has_node(ui_node_canvas_t *c, char *type) {
 	return found;
 }
 
+// Sand from the fluid node, rendered as individual grains by the full path tracer
+bool nodes_mesh_is_granular(mesh_object_t *o) {
+	mesh_nodes_t *slot = nodes_mesh_get(o, false);
+	if (slot == NULL || slot->canvas == NULL) {
+		return false;
+	}
+	ui_node_t_array_t *nodes = nodes_mesh_all_nodes(slot->canvas);
+	bool               found = false;
+	for (i32 i = 0; i < nodes->length && !found; ++i) {
+		ui_node_t *n = nodes->buffer[i];
+		found        = string_equals(n->type, "MESH_FLUID") && nodes_mesh_button(n, 0) == 2;
+	}
+	array_delete(nodes);
+	return found;
+}
+
+// Gas from the smoke and fire nodes, rendered as a volume by the full path tracer
+bool nodes_mesh_is_volume(mesh_object_t *o) {
+	mesh_nodes_t *slot = nodes_mesh_get(o, false);
+	return slot != NULL && slot->canvas != NULL && (nodes_mesh_has_node(slot->canvas, "MESH_SMOKE") || nodes_mesh_has_node(slot->canvas, "MESH_FIRE"));
+}
+
 static mesh_nodes_t *nodes_mesh_find(i32 uid) {
 	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
 		mesh_nodes_t *s = nodes_mesh_slots->buffer[i];
@@ -358,7 +501,7 @@ static void nodes_mesh_sync_objects(ui_node_canvas_t *c) {
 	mesh_object_t_array_t *objects = g_project->_->paint_objects;
 	for (i32 i = 0; i < c->nodes->length; ++i) {
 		ui_node_t *n = c->nodes->buffer[i];
-		if (!string_equals(n->type, "MESH_OBJECT")) {
+		if (!string_equals(n->type, "MESH_OBJECT") && !string_equals(n->type, "MESH_SCATTER")) {
 			continue;
 		}
 		ui_node_button_t *b = n->buttons->buffer[0];
@@ -499,6 +642,7 @@ static mesh_geo_t *nodes_mesh_eval_node(ui_node_t *node) {
 
 // Returns NULL when the original mesh is used as is
 static mesh_data_t *nodes_mesh_eval(mesh_nodes_t *slot, mesh_object_t *o) {
+	mesh_scatter_clear(o->base->uid);
 	ui_node_t *output = NULL;
 	for (i32 i = 0; i < slot->canvas->nodes->length; ++i) {
 		ui_node_t *n = slot->canvas->nodes->buffer[i];
@@ -543,7 +687,7 @@ static mesh_data_t *nodes_mesh_eval(mesh_nodes_t *slot, mesh_object_t *o) {
 	return md;
 }
 
-static u32 nodes_mesh_hash_bytes(u32 hash, void *data, i32 length) {
+u32 nodes_mesh_hash_bytes(u32 hash, void *data, i32 length) {
 	for (i32 i = 0; i < length; ++i) {
 		hash = (hash ^ ((unsigned char *)data)[i]) * 16777619u;
 	}
@@ -576,6 +720,17 @@ static u32 nodes_mesh_hash_canvas(u32 hash, ui_node_canvas_t *c, mesh_object_t *
 			}
 			hash = nodes_mesh_hash_bytes(hash, &ref, sizeof(ref));
 			continue;
+		}
+		if (string_equals(n->type, "MESH_SCATTER")) {
+			mesh_object_t *ref = nodes_mesh_node_object(n);
+			if (ref != NULL) {
+				i32 count = ref->data->index_array->length;
+				hash      = nodes_mesh_hash_bytes(hash, &ref->data, sizeof(ref->data));
+				hash      = nodes_mesh_hash_bytes(hash, &count, sizeof(count));
+				hash      = nodes_mesh_hash_bytes(hash, ref->base->transform->world.m, sizeof(f32) * 16);
+			}
+			hash = nodes_mesh_hash_bytes(hash, &ref, sizeof(ref));
+			hash = nodes_mesh_hash_bytes(hash, o->base->transform->world.m, sizeof(f32) * 16);
 		}
 		if (string_equals(n->type, "TEX_IMAGE") || string_equals(n->type, "LAYER_MASK")) {
 			gpu_texture_t *texture = mesh_image_node_texture(n); // Reimported, replaced or swapped by undo
@@ -613,13 +768,13 @@ static u32 nodes_mesh_hash_canvas(u32 hash, ui_node_canvas_t *c, mesh_object_t *
 	return hash;
 }
 
-static u32 nodes_mesh_hash(ui_node_canvas_t *c, mesh_object_t *o) {
+u32 nodes_mesh_hash(ui_node_canvas_t *c, mesh_object_t *o) {
 	return nodes_mesh_hash_canvas(2166136261u, c, o, 0);
 }
 
 // Slots
 
-static mesh_object_t *nodes_mesh_object(i32 uid) {
+mesh_object_t *nodes_mesh_object(i32 uid) {
 	if (g_project->_->paint_objects == NULL) {
 		return NULL;
 	}
@@ -637,16 +792,19 @@ static bool nodes_mesh_is_default(ui_node_canvas_t *c) {
 
 static ui_node_canvas_t *nodes_mesh_default_canvas(ui_nodes_t *nodes) {
 	nodes_mesh_init();
-	ui_node_canvas_t *c  = ALLOC_INIT(ui_node_canvas_t, {.name = "", .nodes = any_array_create(0), .links = any_array_create(0)});
-	ui_node_t        *in = ui_nodes_make_node(nodes_mesh_input_def, nodes, c);
-	in->x                = 100;
-	in->y                = 200;
+	ui_node_canvas_t *c = calloc(1, sizeof(ui_node_canvas_t));
+	c->name             = "";
+	c->nodes            = any_array_create(0);
+	c->links            = any_array_create(0);
+	ui_node_t *in       = ui_nodes_make_node(nodes_mesh_input_def, nodes, c);
+	in->x               = 100;
+	in->y               = 200;
 	any_array_push(c->nodes, in);
 	ui_node_t *out = ui_nodes_make_node(nodes_mesh_output_def, nodes, c);
 	out->x         = 420;
 	out->y         = 200;
 	any_array_push(c->nodes, out);
-	ui_node_link_t *l = ALLOC_INIT(ui_node_link_t, {.id = 0, .from_id = in->id, .from_socket = 0, .to_id = out->id, .to_socket = 0});
+	ui_node_link_t *l = ui_node_link_create(0, in->id, 0, out->id, 0);
 	any_array_push(c->links, l);
 	ui_nodes_node_changed = NULL;
 	return c;
@@ -673,7 +831,10 @@ mesh_nodes_t *nodes_mesh_get(mesh_object_t *o, bool create) {
 		if (nodes_mesh_slots == NULL) {
 			nodes_mesh_slots = any_array_create(0);
 		}
-		slot         = ALLOC_INIT(mesh_nodes_t, {.uid = o->base->uid, .input = o->data, .output = o->data});
+		slot         = calloc(1, sizeof(mesh_nodes_t));
+		slot->uid    = o->base->uid;
+		slot->input  = o->data;
+		slot->output = o->data;
 		slot->nodes  = ui_nodes_create();
 		slot->canvas = nodes_mesh_default_canvas(slot->nodes);
 		slot->hash   = nodes_mesh_hash(slot->canvas, o);
@@ -712,6 +873,11 @@ static void nodes_mesh_set_data(mesh_object_t *o, mesh_data_t *data, bool unwrap
 	transform_build_matrix(o->base->transform);
 	nodes_mesh_refresh_pending = true; // Meshes using this one
 
+	physics_body_t *body = o->base->_->body;
+	if (body != NULL && body->shape == PHYSICS_SHAPE_MESH) {
+		physics_body_sync_transform(body); // Mesh collider takes the new triangles
+	}
+
 	if (unwrap) {
 		util_mesh_uv_unwrap(any_array_create_from_raw_tmp((void *[]){o}, 1));
 	}
@@ -749,13 +915,18 @@ void nodes_mesh_update(mesh_object_t *o, bool force) {
 	}
 	slot->hash = hash;
 
-	mesh_data_t *out = nodes_mesh_eval(slot, o);
+	bool         had_scatter = mesh_scatter_has(o->base->uid);
+	mesh_data_t *out         = nodes_mesh_eval(slot, o);
 	if (out == NULL) {
 		out               = slot->input;
 		slot->reads_frame = false;
 	}
 	mesh_data_t *old = o->data;
 	if (out == old) {
+		if (had_scatter || mesh_scatter_has(o->base->uid)) {
+			render_path_raytrace_ready = false;
+			g_context->ddirty          = 2;
+		}
 		return;
 	}
 
@@ -779,6 +950,12 @@ void nodes_mesh_remove(mesh_object_t *o) {
 		}
 		array_splice(nodes_mesh_slots, i, 1);
 		mesh_script_node_state_free(slot->uid);
+		if (mesh_scatter_has(slot->uid)) {
+			mesh_scatter_clear(slot->uid);
+			render_path_raytrace_ready = false;
+			g_context->ddirty          = 2;
+		}
+		sim_world_invalidate();
 		mesh_data_t *input = slot->output != slot->input ? slot->input : NULL;
 		if (input != NULL && util_mesh_data_owner(input) == -1 && !nodes_mesh_holds(input)) {
 			sys_notify_on_next_frame(&util_mesh_delete_data_uncache, input);
@@ -849,7 +1026,7 @@ ui_node_t *nodes_mesh_modifier_node(ui_node_t *def) {
 	ui_node_t        *node = ui_nodes_make_node(def, NULL, c);
 	any_array_push(c->nodes, node);
 	c->links->buffer[0]->to_id = node->id;
-	ui_node_link_t *l          = ALLOC_INIT(ui_node_link_t, {.id = 1, .from_id = node->id, .from_socket = 0, .to_id = out->id, .to_socket = 0});
+	ui_node_link_t *l          = ui_node_link_create(1, node->id, 0, out->id, 0);
 	any_array_push(c->links, l);
 	ui_nodes_node_changed      = NULL;
 	nodes_mesh_modifier_canvas = c;
@@ -918,6 +1095,32 @@ void nodes_mesh_request_refresh() {
 	nodes_mesh_refresh_pending = true;
 }
 
+static bool nodes_mesh_canvas_reads(ui_node_canvas_t *c, mesh_object_t *src, i32 depth) {
+	for (i32 i = 0; i < c->nodes->length; ++i) {
+		ui_node_t *n = c->nodes->buffer[i];
+		if (string_equals(n->type, "MESH_OBJECT") && nodes_mesh_node_object(n) == src) {
+			return true;
+		}
+		if (string_equals(n->type, "GROUP") && depth < NODES_MESH_MAX_DEPTH) {
+			node_group_t *g = nodes_mesh_get_group(n->name);
+			if (g != NULL && nodes_mesh_canvas_reads(g->canvas, src, depth + 1)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+void nodes_mesh_source_changed(mesh_object_t *src) {
+	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
+		mesh_nodes_t *slot = nodes_mesh_slots->buffer[i];
+		if (nodes_mesh_canvas_reads(slot->canvas, src, 0)) {
+			slot->dirty                = true;
+			nodes_mesh_refresh_pending = true;
+		}
+	}
+}
+
 void nodes_mesh_refresh() {
 	if (!nodes_mesh_refresh_pending || nodes_mesh_slots == NULL || mouse_down("left") || base_player) {
 		return;
@@ -927,8 +1130,8 @@ void nodes_mesh_refresh() {
 		mesh_nodes_t  *slot = nodes_mesh_slots->buffer[i];
 		mesh_object_t *o    = nodes_mesh_object(slot->uid);
 		// Undo swaps the textures of layers, which changes the hash of layer mask nodes
-		if (o != NULL && (slot->dirty || nodes_mesh_has_node(slot->canvas, "MESH_OBJECT") || nodes_mesh_has_node(slot->canvas, "LAYER_MASK") ||
-		                  nodes_mesh_has_node(slot->canvas, "MESH_DISPLACE"))) {
+		if (o != NULL && (slot->dirty || nodes_mesh_has_node(slot->canvas, "MESH_OBJECT") || nodes_mesh_has_node(slot->canvas, "MESH_SCATTER") ||
+		                  nodes_mesh_has_node(slot->canvas, "LAYER_MASK") || nodes_mesh_has_node(slot->canvas, "MESH_DISPLACE"))) {
 			nodes_mesh_update(o, false);
 		}
 	}
@@ -949,6 +1152,8 @@ void nodes_mesh_frame_changed() {
 
 void nodes_mesh_reset() {
 	mesh_script_node_state_free(-1);
+	mesh_scatter_clear(-1);
+	sim_world_invalidate();
 	if (nodes_mesh_slots == NULL) {
 		return;
 	}
@@ -1021,7 +1226,7 @@ static ui_node_canvas_t *nodes_mesh_import_canvas(ui_node_canvas_t *c) {
 	import_arm_init_nodes(c->nodes);
 	for (i32 j = 0; j < c->nodes->length; ++j) {
 		ui_node_t *n = c->nodes->buffer[j];
-		if (string_equals(n->type, "MESH_OBJECT") && n->buttons->buffer[0]->default_value->length > 2) {
+		if ((string_equals(n->type, "MESH_OBJECT") || string_equals(n->type, "MESH_SCATTER")) && n->buttons->buffer[0]->default_value->length > 2) {
 			n->buttons->buffer[0]->default_value->buffer[1] = -1; // Object uids are not kept in files
 		}
 	}
@@ -1031,8 +1236,11 @@ static ui_node_canvas_t *nodes_mesh_import_canvas(ui_node_canvas_t *c) {
 void nodes_mesh_import() {
 	g_project->_->mesh_groups = any_array_create(0);
 	for (i32 i = 0; g_project->mesh_groups != NULL && i < g_project->mesh_groups->length; ++i) {
-		ui_node_canvas_t *c = nodes_mesh_import_canvas(g_project->mesh_groups->buffer[i]);
-		any_array_push(g_project->_->mesh_groups, ALLOC_INIT(node_group_t, {.canvas = c, .nodes = ui_nodes_create()}));
+		ui_node_canvas_t *c  = nodes_mesh_import_canvas(g_project->mesh_groups->buffer[i]);
+		node_group_t     *ng = calloc(1, sizeof(node_group_t));
+		ng->canvas           = c;
+		ng->nodes            = ui_nodes_create();
+		any_array_push(g_project->_->mesh_groups, ng);
 	}
 	if (g_project->mesh_nodes == NULL || g_project->mesh_nodes_objects == NULL) {
 		return;

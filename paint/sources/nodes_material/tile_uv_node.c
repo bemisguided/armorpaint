@@ -108,9 +108,8 @@ char *tile_uv_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 void tile_uv_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
-	ui_node_t *tile_uv_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *tile_uv_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Tile UV"),
 	                .type   = "TEX_TILE_UV",
 	                .x      = 0,
@@ -118,7 +117,8 @@ void tile_uv_node_init() {
 	                .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // Bakes nothing: a shader on the mesh over a capture of the Image
 	                .inputs = any_array_create_from_raw(
 	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0, 100), // Expects a tileable image (the one orange socket of a grey node)
+	                        make_image_node_socket(_tr("Image"), "RGBA", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_xyzw(1.0, 1.0, 1.0, 1.0), 0.0, 1.0,
+	                                               100), // Expects a tileable image (the one orange socket of a grey node)
 	                        make_image_node_socket(_tr("Scale X"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 32.0, 100),
 	                        make_image_node_socket(_tr("Scale Y"), "VALUE", value_color, f32_array_create_x(1.0), 0.0, 32.0, 100),
 	                        make_image_node_socket(_tr("Rotation"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
