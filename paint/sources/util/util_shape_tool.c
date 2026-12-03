@@ -244,13 +244,14 @@ static mesh_data_t *_shape_tool_make_data(i32 tool, i32 segments) {
 mesh_data_t *util_shape_make_data(char *name) {
 	if (string_equals(name, "empty")) {
 		// No geometry, the object only carries a transform
-		raw_mesh_t  *mesh  = ALLOC_INIT(raw_mesh_t, {.name      = "Empty",
-		                                             .posa      = i16_array_create(0),
-		                                             .nora      = i16_array_create(0),
-		                                             .texa      = i16_array_create(0),
-		                                             .inda      = u32_array_create(0),
-		                                             .scale_pos = 1.0,
-		                                             .scale_tex = 1.0});
+		raw_mesh_t *mesh   = calloc(1, sizeof(raw_mesh_t));
+		mesh->name         = "Empty";
+		mesh->posa         = i16_array_create(0);
+		mesh->nora         = i16_array_create(0);
+		mesh->texa         = i16_array_create(0);
+		mesh->inda         = u32_array_create(0);
+		mesh->scale_pos    = 1.0;
+		mesh->scale_tex    = 1.0;
 		mesh_data_t *md    = mesh_data_create(import_mesh_raw_mesh(mesh));
 		md->_->owns_arrays = true;
 		return md;
@@ -306,10 +307,10 @@ static void _shape_tool_commit() {
 		mesh_data_calculate_aabb_min_max(mo->data, &aabb_min, &aabb_max);
 		vec4_t dim = vec4_sub(aabb_max, aabb_min);
 		t->scale   = (vec4_t){dim.x > SHAPE_TOOL_MIN_SIZE ? size_x / dim.x : 1.0, dim.y > SHAPE_TOOL_MIN_SIZE ? size_y / dim.y : 1.0,
-                            dim.z > SHAPE_TOOL_MIN_SIZE ? size_z / dim.z : 1.0, 1.0};
-		t->loc = (vec4_t){(_shape_tool_p0.x + _shape_tool_p1.x) / 2.0 - (aabb_min.x + aabb_max.x) / 2.0 * t->scale.x,
-		                  (_shape_tool_p0.y + _shape_tool_p1.y) / 2.0 - (aabb_min.y + aabb_max.y) / 2.0 * t->scale.y,
-		                  _shape_tool_height / 2.0 - (aabb_min.z + aabb_max.z) / 2.0 * t->scale.z, 1.0};
+		                      dim.z > SHAPE_TOOL_MIN_SIZE ? size_z / dim.z : 1.0, 1.0};
+		t->loc     = (vec4_t){(_shape_tool_p0.x + _shape_tool_p1.x) / 2.0 - (aabb_min.x + aabb_max.x) / 2.0 * t->scale.x,
+		                      (_shape_tool_p0.y + _shape_tool_p1.y) / 2.0 - (aabb_min.y + aabb_max.y) / 2.0 * t->scale.y,
+		                      _shape_tool_height / 2.0 - (aabb_min.z + aabb_max.z) / 2.0 * t->scale.z, 1.0};
 	}
 	transform_build_matrix(t);
 	util_mesh_transform_changed();
