@@ -372,9 +372,8 @@ char *distance_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
 
 void distance_node_init() {
 
-	ui_node_t *distance_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *distance_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Distance"),
 	                .type   = "TEX_DISTANCE",
 	                .x      = 0,
