@@ -140,8 +140,16 @@ void box_append_draw() {
 	bool has_sel  = box_append_has_selection();
 	g_ui->enabled = has_sel;
 	if ((ui_icon_button(tr("Append"), ICON_CHECK, UI_ALIGN_CENTER) || g_ui->is_return_down) && has_sel) {
-		import_arm_append(box_append_project, box_append_path, box_append_mesh_selected, box_append_material_selected);
-		ui_box_hide();
+		project_t   *project           = box_append_project;
+		char        *path              = box_append_path;
+		i32_array_t *mesh_selected     = box_append_mesh_selected;
+		i32_array_t *material_selected = box_append_material_selected;
+		box_append_path                = NULL;
+		box_append_project             = NULL;
+		box_append_mesh_selected       = NULL;
+		box_append_material_selected   = NULL;
+		ui_box_hide_internal();
+		import_arm_append(project, path, mesh_selected, material_selected);
 	}
 	g_ui->enabled = true;
 }
@@ -161,17 +169,24 @@ void box_append_show(char *path) {
 		return;
 	}
 
-	box_append_path    = string_copy(path);
-	buffer_t *b        = data_get_blob(path);
-	if (b == NULL) {
-		console_error(string("Could not open file %s.", path));
-		box_append_path = NULL;
-		return;
+	box_append_path  = string_copy(path);
+	bool      mapped = false;
+	buffer_t *b      = (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) ? iron_file_map(data_resolve_path(path)) : NULL;
+	if (b != NULL) {
+		mapped = true;
 	}
-	box_append_project = import_arm_decode_project(b);
-	if (box_append_project == NULL) { // Unknown version
-		console_error(string("Unsupported project version in %s.", path));
+	else {
+		b = data_get_blob(path);
+	}
+	box_append_project = b != NULL ? import_arm_decode_project(b) : NULL;
+	if (mapped) {
+		iron_file_unmap(b);
+	}
+	else {
 		data_delete_blob(path);
+	}
+	if (box_append_project == NULL) {
+		console_error(b == NULL ? string("Could not open file %s.", path) : string("Unsupported project version in %s.", path));
 		box_append_path = NULL;
 		return;
 	}
