@@ -399,7 +399,7 @@ void ui_viewnodes_on_canvas_context_menu() {
 	bool is_protected = selected == NULL || string_equals(selected->type, "OUTPUT_MATERIAL_PBR") || string_equals(selected->type, "GROUP_INPUT") ||
 	                    string_equals(selected->type, "GROUP_OUTPUT") || string_equals(selected->type, "brush_output_node") ||
 	                    string_equals(selected->type, "MESH_OUTPUT");
-	g_ui->enabled = !is_protected;
+	g_ui->enabled     = !is_protected;
 	if (ui_menu_button(tr("Cut"), "ctrl+x", ICON_CUT)) {
 		sys_notify_on_next_frame(&ui_viewnodes_on_canvas_cut, NULL);
 	}
@@ -565,16 +565,21 @@ ui_canvas_control_t *ui_nodes_get_canvas_control(bool controls_down, bool is_nod
 	}
 
 	if (!controls_down) {
-		ui_canvas_control_t *cc = ALLOC_INIT(ui_canvas_control_t, {.pan_x = 0, .pan_y = 0, .zoom = 0, .controls_down = controls_down});
+		ui_canvas_control_t *cc = calloc(1, sizeof(ui_canvas_control_t));
+		cc->pan_x               = 0;
+		cc->pan_y               = 0;
+		cc->zoom                = 0;
+		cc->controls_down       = controls_down;
 		return cc;
 	}
 
 	bool                 pan        = g_ui->input_down_r || keymap_shortcut(any_map_get(g_keymap, "action_pan"), SHORTCUT_TYPE_DOWN);
 	f32                  zoom_delta = keymap_shortcut(any_map_get(g_keymap, "action_zoom"), SHORTCUT_TYPE_DOWN) ? ui_nodes_get_zoom_delta() / 100.0 : 0.0;
-	ui_canvas_control_t *control    = ALLOC_INIT(ui_canvas_control_t, {.pan_x = pan ? g_ui->input_dx : 0.0,
-	                                                                   .pan_y = pan ? g_ui->input_dy : 0.0,
-	                                                                   .zoom  = g_ui->input_wheel_delta != 0.0 ? -g_ui->input_wheel_delta / 10 : zoom_delta,
-	                                                                   .controls_down = controls_down});
+	ui_canvas_control_t *control    = calloc(1, sizeof(ui_canvas_control_t));
+	control->pan_x                  = pan ? g_ui->input_dx : 0.0;
+	control->pan_y                  = pan ? g_ui->input_dy : 0.0;
+	control->zoom                   = g_ui->input_wheel_delta != 0.0 ? -g_ui->input_wheel_delta / 10 : zoom_delta;
+	control->controls_down          = controls_down;
 
 	if (is_node_view && g_ui->input_x < g_ui->_window_x) {
 		control->pan_x = 0.0;
@@ -725,7 +730,7 @@ void ui_nodes_draw_menubar() {
 		ui_set_next_id((ui_id_t)&c->name);
 		ui_text_input(&new_name, "", UI_ALIGN_LEFT, true, false);
 		bool name_changed = ui_item_changed();
-		bool commit       = was_editing && g_ui->text_selected_id != name_id;
+		bool commit       = name_changed || (was_editing && g_ui->text_selected_id != name_id); // A click elsewhere ends the edit between two frames
 		g_ui->_x += g_ui->_w + 3;
 		g_ui->_y = 2 + start_y;
 		g_ui->_w = ew;
@@ -766,7 +771,11 @@ void ui_nodes_draw_menubar() {
 			if (string_equals(name, "")) {
 				name = ui_nodes_canvas_name_prev;
 			}
-			name    = ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_unique_name(c, name) : slot_brush_unique_name(c, name);
+			name = ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL ? slot_material_unique_name(c, name) : slot_brush_unique_name(c, name);
+			if (!string_equals(name, ui_nodes_canvas_name_prev)) {
+				c->name = ui_nodes_canvas_name_prev; // The undo step keeps the canvas with its old name
+				history_edit_nodes(c, ui_nodes_canvas_type, -1);
+			}
 			c->name = string_copy(name);
 		}
 	}
@@ -1106,7 +1115,7 @@ void ui_nodes_update(void *_) {
 				}
 				bool single_channel = string_equals(sel->type, "LAYER_MASK");
 				if (single_channel) {
-					draw_set_pipeline(ui_view2d_pipe);
+					draw_set_pipeline(ui_view2d_pipe_fb);
 					gpu_set_int(ui_view2d_channel_loc, 1);
 				}
 				draw_set_color(0xffffffff);
@@ -1201,8 +1210,8 @@ void ui_nodes_update(void *_) {
 				g_ui->enabled = true;
 			}
 		}
-		ui_nodes_hide_menu = g_ui->combo_selected_id == 0 && !ui_nodes_show_menu_first &&
-		                     (g_ui->changed || g_ui->input_released || g_ui->input_released_r || g_ui->is_escape_down);
+		ui_nodes_hide_menu       = g_ui->combo_selected_id == 0 && !ui_nodes_show_menu_first &&
+		                           (g_ui->changed || g_ui->input_released || g_ui->input_released_r || g_ui->is_escape_down);
 		ui_nodes_show_menu_first = false;
 		g_theme->FILL_BUTTON_BG  = _FILL_BUTTON_BG;
 		g_theme->ELEMENT_OFFSET  = _ELEMENT_OFFSET;
@@ -1249,10 +1258,10 @@ void ui_nodes_accept_asset_drop(i32 index) {
 	                                                                 : nodes_brush_create_node("TEX_IMAGE");
 	n->buttons->buffer[0]->default_value->buffer[0] = index;
 	ui_nodes_get_nodes()->nodes_selected_id         = i32_array_create_from_raw(
-        (i32[]){
-            n->id,
-        },
-        1);
+	    (i32[]){
+	        n->id,
+	    },
+	    1);
 }
 
 void ui_nodes_accept_layer_drop(i32 index) {
@@ -1263,16 +1272,16 @@ void ui_nodes_accept_layer_drop(i32 index) {
 	if (slot_layer_is_group(g_project->_->layers->buffer[index])) {
 		return;
 	}
-	node_group_t *g                                 = ui_nodes_group_stack->length > 0 ? ui_nodes_group_stack->buffer[ui_nodes_group_stack->length - 1] : NULL;
-	ui_node_t    *n                                 = ui_nodes_canvas_type == CANVAS_TYPE_MESH
-	                                                      ? nodes_mesh_create_node_in(ui_nodes_get_canvas(true), ui_nodes_get_nodes(), "LAYER_MASK") // Mesh nodes read masks only
-	                                                      : nodes_material_create_node(slot_layer_is_mask(g_context->layer) ? "LAYER_MASK" : "LAYER", g);
+	node_group_t *g = ui_nodes_group_stack->length > 0 ? ui_nodes_group_stack->buffer[ui_nodes_group_stack->length - 1] : NULL;
+	ui_node_t    *n = ui_nodes_canvas_type == CANVAS_TYPE_MESH
+	                      ? nodes_mesh_create_node_in(ui_nodes_get_canvas(true), ui_nodes_get_nodes(), "LAYER_MASK") // Mesh nodes read masks only
+	                      : nodes_material_create_node(slot_layer_is_mask(g_context->layer) ? "LAYER_MASK" : "LAYER", g);
 	n->buttons->buffer[0]->default_value->buffer[0] = index;
 	ui_nodes_get_nodes()->nodes_selected_id         = i32_array_create_from_raw(
-        (i32[]){
-            n->id,
-        },
-        1);
+	    (i32[]){
+	        n->id,
+	    },
+	    1);
 }
 
 void ui_nodes_accept_material_drop(i32 index) {
@@ -1284,10 +1293,10 @@ void ui_nodes_accept_material_drop(i32 index) {
 	ui_node_t    *n                                 = nodes_material_create_node("MATERIAL", g);
 	n->buttons->buffer[0]->default_value->buffer[0] = index;
 	ui_nodes_get_nodes()->nodes_selected_id         = i32_array_create_from_raw(
-        (i32[]){
-            n->id,
-        },
-        1);
+	    (i32[]){
+	        n->id,
+	    },
+	    1);
 }
 
 void ui_nodes_accept_swatch_drop(swatch_color_t *swatch) {
