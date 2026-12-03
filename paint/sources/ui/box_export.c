@@ -73,9 +73,8 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		    (void *[]){
 		        "8bit",
 		        "16bit",
-		        "32bit",
 		    },
-		    3);
+		    2);
 #endif
 
 		ui_combo(&base_bits, base_bits_combo, tr("Color"), true, UI_ALIGN_LEFT, true);
@@ -125,7 +124,7 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		g_ui->enabled = true;
 
 		ui_row2();
-		g_ui->enabled                       = !bake_material;
+		g_ui->enabled = !bake_material;
 		// Tile modes need a project with tiles other than a lone 1001
 		bool            tiles               = util_udim_active();
 		string_array_t *layers_export_combo = any_array_create_from_raw_tmp(
@@ -379,20 +378,37 @@ void box_export_tab_presets() {
 		    1);
 		ui_row(row);
 		if (ui_icon_button(tr("Add"), ICON_PLUS, UI_ALIGN_CENTER)) {
-			export_preset_texture_t *tex = ALLOC_INIT(export_preset_texture_t, {.name     = "base",
-			                                                                    .channels = any_array_create_from_raw(
-			                                                                        (void *[]){
-			                                                                            "base_r",
-			                                                                            "base_g",
-			                                                                            "base_b",
-			                                                                            "1.0",
-			                                                                        },
-			                                                                        4),
-			                                                                    .color_space = "linear"});
+			export_preset_texture_t *tex = calloc(1, sizeof(export_preset_texture_t));
+			tex->name                    = "base";
+			tex->channels                = any_array_create_from_raw(
+			    (void *[]){
+			        "base_r",
+			        "base_g",
+			        "base_b",
+			        "1.0",
+			    },
+			    4);
+			tex->color_space = "linear";
 			any_array_push(box_export_preset->textures, tex);
 			box_export_save_preset();
 		}
 	}
+}
+
+static void box_export_tab_export_mesh_run(void *path) {
+	mesh_object_t_array_t *paint_objects;
+	if (box_export_mesh == 0) {
+		paint_objects = NULL;
+	}
+	else {
+		mesh_object_t *po = g_project->_->paint_objects->buffer[box_export_mesh - 1];
+		paint_objects     = any_array_create_from_raw(
+		    (void *[]){
+		        po,
+		    },
+		    1);
+	}
+	export_mesh_run(path, paint_objects);
 }
 
 void box_export_tab_export_mesh_path_picked(char *path) {
@@ -407,20 +423,7 @@ void box_export_tab_export_mesh_path_picked(char *path) {
 #if defined(IRON_ANDROID) || defined(IRON_IOS)
 	console_toast(tr("Exporting mesh"));
 #endif
-
-	mesh_object_t_array_t *paint_objects;
-	if (box_export_mesh == 0) {
-		paint_objects = NULL;
-	}
-	else {
-		mesh_object_t *po = g_project->_->paint_objects->buffer[box_export_mesh - 1];
-		paint_objects     = any_array_create_from_raw(
-            (void *[]){
-                po,
-            },
-            1);
-	}
-	export_mesh_run(string("%s%s%s", path, PATH_SEP, f), paint_objects);
+	sys_notify_on_next_frame(&box_export_tab_export_mesh_run, string("%s%s%s", path, PATH_SEP, f));
 }
 
 void box_export_tab_export_mesh(i32 *tab) {
@@ -468,16 +471,20 @@ void box_export_tab_export_mesh(i32 *tab) {
 		else {
 			mesh_object_t *po = g_project->_->paint_objects->buffer[pos - 1];
 			paint_objects     = any_array_create_from_raw(
-                (void *[]){
-                    po,
-                },
-                1);
+			    (void *[]){
+			        po,
+			    },
+			    1);
 		}
 		for (i32 i = 0; i < paint_objects->length; ++i) {
 			mesh_object_t *po = paint_objects->buffer[i];
 			tris += math_floor(po->data->index_array->length / 3.0);
 		}
 		ui_text(string_tmp("%s %s", i32_to_string(tris), tr("triangles")), UI_ALIGN_LEFT, 0x00000000);
+
+		if (g_context->export_mesh_format == MESH_FORMAT_GLB) {
+			ui_check(&g_context->export_mesh_embed_textures, tr("Embed Textures"), "");
+		}
 
 		ui_row2();
 		if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
