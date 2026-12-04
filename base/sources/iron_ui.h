@@ -682,6 +682,8 @@ typedef struct ui_stops_ops {
 	void (*set_pos)(void *data, int i, float pos);
 	int (*add)(void *data, float pos);
 	uint32_t (*fill)(void *data, int i);
+	bool (*is_locked)(void *data, int i); // Fork only, optional: a locked stop is selected but not dragged, drawn dimmed
+	bool flipped;                         // Fork only: the handles sit above the bar, roofs pointing down
 } ui_stops_ops_t;
 
 typedef struct ui_stops_layout {
@@ -695,3 +697,4 @@ typedef struct ui_stops_layout {
 
 int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
 int ui_stops_pin_extent(float marker_h);
+void ui_stops_pin_rings(float marker_h, int *outline, int *frame); // Fork only: Levels lays out its histogram frame with it

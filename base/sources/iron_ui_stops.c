@@ -66,7 +66,7 @@ static int ui_stops_pin_w(float marker_h) {
 	return w % 2 == 0 ? w + 1 : w;
 }
 
-static void ui_stops_pin_rings(float marker_h, int *outline, int *frame) {
+void ui_stops_pin_rings(float marker_h, int *outline, int *frame) {
 	*outline = ui_stops_clamp_int(ui_stops_round(0.075f * marker_h), 1, 8);
 	*frame   = *outline;
 	int w    = ui_stops_pin_w(marker_h);
@@ -121,6 +121,7 @@ static void ui_stops_pin_colors(uint32_t bg_col, uint32_t text_col, ui_stops_col
 }
 
 typedef struct ui_stops_house {
+	bool              flipped; // Fork only: mirrored about the roof tip y, the house extends up from it
 	float             w;
 	float             half;
 	float             roof;
@@ -151,21 +152,25 @@ static void ui_stops_house_init(ui_stops_house_t *h, float marker_h) {
 static void ui_stops_draw_box(const ui_stops_house_t *h, float cx, float y, uint32_t fill) {
 	float left = cx - h->half;
 	float top  = y + h->roof;
+#define UI_STOPS_FY(ty, rh) (h->flipped ? 2.0f * y - (ty) - (rh) : (ty))
 	draw_set_color(h->colors.outline);
-	draw_filled_rect(left, top, h->w, h->box_h);
+	draw_filled_rect(left, UI_STOPS_FY(top, h->box_h), h->w, h->box_h);
 	draw_set_color(h->colors.frame);
-	draw_filled_rect(left + h->d, top, h->w - h->d * 2.0f, h->box_h - h->d);
+	draw_filled_rect(left + h->d, UI_STOPS_FY(top, h->box_h - h->d), h->w - h->d * 2.0f, h->box_h - h->d);
 	draw_set_color(fill | 0xff000000);
-	draw_filled_rect(left + h->d + h->g, top + h->g, h->w - (h->d + h->g) * 2.0f, h->box_h - h->d - h->g * 2.0f);
+	draw_filled_rect(left + h->d + h->g, UI_STOPS_FY(top + h->g, h->box_h - h->d - h->g * 2.0f), h->w - (h->d + h->g) * 2.0f, h->box_h - h->d - h->g * 2.0f);
+#undef UI_STOPS_FY
 }
 
 static void ui_stops_draw_roof(const ui_stops_house_t *h, float cx, float y, bool active) {
 	float left = cx - h->half;
 	float top  = y + h->roof;
+#define UI_STOPS_PY(py) (h->flipped ? 2.0f * y - (py) : (py))
 	draw_set_color(h->colors.outline);
-	draw_filled_triangle(cx, y, left, top, cx + h->half, top);
+	draw_filled_triangle(cx, y, left, UI_STOPS_PY(top), cx + h->half, UI_STOPS_PY(top));
 	draw_set_color(active ? h->colors.roof_active : h->colors.roof);
-	draw_filled_triangle(cx, y + h->inset, left + h->d, top, cx + h->half - h->d, top);
+	draw_filled_triangle(cx, UI_STOPS_PY(y + h->inset), left + h->d, UI_STOPS_PY(top), cx + h->half - h->d, UI_STOPS_PY(top));
+#undef UI_STOPS_PY
 }
 
 static void ui_stops_draw_line(float cx, float y, float bar_h, float marker_h, bool active) {
@@ -203,19 +208,28 @@ static void ui_stops_draw(const ui_stops_t *s, const ui_stops_ops_t *ops, void *
 	}
 	ui_stops_house_t h;
 	ui_stops_house_init(&h, l->marker_h);
+	h.flipped    = ops->flipped;
 	float line_y = floorf(l->y); // Whole pixels: the triangles are not truncated like the rects
-	float pin_y  = floorf(l->y + l->bar_h);
+	float pin_y  = floorf(ops->flipped ? l->y : l->y + l->bar_h);
 	for (int k = 0; k < n; ++k) {
 		int i = ui_stops_draw_order(k, n, s->active);
 		ui_stops_draw_line(ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), line_y, l->bar_h, l->marker_h, i == s->active);
 	}
+	ui_stops_house_t dim = h; // Fork only: a locked stop is dimmed towards the background
+	uint32_t         bg  = (uint32_t)ui_get_current()->ops->theme->WINDOW_BG_COL;
+	dim.colors.outline   = ui_stops_mix(h.colors.outline, bg, 0.5f);
+	dim.colors.frame     = ui_stops_mix(h.colors.frame, bg, 0.6f);
+	dim.colors.roof      = ui_stops_mix(h.colors.roof, bg, 0.6f);
 	for (int k = 0; k < n; ++k) {
-		int i = ui_stops_draw_order(k, n, s->active);
-		ui_stops_draw_box(&h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y, ops->fill(data, i));
+		int      i      = ui_stops_draw_order(k, n, s->active);
+		bool     locked = ops->is_locked != NULL && ops->is_locked(data, i);
+		uint32_t fill   = ops->fill(data, i);
+		ui_stops_draw_box(locked ? &dim : &h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y, locked ? ui_stops_mix(fill | 0xff000000, bg, 0.65f) : fill);
 	}
 	for (int k = 0; k < n; ++k) {
-		int i = ui_stops_draw_order(k, n, s->active);
-		ui_stops_draw_roof(&h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y, i == s->active);
+		int  i      = ui_stops_draw_order(k, n, s->active);
+		bool locked = ops->is_locked != NULL && ops->is_locked(data, i);
+		ui_stops_draw_roof(locked ? &dim : &h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y, i == s->active && !locked);
 	}
 	draw_set_color(0xffffffff);
 }
@@ -246,15 +260,24 @@ int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const 
 
 	bool can_start = ui->enabled && ui->input_enabled && ui->input_started && !s->drag &&
 	                 (ui->current_window == NULL || ui_input_in_rect(ui->_window_x, ui->_window_y, ui->_window_w, ui->_window_h));
-	if (can_start && mx >= x - extent && mx <= x + w + extent && my >= y && my < y + bar_h + hit_h) {
+	float zone_top = ops->flipped ? y - hit_h : y; // Fork only: the handle row is above the bar when flipped
+	float zone_end = ops->flipped ? y + bar_h : y + bar_h + hit_h;
+	if (can_start && mx >= x - extent && mx <= x + w + extent && my >= zone_top && my < zone_end) {
 		flags |= UI_STOPS_CONSUMED;
-		bool in_bar = my < y + bar_h;
+		bool in_bar = ops->flipped ? my >= y : my < y + bar_h;
 		bool margin = mx < x || mx > x + w;
 		int  hit    = in_bar ? -1 : ui_stops_hit(ops->get_pos, data, n, mx, x, w, hit_w * 0.5f + 1.0f, s->active);
 		if (margin && hit < 0) {
 			hit = ui_stops_end(ops->get_pos, data, n, mx > x + w);
 		}
-		if (hit >= 0) {
+		bool locked = hit >= 0 && ops->is_locked != NULL && ops->is_locked(data, hit); // Fork only
+		if (locked) {
+			if (s->active != hit) {
+				flags |= UI_STOPS_SELECTED;
+			}
+			s->active = hit;
+		}
+		else if (hit >= 0) {
 			if (s->active != hit) {
 				flags |= UI_STOPS_SELECTED;
 			}
