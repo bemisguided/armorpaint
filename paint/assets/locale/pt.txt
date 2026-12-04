@@ -13,9 +13,11 @@ A
 Sobre
 Sobre...
 Absoluto
+
 Adicionar
 Adicionar Animação
 Adicionar Amostra
+
 Adicionar nova amostra
 Adicionar cor selecionada às amostras
 Tudo
@@ -181,6 +183,7 @@ Apagar Material
 Apagar Grupo de Nós
 Apagar Amostra
 Apagar Não Usadas
+
 Delta
 Profundidade
 Rejeição de Profundidade
@@ -480,6 +483,7 @@ Nova Amostra
 Novo Tema
 Nova Máscara Branca
 Próximo
+
 Não
 Sem resposta
 Nó
@@ -580,6 +584,7 @@ Pré-definições
 Controles de Pressão
 Anterior
 Pasta anterior
+
 Processando...
 Projeto
 Projeto salvo

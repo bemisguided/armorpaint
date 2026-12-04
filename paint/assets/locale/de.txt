@@ -13,9 +13,11 @@ A
 Über
 Über...
 Absolutbetrag
+
 Hinzufügen
 Animation hinzufügen
 Farbfeld hinzufügen
+
 Neues Farbfeld hinzufügen
 Gewählte Farbe zu Farbfeldern hinzufügen
 Alle
@@ -181,6 +183,7 @@ Material Löschen
 Node Gruppe löschen
 Farbfeld löschen
 Unbenutzte löschen
+
 Delta
 Tiefe
 Tiefe verwerfen
@@ -480,6 +483,7 @@ Neues Farbfeld
 Neues Theme
 Neue weiße Maske
 Weiter
+
 Nein
 Keine Antwort
 Node
@@ -580,6 +584,7 @@ Vorlagen
 Kontrolle für Anpressdruck
 Zurück
 Vorheriger Ordner
+
 Verarbeite...
 Projizieren
 Projekt gespeichert
