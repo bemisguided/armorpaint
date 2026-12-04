@@ -308,7 +308,7 @@ static image_node_type_t levels_node_image_type = {
     .summary_only  = true, // No result texture: the shader below is the output
     .size          = levels_node_capture_size,
     .capture       = levels_node_capture,
-    .capture_float = true,
+    .capture_format = IMAGE_CAPTURE_RGBA32F,
     .summary_size  = sizeof(levels_summary_t),
     .summarize     = levels_node_summarize,
 };
@@ -512,25 +512,13 @@ static u32 levels_strip_fill(levels_strip_t *st, i32 i) {
 	return i == 0 ? 0xff202020 : i == 1 ? 0xff808080 : 0xffffffff;
 }
 
-static void levels_strip_draw(void *data, i32 i, f32 cx, f32 y, f32 w, f32 h, bool active) {
-	levels_strip_t *st   = data;
-	u32             fill = levels_strip_fill(st, i);
-	bool            top  = !st->range && !st->output_row; // The input row sits on top of the histogram: the house upside down
-	if (levels_strip_is_locked(data, i)) { // Linked: greyed, not draggable
-		if (top) {
-			ui_stops_draw_pin_locked_flipped(cx, y, w, h, fill);
-		}
-		else {
-			ui_stops_draw_pin_locked(cx, y, w, h, fill);
-		}
-		return;
-	}
-	if (top) {
-		ui_stops_draw_pin_flipped(cx, y, w, h, fill, active);
-	}
-	else {
-		ui_stops_draw_pin(cx, y, w, h, fill, active);
-	}
+static u32 levels_strip_fill_cb(void *data, i32 i) {
+	return levels_strip_fill(data, i);
+}
+
+// The handles are fixed: a press on the bar adds none
+static i32 levels_strip_add(void *data, f32 pos) {
+	return -1;
 }
 
 // Rows of the strip in lines of the node button (Levels): the input handles (the press zone above the histogram), the histogram box, a small gap,
@@ -642,11 +630,11 @@ static void levels_node_strip_button(i32 node_id) {
 		ui_stops_ops_t ops = {.count     = levels_strip_count,
 		                      .get_pos   = levels_strip_get_pos,
 		                      .set_pos   = levels_strip_set_pos,
-		                      .draw      = levels_strip_draw,
-		                      .is_locked = levels_strip_is_locked,
-		                      .min_count = 3,
-		                      .max_count = 3};
-		hit |= ui_stops_update(&state->stops, &ops, &strip, g_ui->_x + extent, g_ui->_y + bar_y, track_w, bar_h, marker_h, hit_h);
+		                      .fill      = levels_strip_fill_cb,
+		                      .add       = levels_strip_add,
+		                      .is_locked = levels_strip_is_locked};
+		ui_stops_layout_t layout = {.x = g_ui->_x + extent, .y = g_ui->_y + bar_y, .w = track_w, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
+		hit |= ui_stops_update(&state->stops, &ops, &strip, &layout);
 	}
 	else {
 		levels_strip_t in_strip  = strip;
@@ -655,21 +643,21 @@ static void levels_node_strip_button(i32 node_id) {
 		ui_stops_ops_t in_ops    = {.count     = levels_strip_count,
 		                            .get_pos   = levels_strip_get_pos,
 		                            .set_pos   = levels_strip_set_pos,
-		                            .draw      = levels_strip_draw,
+		                            .fill      = levels_strip_fill_cb,
+		                            .add       = levels_strip_add,
 		                            .is_locked = levels_strip_is_locked,
-		                            .min_count = 3,
-		                            .max_count = 3,
 		                            .flipped   = true};
 		ui_stops_ops_t out_ops   = {.count     = levels_strip_count,
 		                            .get_pos   = levels_strip_get_pos,
 		                            .set_pos   = levels_strip_set_pos,
-		                            .draw      = levels_strip_draw,
-		                            .is_locked = levels_strip_is_locked,
-		                            .min_count = 2,
-		                            .max_count = 2};
+		                            .fill      = levels_strip_fill_cb,
+		                            .add       = levels_strip_add,
+		                            .is_locked = levels_strip_is_locked};
 		// The input handles on top of the histogram box (their press zone above it), the output handles below the bar. A press in the box does nothing.
-		hit |= ui_stops_update(&state->stops, &in_ops, &in_strip, g_ui->_x + extent, g_ui->_y + hist_y, track_w, hist_h, marker_h, hit_h);
-		hit |= ui_stops_update(&state->stops_out, &out_ops, &out_strip, g_ui->_x + extent, g_ui->_y + bar_y, track_w, bar_h, marker_h, hit_h);
+		ui_stops_layout_t in_layout  = {.x = g_ui->_x + extent, .y = g_ui->_y + hist_y, .w = track_w, .bar_h = hist_h, .marker_h = marker_h, .hit_h = hit_h};
+		ui_stops_layout_t out_layout = {.x = g_ui->_x + extent, .y = g_ui->_y + bar_y, .w = track_w, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
+		hit |= ui_stops_update(&state->stops, &in_ops, &in_strip, &in_layout);
+		hit |= ui_stops_update(&state->stops_out, &out_ops, &out_strip, &out_layout);
 	}
 	if (hit & UI_STOPS_CONSUMED) {
 		nodes->_input_started  = false;
