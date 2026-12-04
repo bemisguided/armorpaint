@@ -56,6 +56,8 @@ Zapékat materiál...
 Zapékání textury
 
 Zapékat do textur
+
+
 Pásy
 Základní
 Základní barva
@@ -101,6 +103,7 @@ Zrušit
 Zachytit pozadí
 Zachytit výstup
 Zachytit snímek obrazovky
+
 Zachytit video
 Zaokrouhlit nahoru
 Velikost buňky v pixelech
@@ -311,6 +314,7 @@ Neostrost
 G
 Gaborova textura
 Gama
+
 Generováno
 Geometrie
 Geometrie do počátku
@@ -348,7 +352,10 @@ Odstín/Sytost/Hodnota
 Hyperbolický kosinus
 Hyperbolický sinus
 Hyperbolický tangens
+
 Textura obrázku
+
+
 Obrázek na PBR
 Importovat
 Importovat síť
@@ -395,6 +402,7 @@ Měřítko UV vrstvy
 Typ UV vrstvy
 Viditelnost vrstvy
 Vrstvy
+
 Líný poloměr
 Líný krok
 Vlevo
@@ -416,6 +424,7 @@ Učinit jedinečným
 Manuál
 Mapovat rozsah
 Mapování
+
 Maska
 Barva masky
 Hmotnost
@@ -502,6 +511,8 @@ Informace o objektu
 Normála objektu
 Okluze
 Posun
+
+
 Stará barva
 Krytí
 Režim krytí
@@ -530,6 +541,7 @@ Odsazení
 Malování
 Malovací vrstva
 Malovací maska
+
 Parametrický
 Rodič
 Částečná derivace
@@ -538,6 +550,7 @@ Vložit
 Cesta
 Trasovaná cesta
 Trasovač cest
+
 Pozastavit
 Pero
 Tužka
@@ -554,6 +567,7 @@ Sevřít
 Ping-pong
 Střed otáčení
 Velikost pixelu
+
 Plošina
 Přehrát
 Přehrávač
@@ -594,6 +608,7 @@ Nedávné
 Znovu {step}
 Odrážet
 Obnovit
+
 Znovu importovat
 Znovu importovat síť
 Znovu importovat textury
@@ -642,6 +657,7 @@ Ukládání projektu
 Pila
 Měřítko
 Měřítko X
+
 Obrazovka
 Skript
 Skriptové uzly
@@ -753,6 +769,7 @@ Dlaždice Y
 Dlaždicový
 Dlaždic X
 Dlaždic Y
+
 Dlaždicová mapa
 Animace dlaždicové mapy
 Čas

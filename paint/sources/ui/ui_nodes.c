@@ -224,10 +224,10 @@ void ui_viewnodes_on_link_drag(i32 link_drag_id, bool is_new_link) {
 	i32                     link_y    = g_ui->_window_y + UI_NODE_Y(node);
 	if (link_drag->from_id > -1) {
 		link_x += UI_NODE_W(node);
-		link_y += UI_OUTPUT_Y(node, link_drag->from_socket);
+		link_y += UI_OUTPUT_Y(ui_nodes_get_canvas(true), node, link_drag->from_socket);
 	}
 	else {
-		link_y += ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(node, -1) + UI_BUTTONS_H(node);
+		link_y += ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(ui_nodes_get_canvas(true), node, -1) + UI_BUTTONS_H(node);
 	}
 
 	if (math_abs(mouse_x - link_x) > 5 || math_abs(mouse_y - link_y) > 5) { // Link length
@@ -425,6 +425,11 @@ void ui_viewnodes_on_canvas_context_menu() {
 			any_array_push(g_project->swatches, new_swatch);
 			history_new_swatch();
 			ui_dock_redraw(TAB_AREA_STATUS);
+		}
+	}
+	if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && selected != NULL && make_image_node_type_of(selected->type) != NULL) {
+		if (ui_menu_button(tr("Regenerate Image Nodes"), "", ICON_SYNC)) {
+			make_image_node_regenerate();
 		}
 	}
 	if (ui_nodes_canvas_type != CANVAS_TYPE_MESH && ui_menu_button(tr("Capture Output"), "", ICON_PHOTO)) {
@@ -788,8 +793,14 @@ void ui_nodes_draw_menubar() {
 	string_array_t *cats = ui_nodes_get_categories();
 	for (i32 i = 0; i < cats->length; ++i) {
 
-		if (!full && i == 4) { // MATERIAL_NODE_CATEGORY_GROUP
+		if (!full && string_equals(cats->buffer[i], "Group")) {
 			break;
+		}
+
+		// A category without nodes has no menu (the Image category until an image node is added), Group lists the groups
+		node_list_t_array_t *lists = ui_nodes_get_node_list();
+		if (i < lists->length && ((ui_node_t_array_t *)lists->buffer[i])->length == 0 && !string_equals(cats->buffer[i], "Group")) {
+			continue;
 		}
 
 		if ((ui_menubar_button(tr(cats->buffer[i]))) || (g_ui->is_hovered && ui_nodes_show_menu)) {
@@ -1335,6 +1346,20 @@ void ui_nodes_accept_swatch_drop(swatch_color_t *swatch) {
 	    1);
 }
 
+bool ui_viewnodes_on_item_hidden(ui_node_t *node, ui_node_item_t kind, i32 index) {
+	bool (*rule)(ui_node_t *, ui_node_item_t, i32) = any_map_get(ui_nodes_hidden_rules, node->type);
+	return rule != NULL && rule(node, kind, index);
+}
+
+const ui_node_section_t *ui_viewnodes_on_sections(ui_node_t *node) {
+	if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && make_image_node_type_of(node->type) != NULL) {
+		make_image_node_reconcile(node, ui_nodes_get_canvas(true)->nodes); // A node of an older save is completed before its rows are laid out
+	}
+	const ui_node_section_t *list = any_map_get(ui_nodes_sections, node->type);
+	make_image_node_sections_remap(node, list); // The section bits of a node saved with the old table order, before any bit is read
+	return list;
+}
+
 void ui_viewnodes_init() {
 	ui_nodes_preview_texture = ui_nodes_get_node_preview_image;
 
@@ -1343,6 +1368,10 @@ void ui_viewnodes_init() {
 	ui_nodes_on_node_remove = ui_viewnodes_on_node_remove;
 
 	ui_nodes_on_node_changed = ui_viewnodes_on_node_changed;
+
+	ui_nodes_on_item_hidden = ui_viewnodes_on_item_hidden;
+
+	ui_nodes_on_sections = ui_viewnodes_on_sections;
 
 	ui_nodes_on_socket_released = ui_viewnodes_on_socket_released;
 

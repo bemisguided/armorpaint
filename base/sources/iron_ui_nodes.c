@@ -37,6 +37,8 @@ void (*ui_nodes_on_socket_released)(int)                 = NULL;
 void (*ui_nodes_on_link_drag)(int, bool)                 = NULL;
 void (*ui_nodes_on_node_remove)(ui_node_t *)             = NULL;
 void (*ui_nodes_on_node_changed)(ui_node_t *)            = NULL;
+bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int) = NULL; // Whether an input, output or button of a node is not shown
+const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *) = NULL; // The sections of a node, ends with an entry without title
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
 int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
@@ -90,12 +92,31 @@ float UI_LINE_H() {
 	return current_nodes->ELEMENT_H * UI_NODES_SCALE();
 }
 
-float UI_BUTTONS_H(ui_node_t *node) {
+static int                      ui_node_section_of(ui_node_t *node, ui_node_item_t kind, int index);
+static const ui_node_section_t *ui_node_section(ui_node_t *node, int n);
+
+// Whether a button sits in a section that is drawn below the inputs (ui_node_section_t.after_inputs)
+static bool ui_node_button_after_inputs(ui_node_t *node, int index) {
+	int n = ui_node_section_of(node, UI_NODE_ITEM_BUTTON, index);
+	return n >= 0 && ui_node_section(node, n)->after_inputs;
+}
+
+// Height of the first length buttons (all for a negative length) that are drawn above the inputs (after false) or below them (after true)
+static float ui_node_buttons_h(ui_node_t *node, int length, bool after) {
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return 0.0;
 	float h = 0.0;
-	for (int i = 0; i < node->buttons->length; ++i) {
+	for (int i = 0; i < (length < 0 ? node->buttons->length : length); ++i) {
 		ui_node_button_t *but = node->buttons->buffer[i];
+		if (ui_node_button_after_inputs(node, i) != after) {
+			continue;
+		}
+		if (ui_node_section_header_at(NULL, node, UI_NODE_ITEM_BUTTON, i) >= 0) {
+			h += UI_LINE_H();
+		}
+		if (ui_node_item_hidden(NULL, node, UI_NODE_ITEM_BUTTON, i)) {
+			continue;
+		}
 		if (strcmp(but->type, "RGBA") == 0) {
 			float ratio = node->width > 0 ? node->width / 140.0 : 1.0; // Node resized
 			h += 104.0 * ratio * UI_NODES_SCALE() + UI_LINE_H() * 5.0; // Color wheel + controls
@@ -113,11 +134,19 @@ float UI_BUTTONS_H(ui_node_t *node) {
 	return h;
 }
 
-float UI_OUTPUTS_H(ui_node_t *node, int length) {
+// Height of the buttons above the inputs: the offset of the inputs from the outputs. The buttons of a section below the inputs are not in it.
+float UI_BUTTONS_H(ui_node_t *node) {
+	return ui_node_buttons_h(node, -1, false);
+}
+
+float UI_OUTPUTS_H(ui_node_canvas_t *canvas, ui_node_t *node, int length) {
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return 0.0;
 	float h = 0.0;
 	for (int i = 0; i < (length < 0 ? node->outputs->length : length); ++i) {
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_OUTPUT, i)) {
+			continue;
+		}
 		h += UI_LINE_H();
 	}
 	return h;
@@ -133,9 +162,104 @@ bool ui_input_linked(ui_node_canvas_t *canvas, int node_id, int i) {
 	return false;
 }
 
-float UI_INPUTS_H(ui_node_canvas_t *canvas, ui_node_socket_t **sockets, int sockets_count, int length) {
+bool ui_output_linked(ui_node_canvas_t *canvas, int node_id, int i) {
+	for (int x = 0; x < canvas->links->length; ++x) {
+		ui_node_link_t *l = canvas->links->buffer[x];
+		if (l->from_id == node_id && l->from_socket == i) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The app decides through ui_nodes_on_item_hidden; a linked socket is never hidden by it, so a socket hidden by it has no link to draw.
+// A hidden socket keeps its index, value and link data, only its row is skipped. canvas may be NULL for buttons.
+static bool ui_node_item_hidden_by_rule(ui_node_canvas_t *canvas, ui_node_t *node, ui_node_item_t kind, int index) {
+	if (ui_nodes_on_item_hidden == NULL || !ui_nodes_on_item_hidden(node, kind, index)) {
+		return false;
+	}
+	if (kind == UI_NODE_ITEM_INPUT) {
+		return !ui_input_linked(canvas, node->id, index);
+	}
+	if (kind == UI_NODE_ITEM_OUTPUT) {
+		return !ui_output_linked(canvas, node->id, index);
+	}
+	return true;
+}
+
+// The section of the node that holds the item, or -1
+static int ui_node_section_of(ui_node_t *node, ui_node_item_t kind, int index) {
+	if (ui_nodes_on_sections == NULL || kind == UI_NODE_ITEM_OUTPUT) {
+		return -1;
+	}
+	const ui_node_section_t *sections = ui_nodes_on_sections(node);
+	for (int n = 0; sections != NULL && sections[n].title != NULL && n < UI_NODE_SECTIONS_MAX; ++n) {
+		if ((sections[n].kind == kind && index >= sections[n].first && index < sections[n].first + sections[n].count) ||
+		    (kind == UI_NODE_ITEM_INPUT && index >= sections[n].inputs_first && index < sections[n].inputs_first + sections[n].inputs_count)) {
+			return n;
+		}
+	}
+	return -1;
+}
+
+static const ui_node_section_t *ui_node_section(ui_node_t *node, int n) {
+	return &ui_nodes_on_sections(node)[n];
+}
+
+bool ui_node_section_closed(ui_node_t *node, int n) {
+	bool toggled = (node->flags & (UI_NODE_FLAG_SECTION_0 << n)) != 0;
+	return toggled != ui_node_section(node, n)->closed_by_default;
+}
+
+// A section shows its header when at least one member is shown by the rules or linked. A mixed section is decided by its buttons
+// alone (the button heights are measured without a canvas, so the header row must not depend on the links).
+static bool ui_node_section_visible(ui_node_canvas_t *canvas, ui_node_t *node, int n) {
+	const ui_node_section_t *sec = ui_node_section(node, n);
+	for (int i = sec->first; i < sec->first + sec->count; ++i) {
+		if (!ui_node_item_hidden_by_rule(canvas, node, sec->kind, i)) {
+			return true;
+		}
+		if (sec->kind == UI_NODE_ITEM_INPUT && canvas != NULL && ui_input_linked(canvas, node->id, i)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The section whose header row sits in front of this item (the item is its first member), or -1
+int ui_node_section_header_at(ui_node_canvas_t *canvas, ui_node_t *node, ui_node_item_t kind, int index) {
+	int n = ui_node_section_of(node, kind, index);
+	if (n < 0 || ui_node_section(node, n)->kind != kind || ui_node_section(node, n)->first != index || !ui_node_section_visible(canvas, node, n)) {
+		return -1;
+	}
+	return n;
+}
+
+// Row of the header of the section of an input that sits in a closed section, else -1: links to it end on the header
+static int ui_node_input_in_closed_section(ui_node_t *node, int index) {
+	int n = ui_node_section_of(node, UI_NODE_ITEM_INPUT, index);
+	return n >= 0 && ui_node_section_closed(node, n) ? n : -1;
+}
+
+// A member of a closed section is not shown, the rules hide an item as long as it is not linked
+bool ui_node_item_hidden(ui_node_canvas_t *canvas, ui_node_t *node, ui_node_item_t kind, int index) {
+	int n = ui_node_section_of(node, kind, index);
+	if (n >= 0 && ui_node_section_closed(node, n)) {
+		return true;
+	}
+	return ui_node_item_hidden_by_rule(canvas, node, kind, index);
+}
+
+float UI_INPUTS_H(ui_node_canvas_t *canvas, ui_node_t *node, int length) {
+	ui_node_socket_t **sockets = node->inputs->buffer;
 	float h = 0.0;
-	for (int i = 0; i < (length < 0 ? sockets_count : length); ++i) {
+	for (int i = 0; i < (length < 0 ? node->inputs->length : length); ++i) {
+		if (ui_node_section_header_at(canvas, node, UI_NODE_ITEM_INPUT, i) >= 0) {
+			h += UI_LINE_H();
+		}
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_INPUT, i)) {
+			continue;
+		}
 		if (strcmp(sockets[i]->type, "VECTOR") == 0 && sockets[i]->display == 1 && !ui_input_linked(canvas, sockets[i]->node_id, i)) {
 			h += UI_LINE_H() * 4;
 		}
@@ -149,7 +273,7 @@ float UI_INPUTS_H(ui_node_canvas_t *canvas, ui_node_socket_t **sockets, int sock
 float UI_NODE_H(ui_node_canvas_t *canvas, ui_node_t *node) {
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 1.2;
-	return UI_LINE_H() * 1.2 + UI_INPUTS_H(canvas, node->inputs->buffer, node->inputs->length, -1) + UI_OUTPUTS_H(node, -1) + UI_BUTTONS_H(node);
+	return UI_LINE_H() * 1.2 + UI_INPUTS_H(canvas, node, -1) + UI_OUTPUTS_H(canvas, node, -1) + UI_BUTTONS_H(node) + ui_node_buttons_h(node, -1, true);
 }
 
 float UI_NODE_W(ui_node_t *node) {
@@ -167,17 +291,70 @@ float UI_NODE_Y(ui_node_t *node) {
 float UI_INPUT_Y(ui_node_canvas_t *canvas, ui_node_t *node, int pos) {
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 0.5;
-	return UI_LINE_H() * 1.62 + UI_INPUTS_H(canvas, node->inputs->buffer, node->inputs->length, pos);
+	// The row of the header in front of the section for a first member, for a member of a closed section the header itself
+	int closed = ui_node_input_in_closed_section(node, pos);
+	if (closed >= 0 && ui_node_section(node, closed)->kind == UI_NODE_ITEM_BUTTON) {
+		// Mixed section: its header sits among the buttons, the callers add the whole height of the buttons to the result
+		return UI_LINE_H() * 1.62 + ui_node_buttons_h(node, ui_node_section(node, closed)->first, false) - UI_BUTTONS_H(node);
+	}
+	if (closed >= 0) {
+		return UI_LINE_H() * 1.62 + UI_INPUTS_H(canvas, node, ui_node_section(node, closed)->first);
+	}
+	return UI_LINE_H() * 1.62 + UI_INPUTS_H(canvas, node, pos) + (ui_node_section_header_at(canvas, node, UI_NODE_ITEM_INPUT, pos) >= 0 ? UI_LINE_H() : 0.0);
 }
 
-float UI_OUTPUT_Y(ui_node_t *node, int pos) {
+float UI_OUTPUT_Y(ui_node_canvas_t *canvas, ui_node_t *node, int pos) {
 	if (node->flags & UI_NODE_FLAG_COLLAPSED)
 		return UI_LINE_H() * 0.5;
-	return UI_LINE_H() * 1.62 + UI_OUTPUTS_H(node, pos);
+	return UI_LINE_H() * 1.62 + UI_OUTPUTS_H(canvas, node, pos);
+}
+
+// Arrows of the node header and of the section headers (u = ui_p(1), the node zoom): one isosceles triangle, base 8u (0.29 line) and height
+// 6u, pointing down (open) or right (closed), the same size and the same centre in both states so the arrow column does not move.
+// The centre x is 10u from the node's left edge for the node and every section; the centre y is the optical centre of the title text, 12.5u
+// below the top of the row.
+#define UI_NODE_ARROW_BASE   8.0
+#define UI_NODE_ARROW_COL_X  10.0
+#define UI_NODE_ARROW_TEXT_Y 12.5
+
+// Corners x0 y0 x1 y1 x2 y2 of the triangle with the bounding box centre (cx, cy): base = size, height = 0.75 size.
+static void ui_arrow_tri_points(float cx, float cy, float size, bool right, float *p) {
+	float b = size * 0.5;
+	float h = size * 0.375;
+	if (right) {
+		p[0] = cx - h; p[1] = cy - b;
+		p[2] = cx + h; p[3] = cy;
+		p[4] = cx - h; p[5] = cy + b;
+	}
+	else {
+		p[0] = cx - b; p[1] = cy - h;
+		p[2] = cx + b; p[3] = cy - h;
+		p[4] = cx;     p[5] = cy + h;
+	}
+}
+
+// Centre of the arrow of the node header (ny = top of the node) and of a section header (ny as the inputs use it: the row starts lineh / 3 above).
+static float ui_node_arrow_cx(float u, float nx) {
+	return nx + u * UI_NODE_ARROW_COL_X;
+}
+
+static float ui_node_header_arrow_cy(float u, float ny) {
+	return ny + u * UI_NODE_ARROW_TEXT_Y;
+}
+
+static float ui_node_section_arrow_cy(float u, float ny, float lineh) {
+	return ny - lineh / 3.0 + u * UI_NODE_ARROW_TEXT_Y;
 }
 
 float ui_p(float f) {
 	return f * UI_NODES_SCALE();
+}
+
+static void ui_draw_arrow_tri(float cx, float cy, float size, bool right, uint32_t color) {
+	float p[6];
+	ui_arrow_tri_points(cx, cy, size, right, p);
+	draw_set_color(color);
+	draw_filled_triangle(p[0], p[1], p[2], p[3], p[4], p[5]);
 }
 
 ui_node_t *ui_get_node(ui_node_array_t *nodes, int id) {
@@ -450,42 +627,65 @@ static char           temp_label[64];
 static char           temp_texts_data[256][64];
 static char          *temp_texts[256];
 
-void ui_node_draw_body(ui_node_t *node, ui_node_canvas_t *canvas, float nx, float ny) {
-	ui_t *current = ui_get_current();
-	float wx      = current->_window_x;
-	float wy      = current->_window_y;
-	float w       = UI_NODE_W(node);
-	// float h       = UI_NODE_H(canvas, node);
-	float lineh = UI_LINE_H();
+// A click on a section header changes the height of the node, which ui_node_draw measured before it drew the body. The toggle is
+// therefore kept here and applied when the node is drawn (ui_node_draw): the frame of the click is drawn completely with the old state
+// (a toggle in the middle of the body drew the new rows below the node body of the old height), the next frame completely with the new one.
+static int ui_node_section_toggle = -1;
 
-	// Outputs
-	for (int i = 0; i < node->outputs->length; ++i) {
-		ui_node_socket_t *out = node->outputs->buffer[i];
-		ny += lineh;
-		draw_set_color(out->color);
-		draw_scaled_image(&ui_socket_image, nx + w - ui_p(6), ny - ui_p(3), ui_p(12), ui_p(12));
+// Header row of a section: triangle (open or closed) and title; a click toggles the bit of the section in node->flags (see above).
+// ny is the y of a row as the inputs use it (a button row starts lineh / 3 above it). A closed section with a linked input
+// shows the socket dot of the first linked one: the links of its members end here.
+static void ui_node_draw_section_header(ui_node_t *node, ui_node_canvas_t *canvas, int n, float nx, float ny) {
+	ui_t                    *current = ui_get_current();
+	const ui_node_section_t *sec     = ui_node_section(node, n);
+	float                    lineh   = UI_LINE_H();
+	float                    w       = UI_NODE_W(node);
+	bool                     closed  = ui_node_section_closed(node, n);
+	float                    top     = ny - lineh / 3.0;
+	bool                     hover   = current->input_enabled && current->input_x > current->_window_x + nx && current->input_x < current->_window_x + nx + w &&
+	                                   current->input_y > current->_window_y + top && current->input_y < current->_window_y + top + lineh;
+	if (hover && current->input_started) {
+		ui_node_section_toggle        = n;
+		current_nodes->_input_started = current->input_started = false;
 	}
-	ny -= lineh * node->outputs->length;
+	// The arrow is dim and lights up over the header row, like the arrow of the node header; the title keeps the label colour.
+	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_section_arrow_cy(ui_p(1), ny, lineh), ui_p(UI_NODE_ARROW_BASE), closed,
+	                  hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
 	draw_set_color(current->ops->theme->LABEL_COL);
-	for (int i = 0; i < node->outputs->length; ++i) {
-		ui_node_socket_t *out = node->outputs->buffer[i];
-		ny += lineh;
-		float strw = draw_string_width(current->ops->font, current->font_size, ui_tr(out->name));
-		draw_string(ui_tr(out->name), nx + w - strw - ui_p(12), ny - ui_p(3));
-
-		if (ui_nodes_on_socket_released != NULL && current->input_enabled && (current->input_released || current->input_released_r)) {
-			if (current->input_x > wx + nx && current->input_x < wx + nx + w && current->input_y > wy + ny && current->input_y < wy + ny + lineh) {
-				ui_nodes_on_socket_released(out->id);
-				ui_nodes_socket_released = true;
+	draw_string(ui_tr((char *)sec->title), nx + ui_p(28), ny - ui_p(3));
+	if (closed && (sec->kind == UI_NODE_ITEM_INPUT || sec->inputs_count > 0)) {
+		int first = sec->kind == UI_NODE_ITEM_INPUT ? sec->first : sec->inputs_first;
+		int count = sec->kind == UI_NODE_ITEM_INPUT ? sec->count : sec->inputs_count;
+		for (int i = first; i < first + count && i < node->inputs->length; ++i) {
+			if (ui_input_linked(canvas, node->id, i)) {
+				draw_set_color(node->inputs->buffer[i]->color);
+				draw_scaled_image(&ui_socket_image, nx - ui_p(6), ny - ui_p(3), ui_p(12), ui_p(12));
+				break;
 			}
 		}
 	}
+}
 
-	// Buttons
+// Draws the buttons that sit above the inputs (after false) or the ones of a section below the inputs (after true), from row ny on; returns the new ny
+static float ui_node_draw_buttons(ui_node_t *node, ui_node_canvas_t *canvas, float nx, float ny, bool after) {
+	ui_t *current = ui_get_current();
+	float w       = UI_NODE_W(node);
+	float lineh   = UI_LINE_H();
 	ny -= lineh / 3.0; // Fix align
 	for (int buti = 0; buti < node->buttons->length; ++buti) {
 		ui_node_button_t *but = node->buttons->buffer[buti];
+		if (ui_node_button_after_inputs(node, buti) != after) {
+			continue;
+		}
 		float            *val = but->output == -1 ? but->default_value->buffer : node->outputs->buffer[but->output]->default_value->buffer;
+		int               section = ui_node_section_header_at(canvas, node, UI_NODE_ITEM_BUTTON, buti);
+		if (section >= 0) {
+			ny += lineh;
+			ui_node_draw_section_header(node, canvas, section, nx, ny + lineh / 3.0);
+		}
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_BUTTON, buti)) {
+			continue;
+		}
 
 		if (strcmp(but->type, "RGBA") == 0) {
 			ny += lineh;             // 18 + 2 separator
@@ -623,10 +823,60 @@ void ui_node_draw_body(ui_node_t *node, ui_node_canvas_t *canvas, float nx, floa
 		}
 	}
 	ny += lineh / 3.0; // Fix align
+	return ny;
+}
+
+void ui_node_draw_body(ui_node_t *node, ui_node_canvas_t *canvas, float nx, float ny) {
+	ui_t *current = ui_get_current();
+	float wx      = current->_window_x;
+	float wy      = current->_window_y;
+	float w       = UI_NODE_W(node);
+	// float h       = UI_NODE_H(canvas, node);
+	float lineh = UI_LINE_H();
+
+	// Outputs
+	for (int i = 0; i < node->outputs->length; ++i) {
+		ui_node_socket_t *out = node->outputs->buffer[i];
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_OUTPUT, i)) {
+			continue;
+		}
+		ny += lineh;
+		draw_set_color(out->color);
+		draw_scaled_image(&ui_socket_image, nx + w - ui_p(6), ny - ui_p(3), ui_p(12), ui_p(12));
+	}
+	ny -= UI_OUTPUTS_H(canvas, node, -1);
+	draw_set_color(current->ops->theme->LABEL_COL);
+	for (int i = 0; i < node->outputs->length; ++i) {
+		ui_node_socket_t *out = node->outputs->buffer[i];
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_OUTPUT, i)) {
+			continue;
+		}
+		ny += lineh;
+		float strw = draw_string_width(current->ops->font, current->font_size, ui_tr(out->name));
+		draw_string(ui_tr(out->name), nx + w - strw - ui_p(12), ny - ui_p(3));
+
+		if (ui_nodes_on_socket_released != NULL && current->input_enabled && (current->input_released || current->input_released_r)) {
+			if (current->input_x > wx + nx && current->input_x < wx + nx + w && current->input_y > wy + ny && current->input_y < wy + ny + lineh) {
+				ui_nodes_on_socket_released(out->id);
+				ui_nodes_socket_released = true;
+			}
+		}
+	}
+
+	// Buttons
+	ny = ui_node_draw_buttons(node, canvas, nx, ny, false);
 
 	// Inputs
 	for (int i = 0; i < node->inputs->length; ++i) {
 		ui_node_socket_t *inp = node->inputs->buffer[i];
+		int               section = ui_node_section_header_at(canvas, node, UI_NODE_ITEM_INPUT, i);
+		if (section >= 0) {
+			ny += lineh;
+			ui_node_draw_section_header(node, canvas, section, nx, ny);
+		}
+		if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_INPUT, i)) {
+			continue;
+		}
 		ny += lineh;
 		draw_set_color(inp->color);
 		draw_scaled_image(&ui_socket_image, nx - ui_p(6), ny - ui_p(3), ui_p(12), ui_p(12));
@@ -717,6 +967,9 @@ void ui_node_draw_body(ui_node_t *node, ui_node_canvas_t *canvas, float nx, floa
 			}
 		}
 	}
+
+	// Buttons of the sections below the inputs
+	ny = ui_node_draw_buttons(node, canvas, nx, ny, true);
 }
 
 void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
@@ -788,10 +1041,8 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	if (hover && current->input_started) {
 		node->flags ^= UI_NODE_FLAG_COLLAPSED;
 	}
-	draw_set_color(hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
-	int bx = nx + ui_p(4);
-	int by = ny + ui_p(8);
-	draw_filled_triangle(bx, by, bx + UI_ARROW_SIZE() * 2, by, bx + UI_ARROW_SIZE(), by + UI_ARROW_SIZE());
+	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_header_arrow_cy(ui_p(1), ny), ui_p(UI_NODE_ARROW_BASE), (node->flags & UI_NODE_FLAG_COLLAPSED) != 0,
+	                  hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
 
 	// Eye button
 	hover = current->input_x > wx + nx + w - ui_p(20) && current->input_x < wx + nx + w && current->input_y > wy + ny && current->input_y < wy + ny + ui_p(20);
@@ -831,6 +1082,13 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 			ui_nodes_on_node_changed(node);
 		}
 		current->changed = _changed || current->changed;
+		if (ui_node_section_toggle >= 0) {
+			node->flags ^= UI_NODE_FLAG_SECTION_0 << ui_node_section_toggle;
+			ui_node_section_toggle = -1;
+			if (current->current_window != NULL) {
+				current->current_window->redraws = 2; // The next frame draws the node with its new height
+			}
+		}
 	}
 
 	current->_x            = ui_x;
@@ -903,9 +1161,9 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		ui_node_t      *from   = ui_get_node(canvas->nodes, link->from_id);
 		ui_node_t      *to     = ui_get_node(canvas->nodes, link->to_id);
 		float           from_x = from == NULL ? current->input_x : wx + UI_NODE_X(from) + UI_NODE_W(from);
-		float           from_y = from == NULL ? current->input_y : wy + UI_NODE_Y(from) + UI_OUTPUT_Y(from, link->from_socket);
+		float           from_y = from == NULL ? current->input_y : wy + UI_NODE_Y(from) + UI_OUTPUT_Y(canvas, from, link->from_socket);
 		float           to_x   = to == NULL ? current->input_x : wx + UI_NODE_X(to);
-		float to_y = to == NULL ? current->input_y : wy + UI_NODE_Y(to) + UI_INPUT_Y(canvas, to, link->to_socket) + UI_OUTPUTS_H(to, -1) + UI_BUTTONS_H(to);
+		float to_y = to == NULL ? current->input_y : wy + UI_NODE_Y(to) + UI_INPUT_Y(canvas, to, link->to_socket) + UI_OUTPUTS_H(canvas, to, -1) + UI_BUTTONS_H(to);
 
 		// Cull
 		float left   = to_x > from_x ? from_x : to_x;
@@ -938,8 +1196,11 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				if (ui_input_in_rect(rx, ry, rw, rh)) {
 					if (from == NULL && node->id != to->id) { // Snap to output
 						for (int k = 0; k < node->outputs->length; ++k) {
+							if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_OUTPUT, k)) {
+								continue;
+							}
 							float sx = wx + UI_NODE_X(node) + UI_NODE_W(node);
-							float sy = wy + UI_NODE_Y(node) + UI_OUTPUT_Y(node, k);
+							float sy = wy + UI_NODE_Y(node) + UI_OUTPUT_Y(canvas, node, k);
 							float rx = sx - UI_LINE_H() / 2;
 							float ry = sy - UI_LINE_H() / 2;
 							if (ui_input_in_rect(rx, ry, UI_LINE_H(), UI_LINE_H())) {
@@ -953,8 +1214,11 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 					}
 					else if (to == NULL && node->id != from->id) { // Snap to input
 						for (int k = 0; k < node->inputs->length; ++k) {
+							if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_INPUT, k)) {
+								continue;
+							}
 							float sx = wx + UI_NODE_X(node);
-							float sy = wy + UI_NODE_Y(node) + UI_INPUT_Y(canvas, node, k) + UI_OUTPUTS_H(node, -1) + UI_BUTTONS_H(node);
+							float sy = wy + UI_NODE_Y(node) + UI_INPUT_Y(canvas, node, k) + UI_OUTPUTS_H(canvas, node, -1) + UI_BUTTONS_H(node);
 							float rx = sx - UI_LINE_H() / 2.0;
 							float ry = sy - UI_LINE_H() / 2.0;
 							if (ui_input_in_rect(rx, ry, UI_LINE_H(), UI_LINE_H())) {
@@ -996,7 +1260,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 
 		// Resize node
 		float node_h = UI_NODE_H(canvas, node);
-		float top_h  = UI_LINE_H() + UI_OUTPUTS_H(node, -1) + ui_p(5);
+		float top_h  = UI_LINE_H() + UI_OUTPUTS_H(canvas, node, -1) + ui_p(5);
 		if (current->input_enabled && (ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node), 5, UI_LINE_H()) ||
 		                               ui_input_in_rect(wx + UI_NODE_X(node) + UI_NODE_W(node), wy + UI_NODE_Y(node) + top_h, 5, node_h - top_h))) {
 
@@ -1041,8 +1305,11 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			// Check sockets
 			if (current_nodes->link_drag_id == -1) {
 				for (int j = 0; j < node->outputs->length; ++j) {
+					if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_OUTPUT, j)) {
+						continue;
+					}
 					float sx = wx + UI_NODE_X(node) + UI_NODE_W(node);
-					float sy = wy + UI_NODE_Y(node) + UI_OUTPUT_Y(node, j);
+					float sy = wy + UI_NODE_Y(node) + UI_OUTPUT_Y(canvas, node, j);
 					if (ui_input_in_rect(sx - UI_LINE_H() / 2.0, sy - UI_LINE_H() / 2.0, UI_LINE_H(), UI_LINE_H())) {
 						// New link from output
 						ui_node_link_t *l = (ui_node_link_t *)malloc(sizeof(ui_node_link_t)); // TODO: store at canvas->links without malloc
@@ -1060,8 +1327,11 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 			}
 			if (current_nodes->link_drag_id == -1) {
 				for (int j = 0; j < node->inputs->length; ++j) {
+					if (ui_node_item_hidden(canvas, node, UI_NODE_ITEM_INPUT, j)) {
+						continue;
+					}
 					float sx = wx + UI_NODE_X(node);
-					float sy = wy + UI_NODE_Y(node) + UI_INPUT_Y(canvas, node, j) + UI_OUTPUTS_H(node, -1) + UI_BUTTONS_H(node);
+					float sy = wy + UI_NODE_Y(node) + UI_INPUT_Y(canvas, node, j) + UI_OUTPUTS_H(canvas, node, -1) + UI_BUTTONS_H(node);
 					if (ui_input_in_rect(sx - UI_LINE_H() / 2.0, sy - UI_LINE_H() / 2.0, UI_LINE_H(), UI_LINE_H())) {
 						// Already has a link - disconnect
 						for (int k = 0; k < canvas->links->length; ++k) {

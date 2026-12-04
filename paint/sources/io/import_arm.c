@@ -1108,6 +1108,7 @@ void import_arm_run_mesh_append(char *path) {
 }
 
 void import_arm_run_material_from_project(project_t *project, char *path) {
+	util_version_graph_bump(NULL); // Imported groups and materials
 	import_arm_import_materials(project, path, NULL, true);
 }
 
