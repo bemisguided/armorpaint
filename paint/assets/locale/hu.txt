@@ -13,9 +13,11 @@ A
 Névjegy
 Névjegy...
 Abszolút
+
 Hozzáadás
 Animáció hozzáadása
 Színminta hozzáadása
+
 Új színminta hozzáadása
 Kiválasztott szín hozzáadása a mintákhoz
 
@@ -47,6 +49,7 @@ Tömb
 Asset
 Attribútum
 Auto
+
 Átlag
 Tengely
 B
@@ -183,6 +186,7 @@ Anyag törlése
 Csomópont csoport törlése
 Színminta törlése
 Nem használtak törlése
+
 Delta
 Mélység
 Mélység elvetése
@@ -367,6 +371,9 @@ Textúra fájl importálása
 Importálás...
 Háló importálása...
 Bemenet
+
+
+
 Bejövő
 Felfújás
 Infó: Az asset már importálva van
@@ -375,6 +382,7 @@ Vizsgálat szkriptként
 Anyag előnézetének azonnali frissítése csomópont módosításakor
 Intenzitás
 Felület
+
 Interpolálás
 Érvénytelen exportálási könyvtár
 Érvénytelen szkript útvonal
@@ -487,6 +495,7 @@ Neurális
 Új téma
 Új fehér maszk
 Következő
+
 Nem
 Nincs válasz
 Csomópont
@@ -587,6 +596,7 @@ Előbeállítások
 Nyomás érzékenység
 Előző
 Előző mappa
+
 Feldolgozás...
 Vetítés (Project)
 Projekt elmentve
@@ -682,6 +692,7 @@ Forrás beállítása
 Beállítás Szín ID térképként
 Beállítás környezeti térképként
 Beállítás maszkként
+
 Forrás beállítása...
 Beállítás
 Shader

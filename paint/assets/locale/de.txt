@@ -13,9 +13,11 @@ A
 Über
 Über...
 Absolutbetrag
+
 Hinzufügen
 Animation hinzufügen
 Farbfeld hinzufügen
+
 Neues Farbfeld hinzufügen
 Gewählte Farbe zu Farbfeldern hinzufügen
 
@@ -47,6 +49,7 @@ Array
 Asset
 Attribut
 Automatisch
+
 Mittelwert
 Achse
 B
@@ -183,6 +186,7 @@ Material Löschen
 Node Gruppe löschen
 Farbfeld löschen
 Unbenutzte löschen
+
 Delta
 Tiefe
 Tiefe verwerfen
@@ -367,6 +371,9 @@ Textur importieren
 Importieren...
 Mesh wird importiert
 Eingang
+
+
+
 Einkommend
 Aufblasen
 Info: Asset bereits importiert
@@ -375,6 +382,7 @@ Als Skript untersuchen
 Aktualisiere das Material bei Node-Änderung sofort
 Intensität
 Oberfläche
+
 Interpolieren
 Ungültiges Exportverzeichnis
 Ungültiger Skriptpfad
@@ -487,6 +495,7 @@ Neues Farbfeld
 Neues Theme
 Neue weiße Maske
 Weiter
+
 Nein
 Keine Antwort
 Node
@@ -587,6 +596,7 @@ Vorlagen
 Kontrolle für Anpressdruck
 Zurück
 Vorheriger Ordner
+
 Verarbeite...
 Projizieren
 Projekt gespeichert
@@ -682,6 +692,7 @@ Quelle setzen
 Farbe als ID Map setzen
 Als Hintergrundbild setzen
 Als Maske setzen
+
 Quelle wird gesetzt
 Einrichtung
 Shader

@@ -1167,6 +1167,7 @@ void                      make_image_node_sections_capture(ui_node_t *def, ui_no
 void                      make_image_node_regenerate();
 i32                       make_image_node_capture_count();
 f64                       make_image_node_gpu_stat(ui_node_t *node, i32 which);
+void                     *make_image_node_summary(ui_node_t *node);
 #ifdef ARMORPAINT_TEST_NATIVES
 f64                       make_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel);
 void                      make_image_node_test_register();
@@ -1788,6 +1789,7 @@ void              sky_texture_node_init();
 void              terrain_node_init();
 void              blur_node_init();
 void              tile_uv_node_init();
+void              levels_node_init();
 void              text_texture_node_init();
 void              texture_slot_node_init();
 char             *texture_slot_node_vector(ui_node_t *node, ui_node_socket_t *socket);

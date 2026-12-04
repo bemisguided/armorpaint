@@ -96,6 +96,7 @@ typedef struct make_image_node_state {
 #ifdef ARMORPAINT_TEST_NATIVES
 	i32                result_count;  // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
 #endif
+	void              *summary;       // What the type's summarize made of the last bake (type->summary_size bytes), NULL for a type without
 } make_image_node_state_t;
 
 // An image node of a material, found by make_image_node_collect
@@ -215,6 +216,7 @@ static void make_image_node_free_state(make_image_node_state_t *s) {
 	make_image_node_clear_pending(s);
 	free(s->direct_id);
 	free(s->direct2_id);
+	free(s->summary);
 	if (s->upstream != NULL) {
 		make_image_node_clear_upstream(s);
 		array_free(s->upstream);
@@ -1186,7 +1188,7 @@ static bool make_image_node_capture(make_image_node_state_t *s, char *id, ui_nod
 	s->captured_asset_version = util_version_assets();
 	u64 sig = make_image_node_signature(pixels, total, size, params, t->params_size);
 
-	bool has_result = g_context->node_previews != NULL && any_map_get(g_context->node_previews, id) != NULL;
+	bool has_result = t->summary_only || (g_context->node_previews != NULL && any_map_get(g_context->node_previews, id) != NULL);
 	if (!force && has_result && s->has_baked && sig == s->baked_signature) {
 		make_image_node_clear_pending(s); // Back to what is baked, e.g. a change undone within the debounce
 		make_image_node_plane_free(pixels, total);
@@ -1308,10 +1310,31 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 	}
 	image_node_type_t *t      = s->type;
 	i32                size   = s->pending_size;
+	if (t->summary_only) { // No result texture: only the summary of the capture is kept
+		if (s->summary == NULL) {
+			s->summary = calloc(1, (size_t)t->summary_size);
+		}
+		if (s->summary != NULL) {
+			t->summarize(s->pending_pixels, size, s->pending_params, s->summary);
+		}
+		s->has_baked       = true;
+		s->baked_signature = s->pending_signature;
+		s->failed          = false;
+		make_image_node_clear_pending(s);
+		return;
+	}
 	size_t             result_bytes = (size_t)size * size * 4 * sizeof(f32);
 	f32               *result       = make_image_node_plane_alloc(result_bytes);
 	i32                status       = -1;
 	if (result != NULL) {
+		if (t->summarize != NULL && t->summary_size > 0) {
+			if (s->summary == NULL) {
+				s->summary = calloc(1, (size_t)t->summary_size);
+			}
+			if (s->summary != NULL) {
+				t->summarize(s->pending_pixels, size, s->pending_params, s->summary);
+			}
+		}
 		status = t->process(s->pending_pixels, size, s->pending_params, result);
 #ifdef ARMORPAINT_TEST_NATIVES
 		s->result_count = status;
@@ -1664,7 +1687,7 @@ static ui_node_t *make_image_node_run_material(slot_material_t *m, bool force_al
 			else if (s->pending) {
 				make_image_node_bake(s, e->id);
 				any_array_push(baked, e->id);
-				if (changed == NULL) {
+				if (changed == NULL && !s->type->summary_only) { // A summary only node changes no shader: no re-parse
 					changed = e->node;
 				}
 			}
@@ -1916,6 +1939,13 @@ void make_image_node_bake_now(ui_node_t *node) {
 	make_image_node_regenerate();
 }
 #endif
+
+// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none
+void *make_image_node_summary(ui_node_t *node) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	return s != NULL && s->has_baked ? s->summary : NULL;
+}
 
 // Regenerate image nodes: captures and bakes every image node of the project on the next update, also the ones whose
 // signature did not change (an Image Texture whose file was reloaded)

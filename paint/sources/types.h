@@ -1175,6 +1175,8 @@ typedef struct ui_nodes_editor_state {
 	f32              index[4];
 	f32              x;
 	f32              y;
+	ui_stops_t       stops;
+	ui_stops_t       stops_out; // Levels: the second row of handles (Out Low, Out High)
 	i32              interp;
 	ui_color_state_t color_state;
 	i32              line;
@@ -1218,7 +1220,7 @@ typedef struct image_node_type {
 	// float4 expression of what is captured per pixel, written while the capture shader is parsed in image space.
 	// Readback may swap R and B on some backends: a single value goes into R, G and B.
 	char *(*capture)(ui_node_t *node);
-	// Copies the settings and scalar inputs the processing needs into params (zeroed, params_size bytes).
+	// Copies the settings and scalar inputs the processing needs into params (zeroed, params_size bytes), NULL for none.
 	// They are part of the signature; the node itself is not kept for the bake. Runs before the captures:
 	// the capture callbacks may read it with make_image_node_capture_params (Distance puts its Threshold into the capture).
 	void (*params)(ui_node_t *node, void *params);
@@ -1258,6 +1260,14 @@ typedef struct image_node_type {
 	// false: the result is read at the nearest texel (ids, labels, anything that must not blend). true: cubic on the mesh
 	// (bilinear in a capture), for smooth results (blurs, edges) that would show texel steps and slope jumps when magnified.
 	bool smooth_sample;
+	// Optional: a small summary of the captured input that the node keeps with its baked result (a histogram for the
+	// Levels strip). summarize runs on the captured pixels (same format as process gets) right before process and fills
+	// summary_size bytes (zeroed on the first bake); make_image_node_summary returns it while the node is baked.
+	i32 summary_size;
+	void (*summarize)(u8 *pixels, i32 size, void *params, void *summary);
+	// true: the node has no result texture, its shader output comes from its own node function (a pass-through node such as Levels).
+	// The shared pass only captures the input (size, capture) and keeps the summary: process and result_format are not used, params may be NULL.
+	bool summary_only;
 	// Turns the captured pixels (the captures one after the other, see capture_format) into size * size * 4 floats (RGBA).
 	// Returns -1 when memory runs out, else 0 or a count of the type's own (Flood Fill: islands).
 	i32 (*process)(u8 *pixels, i32 size, void *params, f32 *result);

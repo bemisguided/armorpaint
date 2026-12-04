@@ -13,9 +13,11 @@ A
 Acerca de
 Acerca de...
 Absoluto
+
 Añadir
 Añadir animación
 Añadir muestra
+
 Añadir nueva muestra
 Añadir color seleccionado a muestras
 
@@ -47,6 +49,7 @@ Matriz
 Recurso
 Atributo
 Automático
+
 Promedio
 Ejes
 A
@@ -183,6 +186,7 @@ Eliminar material
 Eliminar grupo de nodos
 Eliminar muestra
 Eliminar no usadas
+
 Delta
 Profundidad
 Rechazar por profundidad
@@ -367,6 +371,9 @@ Importar textura
 Importar...
 Importando malla
 Entrada
+
+
+
 Entrante
 Inflar
 Info: Recurso ya importado
@@ -375,6 +382,7 @@ Inspeccionar como script
 Actualizar instantáneamente la vista previa del material en el cambio de nodo
 Intensidad
 Interfaz
+
 Interpolar
 Directorio de exportación inválido
 Ruta de script no válida
@@ -487,6 +495,7 @@ Nueva muestra
 Nuevo Tema
 Nueva máscara blanca
 Siguiente
+
 No
 Sin respuesta
 Nodo
@@ -587,6 +596,7 @@ Preajustes
 Controles de presión
 Anterior
 Carpeta anterior
+
 Procesando...
 Proyectar
 Proyecto guardado
@@ -682,6 +692,7 @@ Establecer origen
 Establecer como mapa de ID de color
 Establecer como mapa de entorno
 Establecer como máscara
+
 Estableciendo origen
 Configuración
 Sombreador

@@ -13,9 +13,11 @@ A
 À propos
 À propos...
 Absolu
+
 Ajouter
 Ajouter une animation
 Ajouter l'échantillon
+
 Ajouter nouvel échantillon
 Ajouter la couleur sélectionnée aux échantillons
 
@@ -47,6 +49,7 @@ Réseau
 Asset
 Attributs
 Auto
+
 Moyenne
 Axe
 B
@@ -183,6 +186,7 @@ Supprimer matériau
 Supprimer groupe de nœuds
 Supprimer l'échantillon
 Supprimer les inutilisées
+
 Delta
 Profondeur
 Rejet par profondeur
@@ -367,6 +371,9 @@ Importer le fichier de texture
 Importer...
 Import du maillage
 Entrée
+
+
+
 Entrante
 Gonfler
 Info : Ressource déjà importée
@@ -375,6 +382,7 @@ Inspecter en tant que script
 Mettre à jour instantanément l'aperçu du matériau lors du changement de nœud
 Intensité
 Interface
+
 Interpolator
 Dossier d'export invalide
 Chemin de script invalide
@@ -487,6 +495,7 @@ Nouvel échantillon
 Nouveau thème
 Nouveau masque blanc
 Suivant
+
 Non
 Aucune réponse
 Nœud
@@ -587,6 +596,7 @@ Préréglages
 Contrôles de pression
 Précédent
 Dossier précédent
+
 Traitement...
 Projet
 Projet enregistré
@@ -682,6 +692,7 @@ Définir la source
 Définir comme carte d'ID couleur
 Définir comme carte d'environnement
 Définir comme masque
+
 Définition de la source
 Configuration
 Shader

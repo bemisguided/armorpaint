@@ -13,9 +13,11 @@ A
 About
 About...
 Absolute
+Active stop
 Add
 Add Animation
 Add Swatch
+Add color stop
 Add new swatch
 Add picked color to swatches
 Add to all
@@ -47,6 +49,7 @@ Array
 Asset
 Attribute
 Auto
+Auto Levels
 Average
 Axis
 B
@@ -183,6 +186,7 @@ Delete Material
 Delete Node Group
 Delete Swatch
 Delete Unused
+Delete active color stop
 Delta
 Depth
 Depth Reject
@@ -367,6 +371,9 @@ Import texture file
 Import...
 Importing mesh
 In
+In High
+In Low
+In Mid
 Incoming
 Inflate
 Info: Asset already imported
@@ -375,6 +382,7 @@ Inspect as Script
 Instantly update material preview on node change
 Intensity
 Interface
+Intermediary Clamp
 Interpolate
 Invalid export directory
 Invalid script path
@@ -487,6 +495,7 @@ New Swatch
 New Theme
 New White Mask
 Next
+Next stop
 No
 No response
 Node
@@ -587,6 +596,7 @@ Presets
 Pressure controls
 Previous
 Previous folder
+Previous stop
 Processing...
 Project
 Project saved
@@ -682,6 +692,7 @@ Set Source
 Set as Color ID Map
 Set as Envmap
 Set as Mask
+Set the points from the input image
 Setting Source
 Setup
 Shader

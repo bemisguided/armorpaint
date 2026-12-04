@@ -13,9 +13,11 @@ A
 Sobre
 Sobre...
 Absoluto
+
 Adicionar
 Adicionar Animação
 Adicionar Amostra
+
 Adicionar nova amostra
 Adicionar cor selecionada às amostras
 
@@ -47,6 +49,7 @@ Matriz
 Ativo
 Atributo
 Automático
+
 Média
 Eixo
 B
@@ -183,6 +186,7 @@ Apagar Material
 Apagar Grupo de Nós
 Apagar Amostra
 Apagar Não Usadas
+
 Delta
 Profundidade
 Rejeição de Profundidade
@@ -367,6 +371,9 @@ Importar arquivo de textura
 Importar...
 Importando malha
 Entrada
+
+
+
 Entrada
 Inflar
 Info: Ativo já importado
@@ -375,6 +382,7 @@ Inspecionar como Script
 Atualizar instantaneamente a pré-visualização do material ao alterar nó
 Intensidade
 Interface
+
 Interpolar
 Diretório de exportação inválido
 Caminho de script inválido
@@ -487,6 +495,7 @@ Nova Amostra
 Novo Tema
 Nova Máscara Branca
 Próximo
+
 Não
 Sem resposta
 Nó
@@ -587,6 +596,7 @@ Pré-definições
 Controles de Pressão
 Anterior
 Pasta anterior
+
 Processando...
 Projeto
 Projeto salvo
@@ -682,6 +692,7 @@ Definir Origem
 Definir como Mapa de ID de Cor
 Definir como Mapa de Ambiente
 Definir como Máscara
+
 Definindo Origem
 Configuração
 Shader

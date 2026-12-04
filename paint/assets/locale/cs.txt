@@ -13,9 +13,11 @@ A
 O programu
 O programu...
 Absolutní
+
 Přidat
 Přidat animaci
 Přidat vzorek
+
 Přidat nový vzorek
 Přidat vybranou barvu do vzorků
 
@@ -47,6 +49,7 @@ Pole
 Asset
 Atribut
 Automaticky
+
 Průměr
 Osa
 B
@@ -183,6 +186,7 @@ Smazat materiál
 Smazat skupinu uzlů
 Smazat vzorek
 Smazat nepoužité
+
 Delta
 Hloubka
 Odmítnout hloubku
@@ -367,6 +371,9 @@ Importovat soubor textury
 Importovat...
 Importování sítě
 Vstup
+
+
+
 Příchozí
 Nafouknout
 Info: Asset již importován
@@ -375,6 +382,7 @@ Prozkoumat jako skript
 Okamžitě aktualizovat náhled materiálu při změně uzlu
 Intenzita
 Rozhraní
+
 Interpolovat
 Neplatný exportní adresář
 Neplatná cesta ke skriptu
@@ -487,6 +495,7 @@ Nový vzorek
 Nové téma
 Nová bílá maska
 Další
+
 Ne
 Žádná odpověď
 Uzel
@@ -587,6 +596,7 @@ Předvolby
 Ovládání tlakem
 Předchozí
 Předchozí složka
+
 Zpracovávání...
 Projekt
 Projekt uložen
@@ -682,6 +692,7 @@ Nastavit zdroj
 Nastavit jako mapu ID barev
 Nastavit jako mapu okolí
 Nastavit jako masku
+
 Nastavování zdroje
 Nastavení
 Shader

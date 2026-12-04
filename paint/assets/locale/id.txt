@@ -13,9 +13,11 @@ A
 Tentang
 Tentang...
 Mutlak
+
 Tambah
 Tambah Animasi
 Tambah Contoh Warna
+
 Tambah contoh warna baru
 Tambah warna yang dipilih ke contoh warna
 
@@ -47,6 +49,7 @@ Array
 Aset
 Atribut
 Otomatis
+
 Rata-rata
 Sumbu
 B
@@ -183,6 +186,7 @@ Hapus Material
 Hapus Grup Node
 Hapus Contoh Warna
 Hapus yang Tidak Terpakai
+
 Delta
 Kedalaman
 Tolak Kedalaman
@@ -367,6 +371,9 @@ Impor berkas tekstur
 Impor...
 Mengimpor mesh
 Masuk
+
+
+
 Masuk
 Gembungkan
 Info: Aset sudah diimpor
@@ -375,6 +382,7 @@ Periksa sebagai Skrip
 Perbarui pratinjau material secara instan saat node berubah
 Intensitas
 Antarmuka
+
 Interpolasi
 Direktori ekspor tidak valid
 Jalur skrip tidak valid
@@ -487,6 +495,7 @@ Contoh Warna Baru
 Tema Baru
 Masker Putih Baru
 Berikutnya
+
 Tidak
 Tidak ada respons
 Node
@@ -587,6 +596,7 @@ Preset
 Kontrol Tekanan
 Sebelumnya
 Folder sebelumnya
+
 Memproses...
 Proyek
 Proyek disimpan
@@ -682,6 +692,7 @@ Atur Sumber
 Atur sebagai Peta ID Warna
 Atur sebagai Peta Lingkungan
 Atur sebagai Masker
+
 Mengatur Sumber
 Pengaturan
 Shader
