@@ -42,12 +42,20 @@ void               console_error(char *s);
 buffer_t          *iron_load_blob(char *file);
 bool               bake_to_target(render_target_t *rt, bake_type_t bake_type, void (*done)(void *), void *data);
 gpu_texture_t     *gpu_create_render_target(i32 width, i32 height, i32 format);
-bool               util_mesh_udim_active();
-i32                util_mesh_atlas_stride();
-i32                util_mesh_atlas_slot(object_t *object);
 i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
+void               console_info(char *s);
+char              *vtr(char *id, any_map_t *vars);
+i32                util_udim_count();
+i32                util_udim_tile(i32 slot);
+i32                util_udim_stride();
+bool               util_udim_active();
+i32                util_udim_tile_res_x();
+i32                util_udim_tile_res_y();
+bool               util_udim_tile_used(i32 tile);
+char              *export_texture_file_label(char *name);
 extern bool        bake_texture_node_baking;
+extern i32         util_mesh_version;
 extern i32         render_path_raytrace_bake_current_sample;
 
 #define BAKE_TYPE_CAVITY 14 // Cpu only, signed curvature of the sampled surface
@@ -75,6 +83,7 @@ typedef struct bake_rays_tri {
 	f32 a[9];   // Ray directions, normals averaged across hard edges when enabled
 	f32 col[9]; // Vertex colors
 	i32 object; // Index in the low poly objects
+	i32 slot;   // Udim atlas slot under the uv centre
 	f32 scale;  // Mesh scale, positions are baked unscaled like on the gpu
 } bake_rays_tri_t;
 
@@ -101,6 +110,30 @@ static u8  *bake_rays_out    = NULL; // RGBA8 result of the current map
 static u8  *bake_rays_mask   = NULL;
 static u8  *bake_rays_matid  = NULL; // Material id per texel, read from the layer
 static f32 *bake_rays_cav    = NULL; // Raw cavity per texel
+
+// Per object results: in a udim project every (object, tile) pair the low poly covers bakes its own
+// buffer of one tile in tile local uvs. bake_rays_texmap, bake_rays_mask and bake_rays_cav are shared
+// and rebuilt for the pair being worked on, bake_rays_out points at that pair's buffer in bake_rays_outs.
+// Without udim tiles there are no pairs and the single buffer covers the uv layout (pair -1).
+typedef struct bake_rays_pair {
+	i32 object; // Index in the paint objects
+	i32 slot;   // Udim atlas slot
+} bake_rays_pair_t;
+
+static bool              bake_rays_per_object = false; // Udim project, set with the pairs
+static bake_rays_pair_t *bake_rays_pairs      = NULL;
+static i32               bake_rays_pair_count = 0;
+static u64               bake_rays_pairs_key  = 0;
+static u8              **bake_rays_outs       = NULL; // RGBA8 per pair
+static i32               bake_rays_outs_count = 0;
+static i32               bake_rays_texmap_pair = -2; // Pair the texmap is built for, -1 the whole layout, -2 none
+static i32               bake_rays_bake_pair   = -1; // Pair being baked
+static i32               bake_rays_current     = 0;  // Result shown by the preview and edited by the inpaint tool
+// Texel coordinates of a low poly uv, x = uv * sx - ox: the whole layout, or one tile cut out of the atlas
+static i32 bake_rays_uv_sx = 1;
+static i32 bake_rays_uv_sy = 1;
+static i32 bake_rays_uv_ox = 0;
+static i32 bake_rays_uv_oy = 0;
 
 // Current map and its settings, fixed while the workers run
 typedef struct bake_rays_job {
@@ -432,10 +465,26 @@ static void bake_rays_free_low() {
 	bake_rays_free_bvh(&bake_rays_lpb);
 }
 
+static void bake_rays_free_outs() {
+	for (i32 i = 0; i < bake_rays_outs_count; ++i) {
+		free(bake_rays_outs[i]);
+	}
+	free(bake_rays_outs);
+	bake_rays_outs       = NULL;
+	bake_rays_outs_count = 0;
+}
+
 static void bake_rays_free_images() {
 	free(bake_rays_texmap);
-	free(bake_rays_out);
+	if (bake_rays_outs != NULL) {
+		bake_rays_free_outs(); // bake_rays_out points into them
+	}
+	else {
+		free(bake_rays_out);
+	}
 	free(bake_rays_mask);
+	bake_rays_texmap_pair = -2;
+	bake_rays_bake_pair   = -1;
 	free(bake_rays_matid);
 	free(bake_rays_cav);
 	bake_rays_cav    = NULL;
@@ -615,6 +664,105 @@ static void bake_rays_update_ray_normals() {
 static u64 bake_maps_low_key;
 static u64 bake_maps_paint_objects_key();
 
+// Udim atlas slot of a triangle, the cell under its uv centre (uvs in atlas space, 0..1)
+static i32 bake_rays_slot_of(f32 *uv, i32 stride) {
+	f32 cu  = (uv[0] + uv[2] + uv[4]) / 3.0f;
+	f32 cv  = (uv[1] + uv[3] + uv[5]) / 3.0f;
+	i32 col = bake_rays_imax(0, bake_rays_imin((i32)floorf(cu * stride), stride - 1));
+	i32 row = bake_rays_imax(0, bake_rays_imin((i32)floorf(cv * stride), stride - 1));
+	return col + row * stride;
+}
+
+static bool bake_rays_mesh_has_uvs(mesh_object_t *o) {
+	return o->data != NULL && mesh_data_get_vertex_array(o->data, "tex") != NULL && bake_rays_count_tris(o) > 0;
+}
+
+// (object, tile) pairs covered by the low poly in a udim project, ordered by object then tile,
+// from the paint objects directly so file names are known without reading the whole low poly
+static void bake_rays_update_pairs(bool force) {
+	u64 key = bake_maps_paint_objects_key();
+	if (!force && ((key == bake_rays_pairs_key && bake_rays_pairs != NULL) || bake_rays_working)) {
+		return; // Unchanged, or frozen while the workers run over them
+	}
+	free(bake_rays_pairs);
+	bake_rays_pairs      = NULL;
+	bake_rays_pair_count = 0;
+	bake_rays_pairs_key  = key;
+	bake_rays_per_object = util_udim_active();
+	if (!bake_rays_per_object) {
+		return;
+	}
+	mesh_object_t_array_t *lows   = g_project->_->paint_objects;
+	i32                    count  = util_udim_count();
+	i32                    stride = util_udim_stride();
+	u8                    *used   = calloc(count, 1);
+	bake_rays_pairs               = malloc(sizeof(bake_rays_pair_t) * bake_rays_imax(lows->length * count, 1));
+	for (i32 i = 0; i < lows->length; ++i) {
+		mesh_object_t *o = lows->buffer[i];
+		if (!bake_rays_mesh_has_uvs(o)) {
+			continue;
+		}
+		memset(used, 0, count);
+		i16_array_t *tex = mesh_data_get_vertex_array(o->data, "tex")->values;
+		u32_array_t *ind = o->data->index_array;
+		i32          n   = bake_rays_count_tris(o);
+		for (i32 t = 0; t < n; ++t) {
+			f32 uv[6];
+			for (i32 v = 0; v < 3; ++v) {
+				u32 vi        = ind->buffer[t * 3 + v];
+				uv[v * 2]     = tex->buffer[vi * 2] / 32767.0;
+				uv[v * 2 + 1] = tex->buffer[vi * 2 + 1] / 32767.0;
+			}
+			i32 slot = bake_rays_slot_of(uv, stride);
+			if (slot < count) { // Triangles in an empty atlas cell belong to no tile
+				used[slot] = 1;
+			}
+		}
+		for (i32 s = 0; s < count; ++s) {
+			if (used[s]) {
+				bake_rays_pairs[bake_rays_pair_count++] = (bake_rays_pair_t){.object = i, .slot = s};
+			}
+		}
+	}
+	free(used);
+}
+
+// Current result clamped to the pairs, -1 without udim tiles
+static i32 bake_rays_current_pair() {
+	if (bake_rays_pair_count == 0) {
+		return -1;
+	}
+	return bake_rays_current >= 0 && bake_rays_current < bake_rays_pair_count ? bake_rays_current : 0;
+}
+
+// Object name as a file name part (the export sanitiser), objects without a name are called object<index>
+static char *bake_rays_object_label(i32 obj) {
+	mesh_object_t_array_t *lows = g_project->_->paint_objects;
+	char                  *name = obj < lows->length ? lows->buffer[obj]->base->name : NULL;
+	return name != NULL && name[0] != '\0' ? export_texture_file_label(name) : string("object%d", obj);
+}
+
+// File name of a per object result, <object>_<map>_<tile>.png. Objects whose names are the same once sanitised would
+// overwrite each other's files, the later ones are numbered.
+static char *bake_rays_pair_file(i32 k, char *suffix) {
+	i32   obj   = bake_rays_pairs[k].object;
+	char *name  = bake_rays_object_label(obj);
+	i32   count = 1;
+	for (i32 i = 0; i < obj; ++i) {
+		char *other = bake_rays_object_label(i);
+		count += string_equals(other, name) ? 1 : 0;
+		free(other);
+	}
+	if (count > 1) {
+		char *numbered = string("%s_%d", name, count);
+		free(name);
+		name = numbered;
+	}
+	char *file = string("%s_%s_%d.png", name, suffix, util_udim_tile(bake_rays_pairs[k].slot));
+	free(name);
+	return file;
+}
+
 // Low poly triangles with uvs, read from the paint objects
 static bool bake_rays_set_low() {
 	bake_rays_join();
@@ -637,7 +785,8 @@ static bool bake_rays_set_low() {
 		bake_rays_lp_min[k] = 1e30;
 		bake_rays_lp_max[k] = -1e30;
 	}
-	i32 ti = 0;
+	i32 ti     = 0;
+	i32 stride = util_udim_stride();
 	for (i32 i = 0; i < lows->length; ++i) {
 		mesh_object_t *o = lows->buffer[i];
 		if (o->data == NULL || mesh_data_get_vertex_array(o->data, "tex") == NULL) {
@@ -645,17 +794,7 @@ static bool bake_rays_set_low() {
 		}
 		vertex_array_t *col = mesh_data_get_vertex_array(o->data, "col");
 		i32             n   = bake_rays_count_tris(o);
-		// Udim tiles share one atlas, remap the tile local uvs into the slot of the tile
-		i32 stride = 1;
-		f32 off_x = 0.0, off_y = 0.0;
-		if (util_mesh_udim_active()) {
-			i32 slot = util_mesh_atlas_slot(o->base);
-			if (slot >= 0) {
-				stride = util_mesh_atlas_stride();
-				off_x  = (f32)(slot % stride) / stride;
-				off_y  = (f32)(slot / stride) / stride;
-			}
-		}
+		// Uvs are in udim atlas space already
 		for (i32 t = 0; t < n; ++t) {
 			bake_rays_tri_t *tri = &bake_rays_lp[ti++];
 			tri->object          = i;
@@ -663,14 +802,13 @@ static bool bake_rays_set_low() {
 			for (i32 v = 0; v < 3; ++v) {
 				u32 vi = o->data->index_array->buffer[t * 3 + v];
 				bake_rays_read_vertex(o->data, vi, tri->p + v * 3, tri->n + v * 3, tri->uv + v * 2);
-				tri->uv[v * 2]     = tri->uv[v * 2] / stride + off_x;
-				tri->uv[v * 2 + 1] = tri->uv[v * 2 + 1] / stride + off_y;
 				for (i32 k = 0; k < 3; ++k) {
 					bake_rays_lp_min[k] = bake_rays_fmin(bake_rays_lp_min[k], tri->p[v * 3 + k]);
 					bake_rays_lp_max[k] = bake_rays_fmax(bake_rays_lp_max[k], tri->p[v * 3 + k]);
 					tri->col[v * 3 + k] = col != NULL ? col->values->buffer[vi * 4 + k] / 32767.0 : 1.0;
 				}
 			}
+			tri->slot = bake_rays_slot_of(tri->uv, stride);
 			// Missing normals, use the face normal per corner
 			f32 e1[3], e2[3], fn[3];
 			bake_rays_v3_sub(e1, tri->p + 3, tri->p);
@@ -687,23 +825,36 @@ static bool bake_rays_set_low() {
 	}
 	bake_rays_update_ray_normals();
 	bake_maps_low_key = bake_maps_paint_objects_key();
+	bake_rays_update_pairs(true);
 	return true;
 }
 
 // Bake
 
-// Low poly triangle index of each texel, the last triangle drawn wins like on the gpu
-static void bake_rays_build_texmap() {
+static f32 bake_rays_tx(f32 u) {
+	return u * bake_rays_uv_sx - bake_rays_uv_ox;
+}
+
+static f32 bake_rays_ty(f32 v) {
+	return v * bake_rays_uv_sy - bake_rays_uv_oy;
+}
+
+// Low poly triangle index of each texel, the last triangle drawn wins like on the gpu.
+// With a pair only the triangles of that object in that tile are drawn.
+static void bake_rays_build_texmap(i32 pair) {
 	i32 w = bake_rays_w;
 	i32 h = bake_rays_h;
 	for (i32 i = 0; i < w * h; ++i) {
 		bake_rays_texmap[i] = -1;
 	}
 	for (i32 ti = 0; ti < bake_rays_lp_count; ++ti) {
+		if (pair >= 0 && (bake_rays_lp[ti].object != bake_rays_pairs[pair].object || bake_rays_lp[ti].slot != bake_rays_pairs[pair].slot)) {
+			continue;
+		}
 		f32 *uv = bake_rays_lp[ti].uv;
-		f32  x0 = uv[0] * w, y0 = uv[1] * h;
-		f32  x1 = uv[2] * w, y1 = uv[3] * h;
-		f32  x2 = uv[4] * w, y2 = uv[5] * h;
+		f32  x0 = bake_rays_tx(uv[0]), y0 = bake_rays_ty(uv[1]);
+		f32  x1 = bake_rays_tx(uv[2]), y1 = bake_rays_ty(uv[3]);
+		f32  x2 = bake_rays_tx(uv[4]), y2 = bake_rays_ty(uv[5]);
 		f32  area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
 		if (fabsf(area) < 1e-8) {
 			continue;
@@ -743,10 +894,9 @@ typedef struct bake_rays_surf {
 static void bake_rays_surface_at(i32 ti, f32 px, f32 py, bool use_high, bake_rays_surf_t *s) {
 	bake_rays_tri_t *tri = &bake_rays_lp[ti];
 	f32             *uv  = tri->uv;
-	f32              w = bake_rays_w, h = bake_rays_h;
-	f32              x0 = uv[0] * w, y0 = uv[1] * h;
-	f32              x1 = uv[2] * w, y1 = uv[3] * h;
-	f32              x2 = uv[4] * w, y2 = uv[5] * h;
+	f32              x0 = bake_rays_tx(uv[0]), y0 = bake_rays_ty(uv[1]);
+	f32              x1 = bake_rays_tx(uv[2]), y1 = bake_rays_ty(uv[3]);
+	f32              x2 = bake_rays_tx(uv[4]), y2 = bake_rays_ty(uv[5]);
 	f32              area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
 	f32              b0   = ((x1 - px) * (y2 - py) - (x2 - px) * (y1 - py)) / area;
 	f32              b1   = ((x2 - px) * (y0 - py) - (x0 - px) * (y2 - py)) / area;
@@ -1049,8 +1199,15 @@ static void bake_rays_texel(i32 x, i32 y) {
 		bake_rays_store_vector(o, p, 0.5);
 	}
 	else if (type == BAKE_TYPE_TEXCOORD) {
+		// Uvs of the baked image: the layout, or tile local for a per object result
 		f32 *uv = s.tri->uv;
-		bake_rays_store(o, uv[0] * s.bc[0] + uv[2] * s.bc[1] + uv[4] * s.bc[2], uv[1] * s.bc[0] + uv[3] * s.bc[1] + uv[5] * s.bc[2], 0.0);
+		f32  u  = uv[0] * s.bc[0] + uv[2] * s.bc[1] + uv[4] * s.bc[2];
+		f32  v  = uv[1] * s.bc[0] + uv[3] * s.bc[1] + uv[5] * s.bc[2];
+		if (bake_rays_bake_pair >= 0) {
+			u = bake_rays_tx(u) / bake_rays_w;
+			v = bake_rays_ty(v) / bake_rays_h;
+		}
+		bake_rays_store(o, u, v, 0.0);
 	}
 	else if (type == BAKE_TYPE_VERTEX_COLOR) {
 		f32 *c = s.tri->col;
@@ -1106,11 +1263,12 @@ static void bake_rays_read_matid() {
 	if (stride < (i32)t->width * bpp) {
 		return;
 	}
+	// The layer covers the whole uv layout (udim atlas), a per object result reads its tile out of it
 	bake_rays_matid = malloc(bake_rays_w * bake_rays_h);
 	for (i32 y = 0; y < bake_rays_h; ++y) {
 		for (i32 x = 0; x < bake_rays_w; ++x) {
-			i32 sx                               = x * t->width / bake_rays_w;
-			i32 sy                               = y * t->height / bake_rays_h;
+			i32 sx                               = (i32)((i64)(x + bake_rays_uv_ox) * t->width / bake_rays_uv_sx);
+			i32 sy                               = (i32)((i64)(y + bake_rays_uv_oy) * t->height / bake_rays_uv_sy);
 			u8 *p                                = pixels->buffer + sy * stride + sx * bpp;
 			f32 a                                = bpp == 16 ? ((f32 *)p)[3] : bpp == 8 ? bake_rays_half_to_float(((u16 *)p)[3]) : p[3] / 255.0;
 			bake_rays_matid[y * bake_rays_w + x] = bake_rays_unorm(a);
@@ -1511,8 +1669,22 @@ static char *bake_maps_arg_s(minic_val_t *a, int n, int i) {
 	return i < n ? minic_val_to_ptr(a[i]) : NULL;
 }
 
+bool bake_gpu_object_running();
+
+// A GPU per object bake reads the low poly, the pairs and the result buffers every poll, natives that replace them wait
+static bool bake_maps_gpu_object_busy() {
+	if (!bake_gpu_object_running()) {
+		return false;
+	}
+	console_error(vtr("A GPU bake is running, wait for it or cancel it", NULL));
+	return true;
+}
+
 // int bake_maps_load_high(char *path): high poly triangle count, 0 when the file failed to load
 static minic_val_t bake_maps_load_high(minic_val_t *a, int n) {
+	if (bake_maps_gpu_object_busy()) {
+		return minic_val_int(0);
+	}
 	char *path = bake_maps_arg_s(a, n, 0);
 	bake_rays_set_high_raw(NULL);
 	if (path == NULL || path[0] == '\0') {
@@ -1557,6 +1729,9 @@ static minic_val_t bake_maps_high_fit(minic_val_t *a, int n) {
 
 // int bake_maps_set_low(): reads the paint objects, low poly triangle count, 0 without uvs
 static minic_val_t bake_maps_set_low(minic_val_t *a, int n) {
+	if (bake_maps_gpu_object_busy()) {
+		return minic_val_int(0);
+	}
 	bake_rays_free_images();
 	bool ok = bake_rays_set_low();
 	bake_maps_update_dist();
@@ -1567,11 +1742,14 @@ static minic_val_t bake_maps_set_low(minic_val_t *a, int n) {
 
 static u64 bake_maps_paint_objects_key() {
 	mesh_object_t_array_t *lows = g_project->_->paint_objects;
-	u64                    key  = lows->length;
+	u64                    key  = (u64)lows->length * 31 + (u64)util_mesh_version; // The version moves with every edit of the geometry or the uvs
 	for (i32 i = 0; i < lows->length; ++i) {
 		mesh_data_t *d = lows->buffer[i]->data;
 		key            = key * 31 + (u64)(uintptr_t)d;
 		key            = key * 31 + (d != NULL && d->index_array != NULL ? d->index_array->length : 0);
+	}
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		key = key * 31 + (u64)util_udim_tile(i); // A tile list change moves the atlas uvs
 	}
 	return key;
 }
@@ -1579,6 +1757,9 @@ static u64 bake_maps_paint_objects_key() {
 // void bake_maps_set_cage(float dist, bool average): ray search distance relative to the low poly size,
 // and rays along normals averaged over hard edges
 static minic_val_t bake_maps_set_cage(minic_val_t *a, int n) {
+	if (bake_maps_gpu_object_busy()) {
+		return minic_val_int(0);
+	}
 	bake_maps_cage_dist = bake_maps_arg_f(a, n, 0);
 	bool average        = bake_maps_arg_i(a, n, 1) != 0;
 	if (average != bake_rays_average) {
@@ -1616,65 +1797,108 @@ static minic_val_t bake_maps_set_cavity(minic_val_t *a, int n) {
 
 // Low poly geometry, uv layout and occlusion bvh, kept for the following maps and the inpaint tool
 static bool bake_rays_prepare_layout(i32 w, i32 h) {
-	if (bake_rays_texmap != NULL && bake_rays_w == w && bake_rays_h == h && bake_rays_lpb.count > 0) {
+	bool same_mode = bake_rays_per_object ? (bake_rays_outs != NULL || bake_rays_out == NULL) : (bake_rays_outs == NULL && bake_rays_out != NULL);
+	if (bake_rays_texmap != NULL && bake_rays_w == w && bake_rays_h == h && bake_rays_lpb.count > 0 && same_mode) {
 		return true;
 	}
 	bake_rays_free_images();
-	bake_rays_free_bvh(&bake_rays_lpb);
 	if (bake_rays_lp == NULL && !bake_rays_set_low()) {
 		return false;
 	}
 	bake_maps_update_dist();
-	bake_rays_lpb.count = bake_rays_lp_count;
-	bake_rays_lpb.pos   = malloc(sizeof(f32) * 9 * bake_rays_lp_count);
-	bake_rays_lpb.nor   = malloc(sizeof(f32) * 9 * bake_rays_lp_count);
-	bake_rays_lpb.index = malloc(sizeof(i32) * bake_rays_lp_count);
-	for (i32 i = 0; i < bake_rays_lp_count; ++i) {
-		memcpy(bake_rays_lpb.pos + i * 9, bake_rays_lp[i].p, sizeof(f32) * 9);
-		memcpy(bake_rays_lpb.nor + i * 9, bake_rays_lp[i].n, sizeof(f32) * 9);
-		bake_rays_lpb.index[i] = i;
+	// The bvh only depends on the low poly (released with it), inpaint switches between layout sizes
+	if (bake_rays_lpb.count == 0) {
+		bake_rays_lpb.count = bake_rays_lp_count;
+		bake_rays_lpb.pos   = malloc(sizeof(f32) * 9 * bake_rays_lp_count);
+		bake_rays_lpb.nor   = malloc(sizeof(f32) * 9 * bake_rays_lp_count);
+		bake_rays_lpb.index = malloc(sizeof(i32) * bake_rays_lp_count);
+		for (i32 i = 0; i < bake_rays_lp_count; ++i) {
+			memcpy(bake_rays_lpb.pos + i * 9, bake_rays_lp[i].p, sizeof(f32) * 9);
+			memcpy(bake_rays_lpb.nor + i * 9, bake_rays_lp[i].n, sizeof(f32) * 9);
+			bake_rays_lpb.index[i] = i;
+		}
+		bake_rays_build_bvh(&bake_rays_lpb);
 	}
-	bake_rays_build_bvh(&bake_rays_lpb);
 	bake_rays_w      = w;
 	bake_rays_h      = h;
 	bake_rays_texmap = malloc(sizeof(i32) * w * h);
-	bake_rays_out    = malloc(w * h * 4);
 	bake_rays_mask   = malloc(w * h);
-	bake_rays_build_texmap();
+	if (!bake_rays_per_object) {
+		bake_rays_out = malloc((size_t)w * h * 4); // Per object results allocate theirs in bake_maps_start
+	}
+	if (bake_rays_texmap == NULL || bake_rays_mask == NULL || (!bake_rays_per_object && bake_rays_out == NULL)) {
+		bake_rays_free_images();
+		return false;
+	}
+	bake_rays_texmap_pair = -2; // Built by bake_rays_use_pair
 	return true;
 }
 
-// bool bake_maps_start(int type, int rays, int axis, int up_axis, bool use_high, int w, int h):
-// starts one map on worker threads, type is a bake_type_t or 14 for cavity
-static bool bake_maps_gpu_last; // Defined with the gpu bake below
-
-static minic_val_t bake_maps_start(minic_val_t *a, int n) {
-	bake_maps_gpu_last = false;
-	i32  type          = bake_maps_arg_i(a, n, 0);
-	bool use_high      = bake_maps_arg_i(a, n, 4) != 0 && bake_rays_hp.count > 0;
-	i32  w             = bake_maps_arg_i(a, n, 5);
-	i32  h             = bake_maps_arg_i(a, n, 6);
-	bake_rays_join();
-	if (w <= 0 || h <= 0) {
-		return minic_val_int(0);
+// Works on a pair (-1 the whole layout): uv to texel transform, result buffer and texmap
+static void bake_rays_use_pair(i32 pair) {
+	if (pair < 0) {
+		bake_rays_uv_sx = bake_rays_w;
+		bake_rays_uv_sy = bake_rays_h;
+		bake_rays_uv_ox = 0;
+		bake_rays_uv_oy = 0;
 	}
-
-	if (!bake_rays_prepare_layout(w, h)) {
-		return minic_val_int(0);
+	else {
+		// Tile local = atlas uv * stride - (slot % stride, slot / stride), in texels of one tile
+		i32 stride      = util_udim_stride();
+		i32 slot        = bake_rays_pairs[pair].slot;
+		bake_rays_uv_sx = bake_rays_w * stride;
+		bake_rays_uv_sy = bake_rays_h * stride;
+		bake_rays_uv_ox = (slot % stride) * bake_rays_w;
+		bake_rays_uv_oy = (slot / stride) * bake_rays_h;
+		if (bake_rays_outs != NULL) {
+			bake_rays_out = pair < bake_rays_outs_count ? bake_rays_outs[pair] : NULL;
+		}
 	}
+	if (bake_rays_texmap != NULL && bake_rays_texmap_pair != pair) {
+		bake_rays_build_texmap(pair);
+		bake_rays_texmap_pair = pair;
+	}
+}
 
-	bake_rays_job          = bake_rays_settings;
-	bake_rays_job.type     = type;
-	bake_rays_job.use_high = use_high;
-	bake_rays_job.rays     = bake_rays_imax(bake_maps_arg_i(a, n, 1), 1);
-	bake_rays_job.axis     = bake_maps_arg_i(a, n, 2);
-	bake_rays_job.up_y     = bake_maps_arg_i(a, n, 3) == BAKE_UP_AXIS_Y;
+// One buffer per pair at the tile size, kept until the images are released
+static bool bake_rays_alloc_outs() {
+	if (bake_rays_outs != NULL && bake_rays_outs_count == bake_rays_pair_count) {
+		return true;
+	}
+	if (bake_rays_outs != NULL) {
+		bake_rays_free_outs();
+	}
+	else {
+		free(bake_rays_out); // Single buffer of a layout prepared before the tiles changed
+	}
+	bake_rays_out  = NULL;
+	bake_rays_outs = calloc(bake_rays_pair_count, sizeof(u8 *));
+	if (bake_rays_outs == NULL) {
+		return false;
+	}
+	bake_rays_outs_count = bake_rays_pair_count;
+	for (i32 i = 0; i < bake_rays_outs_count; ++i) {
+		bake_rays_outs[i] = calloc((size_t)bake_rays_w * bake_rays_h, 4);
+		if (bake_rays_outs[i] == NULL) {
+			bake_rays_free_outs();
+			return false;
+		}
+	}
+	return true;
+}
+
+// Starts the workers on one buffer of the current map, pair -1 is the whole layout
+static void bake_rays_start_pair(i32 pair) {
+	bake_rays_bake_pair = pair;
+	bake_rays_use_pair(pair);
+	i32 w    = bake_rays_w;
+	i32 h    = bake_rays_h;
+	i32 type = bake_rays_job.type;
 	if (type == BAKE_TYPE_MATERIALID) {
 		bake_rays_read_matid();
 	}
-	if (type == BAKE_TYPE_CAVITY) {
-		free(bake_rays_cav);
-		bake_rays_cav = calloc(w * h, sizeof(f32));
+	if (type == BAKE_TYPE_CAVITY && bake_rays_cav != NULL) {
+		memset(bake_rays_cav, 0, sizeof(f32) * w * h);
 	}
 
 	// Empty texels, flat normal and mid height stay neutral
@@ -1688,10 +1912,6 @@ static minic_val_t bake_maps_start(minic_val_t *a, int n) {
 	}
 	memset(bake_rays_mask, 0, w * h);
 
-	if (!bake_rays_mutex_ready) {
-		iron_mutex_init(&bake_rays_mutex);
-		bake_rays_mutex_ready = true;
-	}
 	bake_rays_next_row  = 0;
 	bake_rays_rows_done = 0;
 	bake_rays_cancelled = false;
@@ -1702,11 +1922,98 @@ static minic_val_t bake_maps_start(minic_val_t *a, int n) {
 	for (i32 i = 0; i < threads; ++i) {
 		iron_thread_init(&bake_rays_threads[i], bake_rays_worker, NULL);
 	}
+}
+
+// Post passes of a finished buffer
+static void bake_rays_finish_buffer() {
+	if (bake_rays_job.type == BAKE_TYPE_CURVATURE) {
+		for (i32 i = 0; i < bake_rays_job.curv_smooth; ++i) {
+			bake_rays_blur();
+		}
+	}
+	if (bake_rays_job.type == BAKE_TYPE_CAVITY) {
+		bake_rays_cavity_levels();
+	}
+	bake_rays_dilate(16);
+}
+
+// bool bake_maps_start(int type, int rays, int axis, int up_axis, bool use_high, int w, int h):
+// starts one map on worker threads, type is a bake_type_t or 14 for cavity
+static bool bake_maps_gpu_last; // Defined with the gpu bake below
+
+// Atlas side for a per tile side, the per tile side is lowered so the atlas stays within 16384 (like util_udim_tile_res_x)
+static i32 bake_maps_atlas_side(i32 tile_side) {
+	i32 stride = util_udim_stride();
+	i32 max    = 16384 / stride;
+	return (tile_side < max ? tile_side : max) * stride;
+}
+
+static minic_val_t bake_maps_start(minic_val_t *a, int n) {
+	if (bake_maps_gpu_object_busy()) {
+		return minic_val_int(0);
+	}
+	bake_maps_gpu_last = false;
+	i32  type          = bake_maps_arg_i(a, n, 0);
+	bool use_high      = bake_maps_arg_i(a, n, 4) != 0 && bake_rays_hp.count > 0;
+	i32  w             = bake_maps_arg_i(a, n, 5);
+	i32  h             = bake_maps_arg_i(a, n, 6);
+	bake_rays_join();
+	if (w <= 0 || h <= 0) {
+		return minic_val_int(0);
+	}
+
+	// w, h are per udim tile. A udim project bakes one buffer per (object, tile) pair at that size,
+	// otherwise the bake covers the whole layout.
+	if (bake_rays_lp == NULL) {
+		bake_rays_set_low();
+	}
+	else {
+		bake_rays_update_pairs(false);
+	}
+	if (!bake_rays_per_object) {
+		w = bake_maps_atlas_side(w);
+		h = bake_maps_atlas_side(h);
+	}
+	else if (bake_rays_pair_count == 0) {
+		return minic_val_int(0);
+	}
+	if (bake_rays_imax(w, h) > 8192) {
+		any_map_t *vars = any_map_create();
+		any_map_set(vars, "size", i32_to_string(bake_rays_imax(w, h)));
+		console_info(bake_rays_per_object ? vtr("CPU bake of {size} px tiles needs a lot of memory, consider a lower resolution", vars)
+		                                  : vtr("CPU bake of a {size} px atlas needs a lot of memory, consider the GPU bake or a lower resolution", vars));
+		map_free(vars);
+	}
+
+	if (!bake_rays_prepare_layout(w, h)) {
+		return minic_val_int(0);
+	}
+	if (bake_rays_per_object && !bake_rays_alloc_outs()) {
+		console_error(vtr("Not enough memory for the CPU bake, lower the resolution", NULL));
+		return minic_val_int(0);
+	}
+
+	bake_rays_job          = bake_rays_settings;
+	bake_rays_job.type     = type;
+	bake_rays_job.use_high = use_high;
+	bake_rays_job.rays     = bake_rays_imax(bake_maps_arg_i(a, n, 1), 1);
+	bake_rays_job.axis     = bake_maps_arg_i(a, n, 2);
+	bake_rays_job.up_y     = bake_maps_arg_i(a, n, 3) == BAKE_UP_AXIS_Y;
+	if (type == BAKE_TYPE_CAVITY) {
+		free(bake_rays_cav);
+		bake_rays_cav = calloc((size_t)w * h, sizeof(f32));
+	}
+
+	if (!bake_rays_mutex_ready) {
+		iron_mutex_init(&bake_rays_mutex);
+		bake_rays_mutex_ready = true;
+	}
+	bake_rays_start_pair(bake_rays_per_object ? 0 : -1);
 	return minic_val_int(1);
 }
 
 // Raytraced maps can bake on the gpu through the core bake path (Bake Texture node), from the low poly
-// at the layer resolution. step, progress, cancel and save then work on that bake.
+// at the layer (udim atlas) resolution. step, progress, cancel and save then work on that bake.
 static render_target_t *bake_maps_gpu_rt        = NULL;
 static bool             bake_maps_gpu_running   = false;
 static bool             bake_maps_gpu_cancelled = false;
@@ -1733,13 +2040,24 @@ static void bake_maps_gpu_done(void *_) {
 	}
 	gpu_texture_t *t      = bake_maps_gpu_rt->_image;
 	buffer_t      *pixels = gpu_get_texture_pixels(t);
+	size_t         bytes  = (size_t)t->width * (size_t)t->height * 4;
+	if (pixels == NULL || (size_t)pixels->length < bytes) {
+		console_error(vtr("The GPU bake result could not be read", NULL));
+		return;
+	}
 	if (bake_maps_gpu_w != t->width || bake_maps_gpu_h != t->height) {
 		free(bake_maps_gpu_out);
-		bake_maps_gpu_out = malloc(t->width * t->height * 4);
+		bake_maps_gpu_out = malloc(bytes);
 		bake_maps_gpu_w   = t->width;
 		bake_maps_gpu_h   = t->height;
+		if (bake_maps_gpu_out == NULL) {
+			bake_maps_gpu_w = 0;
+			bake_maps_gpu_h = 0;
+			console_error(vtr("Not enough memory for the GPU bake, lower the resolution", NULL));
+			return;
+		}
 	}
-	memcpy(bake_maps_gpu_out, pixels->buffer, t->width * t->height * 4);
+	memcpy(bake_maps_gpu_out, pixels->buffer, bytes);
 	bake_maps_gpu_last = true;
 }
 
@@ -1748,17 +2066,21 @@ static minic_val_t bake_maps_gpu_supported(minic_val_t *a, int n) {
 	return minic_val_int(gpu_raytrace_supported() ? 1 : 0);
 }
 
-// int bake_maps_gpu_res(): gpu maps bake at the layer resolution
+// int bake_maps_gpu_res(): gpu maps bake at the layer resolution, per udim tile
 static minic_val_t bake_maps_gpu_res(minic_val_t *a, int n) {
-	return minic_val_int(config_get_texture_res_x());
+	return minic_val_int(util_udim_tile_res_x());
 }
 
 // bool bake_maps_gpu_start(int type, int samples, float ao_strength, float ao_radius, float ao_offset):
 // starts a raytraced map (occlusion, bent normal, thickness) on the gpu, 64 rays per sample
 static minic_val_t bake_maps_gpu_start(minic_val_t *a, int n) {
+	if (bake_maps_gpu_object_busy()) {
+		return minic_val_int(0);
+	}
 	if (bake_texture_node_baking || bake_rays_working || !gpu_raytrace_supported()) {
 		return minic_val_int(0);
 	}
+	// The core bake draws the whole udim atlas at the layer size
 	i32 w = config_get_texture_res_x();
 	i32 h = config_get_texture_res_y();
 	if (bake_maps_gpu_rt == NULL) {
@@ -1797,8 +2119,128 @@ static minic_val_t bake_maps_gpu_start(minic_val_t *a, int n) {
 	return minic_val_int(1);
 }
 
-// float bake_maps_progress(): 0..1 for the current map
+// Gpu per object bake (bake_maps_gpu.c): occlusion, bent normal and thickness of a udim project traced on the gpu
+// per (object, tile) pair, into the per object result buffers of the cpu bake. The accessors below let it use the
+// pairs, the texmap and the results without the cpu bake state leaving this file.
+
+bool bake_gpu_object_running();
+bool bake_gpu_object_poll();
+f32  bake_gpu_object_progress();
+void bake_gpu_object_cancel();
+bool bake_gpu_object_failed();
+bool bake_gpu_object_begin(i32 type, i32 samples, f32 ao_strength, f32 ao_radius, f32 ao_offset, i32 up_axis, i32 w, i32 h);
+
+// Another bake of this plugin runs
+bool bake_maps_gpo_busy() {
+	return bake_rays_working || bake_maps_gpu_running;
+}
+
+u64 bake_maps_gpo_key() {
+	return bake_maps_paint_objects_key();
+}
+
+// Low poly, pairs, texmap and one result buffer per pair at w x h, like the cpu per object bake. False when the
+// project has no udim tiles, nothing to bake or not enough memory.
+bool bake_maps_gpo_prepare(i32 w, i32 h) {
+	if (w <= 0 || h <= 0) {
+		return false;
+	}
+	if (bake_rays_lp == NULL) {
+		bake_rays_set_low();
+	}
+	else {
+		bake_rays_update_pairs(false);
+	}
+	if (!bake_rays_per_object || bake_rays_pair_count == 0) {
+		return false;
+	}
+	if (!bake_rays_prepare_layout(w, h) || !bake_rays_alloc_outs()) {
+		return false;
+	}
+	bake_maps_gpu_last  = false;
+	bake_rays_bake_pair = -1;
+	return true;
+}
+
+i32 bake_maps_gpo_pair_count() {
+	return bake_rays_imin(bake_rays_pair_count, bake_rays_outs_count);
+}
+
+// Texmap of a pair (low poly triangle per texel, -1 empty) in tile local texels
+i32 *bake_maps_gpo_use_pair(i32 pair) {
+	bake_rays_use_pair(pair);
+	return bake_rays_texmap;
+}
+
+// Low poly surface at texel (px, py) of the pair in use: position (scaled, object space) and normal, returns the object index
+i32 bake_maps_gpo_surface(i32 ti, f32 px, f32 py, f32 *p, f32 *nor) {
+	bake_rays_surf_t s;
+	bake_rays_surface_at(ti, px, py, false, &s);
+	memcpy(p, s.p, sizeof(f32) * 3);
+	memcpy(nor, s.n, sizeof(f32) * 3);
+	return s.tri->object;
+}
+
+// RGBA8 result buffer of a pair
+u8 *bake_maps_gpo_result(i32 pair) {
+	return pair >= 0 && pair < bake_rays_outs_count ? bake_rays_outs[pair] : NULL;
+}
+
+// Covered texels from the pair's texmap, dilated into the empty ones like a cpu result, opaque alpha
+void bake_maps_gpo_finish_result(i32 pair) {
+	bake_rays_use_pair(pair);
+	if (bake_rays_out == NULL || bake_rays_texmap == NULL || bake_rays_mask == NULL) {
+		return;
+	}
+	i32 count = bake_rays_w * bake_rays_h;
+	for (i32 i = 0; i < count; ++i) {
+		bake_rays_mask[i] = bake_rays_texmap[i] >= 0;
+	}
+	bake_rays_dilate(16);
+	for (i32 i = 0; i < count; ++i) {
+		bake_rays_out[i * 4 + 3] = 255;
+	}
+}
+
+// All pairs baked (or the bake stopped): back to the result the preview and the inpaint tool show
+void bake_maps_gpo_done() {
+	bake_rays_bake_pair = -1;
+	if (bake_rays_texmap != NULL && bake_rays_pair_count > 0) {
+		bake_rays_use_pair(bake_rays_current_pair());
+	}
+}
+
+// The paint objects changed under the bake, the low poly is read again by the next bake
+void bake_maps_gpo_drop_low() {
+	bake_rays_free_images();
+	bake_rays_free_low();
+}
+
+// bool bake_maps_gpu_object_start(int type, int samples, float ao_strength, float ao_radius, float ao_offset, int up_axis, int w, int h):
+// starts occlusion, bent normal or thickness of a udim project on the gpu, one result per (object, tile) at w x h.
+// False when it can not start, the script then bakes the map on the cpu.
+static minic_val_t bake_maps_gpu_object_start(minic_val_t *a, int n) {
+	bool ok = bake_gpu_object_begin(bake_maps_arg_i(a, n, 0), bake_rays_imax(bake_maps_arg_i(a, n, 1), 1), bake_maps_arg_f(a, n, 2),
+	                                bake_maps_arg_f(a, n, 3), bake_maps_arg_f(a, n, 4), bake_maps_arg_i(a, n, 5), bake_maps_arg_i(a, n, 6),
+	                                bake_maps_arg_i(a, n, 7));
+	return minic_val_int(ok ? 1 : 0);
+}
+
+// bool bake_maps_gpu_object_failed(): the last gpu per object bake stopped before its results were done, reported once
+static minic_val_t bake_maps_gpu_object_failed(minic_val_t *a, int n) {
+	return minic_val_int(bake_gpu_object_failed() ? 1 : 0);
+}
+
+// bool bake_maps_udim(): the project has udim tiles, maps bake per object and tile
+static minic_val_t bake_maps_udim(minic_val_t *a, int n) {
+	return minic_val_int(util_udim_active() ? 1 : 0);
+}
+
+// float bake_maps_progress(): 0..1 for the current map, over all its per object results
 static minic_val_t bake_maps_progress(minic_val_t *a, int n) {
+	if (bake_gpu_object_running()) {
+		return minic_val_float(bake_gpu_object_progress());
+	}
 	if (bake_maps_gpu_running) {
 		return minic_val_float(bake_rays_fmin(render_path_raytrace_bake_current_sample / (f32)bake_maps_gpu_samples, 1.0));
 	}
@@ -1808,11 +2250,17 @@ static minic_val_t bake_maps_progress(minic_val_t *a, int n) {
 	iron_mutex_lock(&bake_rays_mutex);
 	f32 p = bake_rays_rows_done / (f32)bake_rays_h;
 	iron_mutex_unlock(&bake_rays_mutex);
+	if (bake_rays_bake_pair >= 0 && bake_rays_outs_count > 0) {
+		p = (bake_rays_bake_pair + p) / bake_rays_outs_count;
+	}
 	return minic_val_float(p);
 }
 
-// bool bake_maps_step(): true once the current map is done, poll every update
+// bool bake_maps_step(): true once the current map is done (every per object result), poll every update
 static minic_val_t bake_maps_step(minic_val_t *a, int n) {
+	if (bake_gpu_object_running()) {
+		return minic_val_int(bake_gpu_object_poll() ? 1 : 0);
+	}
 	if (bake_maps_gpu_running) {
 		return minic_val_int(0);
 	}
@@ -1826,20 +2274,21 @@ static minic_val_t bake_maps_step(minic_val_t *a, int n) {
 		return minic_val_int(0);
 	}
 	bake_rays_join();
-	if (bake_rays_job.type == BAKE_TYPE_CURVATURE) {
-		for (i32 i = 0; i < bake_rays_job.curv_smooth; ++i) {
-			bake_rays_blur();
+	bake_rays_finish_buffer();
+	if (bake_rays_bake_pair >= 0) {
+		if (bake_rays_bake_pair + 1 < bake_rays_outs_count) {
+			bake_rays_start_pair(bake_rays_bake_pair + 1); // Next result of the same map, the bvhs are shared
+			return minic_val_int(0);
 		}
+		bake_rays_bake_pair = -1;
+		bake_rays_use_pair(bake_rays_current_pair()); // Back to the current result
 	}
-	if (bake_rays_job.type == BAKE_TYPE_CAVITY) {
-		bake_rays_cavity_levels();
-	}
-	bake_rays_dilate(16);
 	return minic_val_int(1);
 }
 
 // void bake_maps_cancel()
 static minic_val_t bake_maps_cancel(minic_val_t *a, int n) {
+	bake_gpu_object_cancel(); // Frees and restores now, the script stops polling
 	if (bake_maps_gpu_running) {
 		bake_maps_gpu_cancelled = true;
 		g_context->pdirty       = 0; // The core bake finishes on the next update
@@ -1849,18 +2298,38 @@ static minic_val_t bake_maps_cancel(minic_val_t *a, int n) {
 	return minic_val_int(0);
 }
 
-// bool bake_maps_save(char *folder, char *file_name): writes the finished map as png and adds it to the
-// project textures, or reloads the texture when it is already there
-static minic_val_t bake_maps_save(minic_val_t *a, int n) {
-	char *folder    = bake_maps_arg_s(a, n, 0);
-	char *file_name = bake_maps_arg_s(a, n, 1);
-	if ((bake_maps_gpu_last ? bake_maps_gpu_out : bake_rays_out) == NULL || folder == NULL || file_name == NULL) {
-		return minic_val_int(0);
+// With udim tiles writes <atlas name>_<tile>.png next to the atlas file for every tile used by a mesh, cropped
+// out of the atlas pixels (any channel order) at the per tile size. The tile files are not imported.
+// A single tile 1001 project writes nothing, a single other tile is a copy of the atlas.
+static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
+	i32 stride = util_udim_stride();
+	if (!util_udim_active() || w % stride != 0 || h % stride != 0) {
+		return;
 	}
-	u8      *out    = bake_maps_gpu_last ? bake_maps_gpu_out : bake_rays_out;
-	i32      w      = bake_maps_gpu_last ? bake_maps_gpu_w : bake_rays_w;
-	i32      h      = bake_maps_gpu_last ? bake_maps_gpu_h : bake_rays_h;
-	char    *file   = string("%s%s%s", folder, PATH_SEP, file_name);
+	i32   tw   = w / stride;
+	i32   th   = h / stride;
+	i32   len  = (i32)strlen(atlas_file);
+	char *base = len > 4 && strcmp(atlas_file + len - 4, ".png") == 0 ? substring(atlas_file, 0, len - 4) : atlas_file;
+	u8   *tile = malloc((size_t)tw * th * 4);
+	for (i32 slot = 0; slot < util_udim_count(); ++slot) {
+		i32 id = util_udim_tile(slot);
+		if (!util_udim_tile_used(id)) {
+			continue;
+		}
+		i32 sx = (slot % stride) * tw;
+		i32 sy = (slot / stride) * th;
+		for (i32 y = 0; y < th; ++y) {
+			memcpy(tile + (size_t)y * tw * 4, pixels + ((size_t)(sy + y) * w + sx) * 4, (size_t)tw * 4);
+		}
+		buffer_t b = {.buffer = tile, .length = tw * th * 4};
+		iron_write_png(string("%s_%d.png", base, id), &b, tw, th, 0);
+	}
+	free(tile);
+}
+
+// Writes RGBA8 pixels as png, then adds the file to the project
+// textures or reloads the texture when it is already there
+static void bake_maps_write_file(char *file, u8 *out, i32 w, i32 h) {
 	buffer_t pixels = {.buffer = out, .length = w * h * 4};
 	iron_write_png(file, &pixels, w, h, 0);
 
@@ -1868,10 +2337,52 @@ static minic_val_t bake_maps_save(minic_val_t *a, int n) {
 	for (i32 i = 0; i < assets->length; ++i) {
 		if (string_equals(assets->buffer[i]->file, file)) {
 			project_reimport_texture(assets->buffer[i]);
-			return minic_val_int(1);
+			return;
 		}
 	}
 	import_texture_run(file, false);
+}
+
+// The finished map was baked per object (cpu or gpu per object bake in a udim project), save writes its results
+static bool bake_maps_finished_per_object() {
+	return !bake_maps_gpu_last && bake_rays_outs != NULL;
+}
+
+// bool bake_maps_last_per_object(): the finished map was baked per object, its files are <object>_<map>_<tile>.png.
+// Otherwise it is one image of the whole layout (gpu maps without udim tiles: the core bake).
+static minic_val_t bake_maps_last_per_object(minic_val_t *a, int n) {
+	return minic_val_int(bake_maps_finished_per_object() ? 1 : 0);
+}
+
+// bool bake_maps_save(char *folder, char *file_name, char *suffix): writes the finished map as png and adds it to
+// the project textures, or reloads the texture when it is already there. A bake in a udim project writes
+// every per object result as <object>_<suffix>_<tile>.png instead of file_name.
+static minic_val_t bake_maps_save(minic_val_t *a, int n) {
+	char *folder    = bake_maps_arg_s(a, n, 0);
+	char *file_name = bake_maps_arg_s(a, n, 1);
+	char *suffix    = bake_maps_arg_s(a, n, 2);
+	if (folder == NULL) {
+		return minic_val_int(0);
+	}
+	if (bake_maps_finished_per_object()) {
+		if (suffix == NULL) {
+			return minic_val_int(0);
+		}
+		i32 count = bake_rays_imin(bake_rays_outs_count, bake_rays_pair_count);
+		for (i32 k = 0; k < count; ++k) {
+			char *file = string("%s%s%s", folder, PATH_SEP, bake_rays_pair_file(k, suffix));
+			bake_maps_write_file(file, bake_rays_outs[k], bake_rays_w, bake_rays_h);
+		}
+		return minic_val_int(count > 0);
+	}
+	if ((bake_maps_gpu_last ? bake_maps_gpu_out : bake_rays_out) == NULL || file_name == NULL) {
+		return minic_val_int(0);
+	}
+	u8   *out  = bake_maps_gpu_last ? bake_maps_gpu_out : bake_rays_out;
+	i32   w    = bake_maps_gpu_last ? bake_maps_gpu_w : bake_rays_w;
+	i32   h    = bake_maps_gpu_last ? bake_maps_gpu_h : bake_rays_h;
+	char *file = string("%s%s%s", folder, PATH_SEP, file_name);
+	bake_maps_write_file(file, out, w, h);
 	return minic_val_int(1);
 }
 
@@ -1948,6 +2459,7 @@ static minic_val_t bake_maps_miss_ratio(minic_val_t *a, int n) {
 
 // void bake_maps_end_images(): releases the baked images, geometry stays cached for the preview
 static minic_val_t bake_maps_end_images(minic_val_t *a, int n) {
+	bake_gpu_object_cancel(); // It writes into the images
 	bake_rays_join();
 	bake_rays_free_images();
 	bake_rays_free_bvh(&bake_rays_lpb);
@@ -1956,6 +2468,7 @@ static minic_val_t bake_maps_end_images(minic_val_t *a, int n) {
 
 // void bake_maps_end(): releases everything, the high poly can take gigabytes
 static minic_val_t bake_maps_end(minic_val_t *a, int n) {
+	bake_gpu_object_cancel();
 	free(bake_maps_gpu_out);
 	bake_maps_gpu_out   = NULL;
 	bake_maps_gpu_w     = 0;
@@ -1966,6 +2479,9 @@ static minic_val_t bake_maps_end(minic_val_t *a, int n) {
 	bake_rays_free_images();
 	bake_rays_free_low();
 	bake_rays_free_bvh(&bake_rays_hp);
+	free(bake_rays_pairs);
+	bake_rays_pairs      = NULL;
+	bake_rays_pair_count = 0;
 	free(bake_rays_zbuf);
 	bake_rays_zbuf   = NULL;
 	bake_rays_zbuf_n = 0;
@@ -1984,8 +2500,16 @@ static minic_val_t bake_maps_end(minic_val_t *a, int n) {
 #define INPAINT_PATCH     4 // Patch half size, 9x9 patches
 #define INPAINT_PREVIEW   1024
 
-static u8            *inpaint_mask     = NULL; // At the bake layout resolution
-static bool           inpaint_has_mask = false;
+static u8            *inpaint_mask      = NULL; // At the layout resolution of the map being repaired
+static i32            inpaint_mask_w    = 0;
+static i32            inpaint_mask_h    = 0;
+static i32            inpaint_mask_pair = -2; // Pair of the layout the mask is in, -1 the whole layout
+// Stamps of the stroke (center xyz, radius), replayed into the mask when a map of another layout is repaired:
+// per object results (one tile) and gpu atlas maps can be repaired by the same stroke
+static f32           *inpaint_stamps      = NULL;
+static i32            inpaint_stamp_count = 0;
+static i32            inpaint_stamp_cap   = 0;
+static bool           inpaint_has_mask    = false;
 static bool           inpaint_has_last = false;
 static f32            inpaint_last[3];
 static bool           inpaint_dirty       = false;
@@ -2111,10 +2635,13 @@ static void bake_rays_stamp(u8 *mask, f32 *center, f32 radius) {
 			continue;
 		}
 		f32 *uv   = tri->uv;
-		i32  minx = bake_rays_imax(0, (i32)floorf(bake_rays_fmin(uv[0], bake_rays_fmin(uv[2], uv[4])) * w));
-		i32  maxx = bake_rays_imin(w - 1, (i32)ceilf(bake_rays_fmax(uv[0], bake_rays_fmax(uv[2], uv[4])) * w));
-		i32  miny = bake_rays_imax(0, (i32)floorf(bake_rays_fmin(uv[1], bake_rays_fmin(uv[3], uv[5])) * h));
-		i32  maxy = bake_rays_imin(h - 1, (i32)ceilf(bake_rays_fmax(uv[1], bake_rays_fmax(uv[3], uv[5])) * h));
+		i32  minx = bake_rays_imax(0, (i32)floorf(bake_rays_tx(bake_rays_fmin(uv[0], bake_rays_fmin(uv[2], uv[4])))));
+		i32  maxx = bake_rays_imin(w - 1, (i32)ceilf(bake_rays_tx(bake_rays_fmax(uv[0], bake_rays_fmax(uv[2], uv[4])))));
+		i32  miny = bake_rays_imax(0, (i32)floorf(bake_rays_ty(bake_rays_fmin(uv[1], bake_rays_fmin(uv[3], uv[5])))));
+		i32  maxy = bake_rays_imin(h - 1, (i32)ceilf(bake_rays_ty(bake_rays_fmax(uv[1], bake_rays_fmax(uv[3], uv[5])))));
+		if (minx > maxx || miny > maxy) {
+			continue; // Outside the tile of the current result
+		}
 		for (i32 y = miny; y <= maxy; ++y) {
 			for (i32 x = minx; x <= maxx; ++x) {
 				i32 i = y * w + x;
@@ -2164,9 +2691,7 @@ static f32 inpaint_radius() {
 	return sx > 0.0 ? world / sx : world;
 }
 
-// bool bake_maps_inpaint_begin(char *path): uv layout at the resolution of the baked map, false without uvs
-static minic_val_t bake_maps_inpaint_begin(minic_val_t *a, int n) {
-	char    *path  = bake_maps_arg_s(a, n, 0);
+static asset_t *inpaint_find_asset(char *path) {
 	asset_t *asset = NULL;
 	for (i32 i = 0; path != NULL && i < g_project->_->assets->length; ++i) {
 		asset_t *as = g_project->_->assets->buffer[i];
@@ -2174,28 +2699,69 @@ static minic_val_t bake_maps_inpaint_begin(minic_val_t *a, int n) {
 			asset = as;
 		}
 	}
-	if (asset == NULL || bake_rays_working) {
-		return minic_val_int(0);
-	}
-	i32 w = asset->image->width;
-	i32 h = asset->image->height;
+	return asset;
+}
+
+// Uv layout of a map w x h: the current per object result (one tile) or the whole layout (cpu map without udim
+// tiles, gpu atlas). The mask follows the layout, the stamps of the stroke are replayed into it when it changes.
+static bool inpaint_layout(i32 w, i32 h, bool per_object) {
 	if (bake_rays_lp != NULL && bake_maps_low_key != bake_maps_paint_objects_key()) {
 		bake_rays_free_images();
 		bake_rays_free_low(); // Paint objects changed
+		free(inpaint_mask);
+		inpaint_mask      = NULL;
+		inpaint_mask_pair = -2;
 	}
-	bool same = bake_rays_texmap != NULL && bake_rays_w == w && bake_rays_h == h;
 	if (!bake_rays_prepare_layout(w, h)) {
-		return minic_val_int(0);
+		return false;
 	}
+	i32 pair = per_object ? bake_rays_current_pair() : -1;
+	if (per_object && pair < 0) {
+		return false;
+	}
+	bake_rays_use_pair(pair);
 	if (bake_rays_island == NULL) {
 		bake_rays_build_islands();
 	}
-	if (!same || inpaint_mask == NULL) {
+	if (inpaint_mask == NULL || inpaint_mask_w != w || inpaint_mask_h != h || inpaint_mask_pair != pair) {
 		free(inpaint_mask);
-		inpaint_mask     = calloc(w * h, 1);
-		inpaint_has_mask = false;
+		inpaint_mask      = calloc((size_t)w * h, 1);
+		inpaint_mask_w    = w;
+		inpaint_mask_h    = h;
+		inpaint_mask_pair = pair;
+		for (i32 i = 0; i < inpaint_stamp_count; ++i) {
+			bake_rays_stamp(inpaint_mask, inpaint_stamps + i * 4, inpaint_stamps[i * 4 + 3]);
+		}
+		inpaint_dirty = true;
 	}
-	return minic_val_int(1);
+	return true;
+}
+
+static void inpaint_stamp(f32 *center, f32 radius) {
+	if (inpaint_stamp_count == inpaint_stamp_cap) {
+		i32  cap = inpaint_stamp_cap > 0 ? inpaint_stamp_cap * 2 : 256;
+		f32 *s   = realloc(inpaint_stamps, sizeof(f32) * 4 * cap);
+		if (s == NULL) {
+			return;
+		}
+		inpaint_stamps    = s;
+		inpaint_stamp_cap = cap;
+	}
+	f32 *s = inpaint_stamps + inpaint_stamp_count * 4;
+	memcpy(s, center, sizeof(f32) * 3);
+	s[3] = radius;
+	inpaint_stamp_count++;
+	bake_rays_stamp(inpaint_mask, center, radius);
+}
+
+// bool bake_maps_inpaint_begin(char *path, bool per_object): uv layout at the resolution of the baked map, false
+// without uvs. per_object: the map was baked per object (udim project, cpu), it is the current result
+static minic_val_t bake_maps_inpaint_begin(minic_val_t *a, int n) {
+	asset_t *asset = inpaint_find_asset(bake_maps_arg_s(a, n, 0));
+	if (asset == NULL || bake_rays_working) {
+		return minic_val_int(0);
+	}
+	return minic_val_int(inpaint_layout(asset->image->width, asset->image->height, bake_maps_arg_i(a, n, 1) != 0) ? 1 : 0);
 }
 
 // void bake_maps_inpaint_stroke(): stamps the mask from the last mouse hit to the current one
@@ -2213,10 +2779,10 @@ static minic_val_t bake_maps_inpaint_stroke(minic_val_t *a, int n) {
 		for (i32 s = 1; s <= steps; ++s) {
 			f32 t    = s / (f32)(steps + 1);
 			f32 c[3] = {inpaint_last[0] + d[0] * t, inpaint_last[1] + d[1] * t, inpaint_last[2] + d[2] * t};
-			bake_rays_stamp(inpaint_mask, c, r);
+			inpaint_stamp(c, r);
 		}
 	}
-	bake_rays_stamp(inpaint_mask, hit, r);
+	inpaint_stamp(hit, r);
 	memcpy(inpaint_last, hit, sizeof(f32) * 3);
 	inpaint_has_last = true;
 	inpaint_has_mask = true;
@@ -2229,15 +2795,23 @@ static minic_val_t bake_maps_inpaint_mask(minic_val_t *a, int n) {
 	if (!inpaint_dirty && inpaint_preview != NULL) {
 		return minic_val_ptr(inpaint_preview);
 	}
-	i32 w  = inpaint_mask != NULL ? bake_rays_w : 1;
-	i32 h  = inpaint_mask != NULL ? bake_rays_h : 1;
-	i32 pw = bake_rays_imin(w, INPAINT_PREVIEW);
-	i32 ph = bake_rays_imin(h, INPAINT_PREVIEW);
-	u8 *p  = calloc(pw * ph * 4, 1);
-	for (i32 y = 0; inpaint_mask != NULL && y < h; ++y) {
+	// The overlay is sampled with the layer uvs: a per object result is placed in its tile of the atlas
+	bool has    = inpaint_mask != NULL;
+	i32  w      = has ? inpaint_mask_w : 1;
+	i32  h      = has ? inpaint_mask_h : 1;
+	i32  stride = has && inpaint_mask_pair >= 0 && inpaint_mask_pair < bake_rays_pair_count ? util_udim_stride() : 1;
+	i32  slot   = stride > 1 ? bake_rays_pairs[inpaint_mask_pair].slot : 0;
+	i32  aw     = w * stride;
+	i32  ah     = h * stride;
+	i32  ox     = (slot % stride) * w;
+	i32  oy     = (slot / stride) * h;
+	i32  pw     = bake_rays_imin(aw, INPAINT_PREVIEW);
+	i32  ph     = bake_rays_imin(ah, INPAINT_PREVIEW);
+	u8  *p      = calloc(pw * ph * 4, 1);
+	for (i32 y = 0; has && y < h; ++y) {
 		for (i32 x = 0; x < w; ++x) {
 			if (inpaint_mask[y * w + x]) {
-				i32 i = ((y * ph / h) * pw + x * pw / w) * 4;
+				i32 i = (((y + oy) * ph / ah) * pw + (x + ox) * pw / aw) * 4;
 				p[i]  = 255;
 			}
 		}
@@ -2260,11 +2834,12 @@ static minic_val_t bake_maps_inpaint_mask(minic_val_t *a, int n) {
 // void bake_maps_inpaint_clear(): clears the mask, the next stroke starts a new line
 static minic_val_t bake_maps_inpaint_clear(minic_val_t *a, int n) {
 	if (inpaint_mask != NULL) {
-		memset(inpaint_mask, 0, bake_rays_w * bake_rays_h);
+		memset(inpaint_mask, 0, (size_t)inpaint_mask_w * inpaint_mask_h);
 	}
-	inpaint_has_mask = false;
-	inpaint_has_last = false;
-	inpaint_dirty    = true;
+	inpaint_stamp_count = 0;
+	inpaint_has_mask    = false;
+	inpaint_has_last    = false;
+	inpaint_dirty       = true;
 	return minic_val_int(0);
 }
 
@@ -2513,13 +3088,16 @@ static void inpaint_normalize(inpaint_job_t *j, i32 *todo, i32 count) {
 	}
 }
 
-// bool bake_maps_inpaint_apply(char *path, int mode, bool vector): rebuilds the masked texels of the png
-// and reloads its texture, mode 0 copies patches, 1 smooths, vector keeps normals unit length
+// bool bake_maps_inpaint_apply(char *path, int mode, bool vector, bool per_object): rebuilds the masked texels of
+// the png and reloads its texture, mode 0 copies patches, 1 smooths, vector keeps normals unit length. per_object:
+// the map is the current per object result (udim project), otherwise it covers the whole layout.
+// Nothing is written when the stroke covers no texel of the map.
 static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
-	char *path   = bake_maps_arg_s(a, n, 0);
-	i32   mode   = bake_maps_arg_i(a, n, 1);
-	bool  vector = bake_maps_arg_i(a, n, 2) != 0;
-	if (path == NULL || inpaint_mask == NULL || !inpaint_has_mask || bake_rays_texmap == NULL || bake_rays_island == NULL) {
+	char *path       = bake_maps_arg_s(a, n, 0);
+	i32   mode       = bake_maps_arg_i(a, n, 1);
+	bool  vector     = bake_maps_arg_i(a, n, 2) != 0;
+	bool  per_object = bake_maps_arg_i(a, n, 3) != 0;
+	if (path == NULL || inpaint_mask == NULL || !inpaint_has_mask || bake_rays_working) {
 		return minic_val_int(0);
 	}
 	asset_t *asset = NULL;
@@ -2533,17 +3111,18 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	if (asset == NULL || blob == NULL) {
 		return minic_val_int(0);
 	}
-	i32 w = bake_rays_w, h = bake_rays_h;
 	i32 iw, ih, comp;
 	u8 *px = iron_image_load(blob->buffer, blob->length, &iw, &ih, &comp);
 	free(blob->buffer);
 	free(blob);
-	if (px == NULL || iw != w || ih != h) {
+	// The maps of one stroke can be in different layouts (per object result, gpu atlas), the mask follows the map
+	if (px == NULL || !inpaint_layout(iw, ih, per_object) || bake_rays_texmap == NULL || bake_rays_island == NULL) {
 		if (px != NULL) {
 			free(px);
 		}
 		return minic_val_int(0);
 	}
+	i32 w = iw, h = ih;
 
 	i32  count = 0;
 	i32  minx = w, miny = h, maxx = 0, maxy = 0;
@@ -2557,6 +3136,11 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 			miny = bake_rays_imin(miny, i / w);
 			maxy = bake_rays_imax(maxy, i / w);
 		}
+	}
+	if (count == 0) {
+		free(isl); // The stroke missed this map, it is left as it is
+		free(px);
+		return minic_val_int(0);
 	}
 	i32 *todo = malloc(sizeof(i32) * bake_rays_imax(count, 1));
 	for (i32 i = 0, k = 0; i < w * h; ++i) {
@@ -2583,6 +3167,9 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 	}
 	buffer_t b = {.buffer = px, .length = w * h * 4};
 	iron_write_png(path, &b, w, h, 0);
+	if (bake_rays_texmap_pair < 0) {
+		bake_maps_write_tiles(path, px, w, h); // Tile files follow an edited atlas, a per object result is one tile
+	}
 	project_reimport_texture(asset);
 	free(j.known);
 	free(j.src);
@@ -2595,9 +3182,14 @@ static minic_val_t bake_maps_inpaint_apply(minic_val_t *a, int n) {
 // void bake_maps_inpaint_end(): releases the mask and its preview, the bake data stays until bake_maps_end
 static minic_val_t bake_maps_inpaint_end(minic_val_t *a, int n) {
 	free(inpaint_mask);
-	inpaint_mask     = NULL;
-	inpaint_has_mask = false;
-	inpaint_has_last = false;
+	inpaint_mask      = NULL;
+	inpaint_mask_pair = -2;
+	free(inpaint_stamps);
+	inpaint_stamps      = NULL;
+	inpaint_stamp_count = 0;
+	inpaint_stamp_cap   = 0;
+	inpaint_has_mask    = false;
+	inpaint_has_last    = false;
 	if (inpaint_preview_old != NULL) {
 		gpu_delete_texture(inpaint_preview_old);
 	}
@@ -2605,6 +3197,59 @@ static minic_val_t bake_maps_inpaint_end(minic_val_t *a, int n) {
 	inpaint_preview     = NULL;
 	inpaint_dirty       = false;
 	return minic_val_int(0);
+}
+
+// Per object results of a udim project, one per (object, tile) pair the paint objects cover
+
+// int bake_maps_result_count(): number of per object results, 0 without udim tiles
+static minic_val_t bake_maps_result_count(minic_val_t *a, int n) {
+	bake_rays_update_pairs(false);
+	return minic_val_int(bake_rays_pair_count);
+}
+
+// int bake_maps_result_objects(): number of objects with per object results, 0 without udim tiles
+static minic_val_t bake_maps_result_objects(minic_val_t *a, int n) {
+	bake_rays_update_pairs(false);
+	i32 count = 0;
+	for (i32 k = 0; k < bake_rays_pair_count; ++k) {
+		count += k == 0 || bake_rays_pairs[k].object != bake_rays_pairs[k - 1].object; // Ordered by object
+	}
+	return minic_val_int(count);
+}
+
+// int bake_maps_set_result(int index): the result the preview and the inpaint tool work on, returns the result count
+static minic_val_t bake_maps_set_result(minic_val_t *a, int n) {
+	bake_rays_update_pairs(false);
+	i32 index = bake_maps_arg_i(a, n, 0);
+	index     = index >= 0 && index < bake_rays_pair_count ? index : 0;
+	if (index != bake_rays_current) {
+		bake_rays_current = index;
+		// The workers switch to it once the map is done
+		if (!bake_rays_working && bake_rays_texmap != NULL && bake_rays_pair_count > 0) {
+			bake_rays_use_pair(bake_rays_current);
+		}
+		if (inpaint_mask != NULL) {
+			free(inpaint_mask); // Painted on the previous result, bake_maps_inpaint_begin makes a new one
+			inpaint_mask        = NULL;
+			inpaint_mask_pair   = -2;
+			inpaint_stamp_count = 0;
+			inpaint_has_mask = false;
+			inpaint_has_last = false;
+			inpaint_dirty    = true;
+		}
+	}
+	return minic_val_int(bake_rays_pair_count);
+}
+
+// char *bake_maps_result_name(char *suffix): file name of the current result for a map, <object>_<suffix>_<tile>.png,
+// empty without udim tiles
+static minic_val_t bake_maps_result_name(minic_val_t *a, int n) {
+	char *suffix = bake_maps_arg_s(a, n, 0);
+	bake_rays_update_pairs(false);
+	if (suffix == NULL || bake_rays_pair_count == 0) {
+		return minic_val_ptr("");
+	}
+	return minic_val_ptr(bake_rays_pair_file(bake_rays_current_pair(), suffix));
 }
 
 // Two column layout of the dialog, settings on the left and the preview on the right
@@ -2664,10 +3309,14 @@ void bake_maps_init() {
 	minic_register("bake_maps_gpu_supported", "b()", bake_maps_gpu_supported);
 	minic_register("bake_maps_gpu_res", "i()", bake_maps_gpu_res);
 	minic_register("bake_maps_gpu_start", "b(i,i,f,f,f)", bake_maps_gpu_start);
+	minic_register("bake_maps_gpu_object_start", "b(i,i,f,f,f,i,i,i)", bake_maps_gpu_object_start);
+	minic_register("bake_maps_gpu_object_failed", "b()", bake_maps_gpu_object_failed);
+	minic_register("bake_maps_udim", "b()", bake_maps_udim);
 	minic_register("bake_maps_progress", "f()", bake_maps_progress);
 	minic_register("bake_maps_step", "b()", bake_maps_step);
 	minic_register("bake_maps_cancel", "v()", bake_maps_cancel);
-	minic_register("bake_maps_save", "b(p,p)", bake_maps_save);
+	minic_register("bake_maps_save", "b(p,p,p)", bake_maps_save);
+	minic_register("bake_maps_last_per_object", "b()", bake_maps_last_per_object);
 	minic_register("bake_maps_preview", "p(i,i,f,f,f,b,b,b,b,b)", bake_maps_preview);
 	minic_register("bake_maps_miss_ratio", "f()", bake_maps_miss_ratio);
 	minic_register("bake_maps_end_images", "v()", bake_maps_end_images);
@@ -2675,12 +3324,16 @@ void bake_maps_init() {
 	minic_register("bake_maps_ui_column", "v(i)", bake_maps_ui_column);
 	minic_register("bake_maps_ui_section", "v(p)", bake_maps_ui_section);
 	minic_register("bake_maps_ui_enabled", "v(b)", bake_maps_ui_enabled);
-	minic_register("bake_maps_inpaint_begin", "b(p)", bake_maps_inpaint_begin);
+	minic_register("bake_maps_inpaint_begin", "b(p,b)", bake_maps_inpaint_begin);
 	minic_register("bake_maps_inpaint_stroke", "v()", bake_maps_inpaint_stroke);
 	minic_register("bake_maps_inpaint_mask", "p()", bake_maps_inpaint_mask);
 	minic_register("bake_maps_inpaint_clear", "v()", bake_maps_inpaint_clear);
-	minic_register("bake_maps_inpaint_apply", "b(p,i,b)", bake_maps_inpaint_apply);
+	minic_register("bake_maps_inpaint_apply", "b(p,i,b,b)", bake_maps_inpaint_apply);
 	minic_register("bake_maps_inpaint_end", "v()", bake_maps_inpaint_end);
+	minic_register("bake_maps_result_count", "i()", bake_maps_result_count);
+	minic_register("bake_maps_result_objects", "i()", bake_maps_result_objects);
+	minic_register("bake_maps_set_result", "i(i)", bake_maps_set_result);
+	minic_register("bake_maps_result_name", "p(p)", bake_maps_result_name);
 }
 
 #endif

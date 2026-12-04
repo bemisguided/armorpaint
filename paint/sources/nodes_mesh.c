@@ -867,9 +867,22 @@ bool nodes_mesh_holds(mesh_data_t *data) {
 	return false;
 }
 
+// Original meshes kept while their objects show the node output, caller frees the array
+any_array_t *nodes_mesh_held_inputs() {
+	any_array_t *ar = any_array_create(0);
+	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
+		mesh_nodes_t *s = nodes_mesh_slots->buffer[i];
+		if (s->input != NULL && s->output != s->input && array_index_of(ar, s->input) < 0) {
+			any_array_push(ar, s->input);
+		}
+	}
+	return ar;
+}
+
 // Replaces the mesh of an object, the previous one is left to the caller
 static void nodes_mesh_set_data(mesh_object_t *o, mesh_data_t *data, bool unwrap) {
 	mesh_object_set_data(o, data);
+	util_mesh_changed();
 	transform_build_matrix(o->base->transform);
 	nodes_mesh_refresh_pending = true; // Meshes using this one
 
@@ -1200,7 +1213,7 @@ void nodes_mesh_export_begin() {
 			export_arm_export_node(c->nodes->buffer[j], NULL);
 		}
 		any_array_push(g_project->mesh_nodes, c);
-		i32_array_push(g_project->mesh_nodes_objects, i);
+		i32_array_push(g_project->mesh_nodes_objects, o->paint_id);
 		if (slot->output != slot->input) {
 			slot->output = o->data;
 			o->data      = slot->input;
@@ -1246,19 +1259,18 @@ void nodes_mesh_import() {
 		return;
 	}
 	for (i32 i = 0; i < g_project->mesh_nodes->length && i < g_project->mesh_nodes_objects->length; ++i) {
-		i32 index = g_project->mesh_nodes_objects->buffer[i];
-		if (index < 0 || index >= g_project->_->paint_objects->length) {
+		mesh_object_t *o = project_object_by_id(g_project->mesh_nodes_objects->buffer[i]);
+		if (o == NULL) {
 			continue;
 		}
-		mesh_object_t *o    = g_project->_->paint_objects->buffer[index];
-		mesh_nodes_t  *slot = nodes_mesh_get(o, true);
+		mesh_nodes_t *slot = nodes_mesh_get(o, true);
 		slot->canvas        = nodes_mesh_import_canvas(g_project->mesh_nodes->buffer[i]);
 	}
 	// Scene mesh nodes need all the canvases in place
 	for (i32 i = 0; i < g_project->mesh_nodes->length && i < g_project->mesh_nodes_objects->length; ++i) {
-		i32 index = g_project->mesh_nodes_objects->buffer[i];
-		if (index >= 0 && index < g_project->_->paint_objects->length) {
-			nodes_mesh_update(g_project->_->paint_objects->buffer[index], true);
+		mesh_object_t *o = project_object_by_id(g_project->mesh_nodes_objects->buffer[i]);
+		if (o != NULL) {
+			nodes_mesh_update(o, true);
 		}
 	}
 }

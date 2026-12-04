@@ -17,6 +17,7 @@ static gpu_texture_t *sculpt_remap_texture        = NULL;
 static gpu_texture_t *sculpt_adj_texture0         = NULL;
 static gpu_texture_t *sculpt_adj_texture1         = NULL;
 static f32            sculpt_cloth_drag           = 1.0;
+static i32            sculpt_weld_version         = 0; // Bumped whenever the texel layout is rebuilt
 
 i32 sculpt_object_vertex_offset(mesh_object_t *o) {
 	i32 offset = 0;
@@ -28,10 +29,6 @@ i32 sculpt_object_vertex_offset(mesh_object_t *o) {
 		offset += p->data->vertex_arrays->buffer[0]->values->length / 4;
 	}
 	return -1;
-}
-
-i32 sculpt_object_texel_offset(i32 object_index) {
-	return object_index < sculpt_object_count ? sculpt_object_texel_offsets[object_index] : 0;
 }
 
 i32 sculpt_object_texel_count(i32 object_index) {
@@ -196,6 +193,7 @@ static void sculpt_build_weld() {
 	sculpt_object_texel_offsets[objects->length] = texels;
 	sculpt_texel_count                           = texels;
 	sculpt_weld_keys                             = NULL;
+	sculpt_weld_version++;
 	free(order);
 	free(leader);
 
@@ -239,7 +237,7 @@ static void sculpt_build_weld() {
 	free(tri);
 	free(fill);
 
-	i32       w  = config_get_texture_res_x();
+	i32       w  = config_get_tile_res_x();
 	i32       h  = texels > 0 ? (texels + w - 1) / w : 1;
 	buffer_t *a0 = buffer_create(w * h * 16);
 	buffer_t *a1 = buffer_create(w * h * 16);
@@ -275,8 +273,8 @@ static void sculpt_build_weld() {
 static void sculpt_ensure_texture_res() {
 	i32  required = sculpt_texel_count;
 	bool changed  = false;
-	while (config_get_texture_res_x() * config_get_texture_res_y() < required && config_get_texture_res_x() < 8192) {
-		i32 next = config_get_texture_res_x() < 2048 ? 2048 : config_get_texture_res_x() < 4096 ? 4096 : 8192;
+	while (config_get_tile_res_x() * config_get_tile_res_y() < required && config_get_tile_res_x() < 8192) {
+		i32 next = config_get_tile_res_x() < 2048 ? 2048 : config_get_tile_res_x() < 4096 ? 4096 : 8192;
 		i32 pos  = config_get_texture_res_pos(next);
 		config_set_texture_res(pos);
 		base_res = pos;
@@ -314,7 +312,7 @@ static bool sculpt_storage_matches_objects() {
 
 static buffer_t *sculpt_pack_rest() {
 	// Pack positions and normals into texture
-	u32       capacity = config_get_texture_res_x() * config_get_texture_res_y();
+	u32       capacity = config_get_tile_res_x() * config_get_tile_res_y();
 	buffer_t *b        = buffer_create(capacity * 4 * 4);
 	if (!sculpt_storage_matches_objects()) {
 		memset(b->buffer, 0, b->length);
@@ -361,12 +359,12 @@ static buffer_t *sculpt_pack_rest() {
 
 void sculpt_import_mesh_pack_to_texture(gpu_texture_t *target) {
 	buffer_t      *b       = sculpt_pack_rest();
-	gpu_texture_t *imgmesh = gpu_create_texture_from_bytes(b, config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
+	gpu_texture_t *imgmesh = gpu_create_texture_from_bytes(b, config_get_tile_res_x(), config_get_tile_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
 	array_free(b);
 	free(b);
 	draw_begin(target, false, 0);
 	draw_set_pipeline(pipes_copy128);
-	draw_scaled_image(imgmesh, 0, 0, config_get_texture_res_x(), config_get_texture_res_y());
+	draw_scaled_image(imgmesh, 0, 0, config_get_tile_res_x(), config_get_tile_res_y());
 	draw_set_pipeline(NULL);
 	draw_end();
 	gpu_delete_texture(imgmesh);
@@ -507,16 +505,21 @@ node_shader_context_t *sculpt_make_sculpt_run(material_t *data) {
 	node_shader_write_attrib_frag(kong, "float2 tex_coord = input.tex_coord;");
 	node_shader_write_attrib_frag(kong, "float2 sculpt_uv = tex_coord;");
 
-	// Restrict displacement to the object selected in the layer's object combo
-	if (g_project->_->paint_objects->length > 1) {
+	// Restrict displacement to the vertices the layer covers, nothing is bound for an unrestricted layer (the shader is made again
+	// when the coverage changes)
+	if (layer_is_restricted(g_context->layer)) {
 		node_shader_add_texture(kong, "texpaint_sculpt_undo", "_texpaint_sculpt_undo");
 		node_shader_add_constant(kong, "float2 texpaint_undo_size", "_size(_texpaint_sculpt_undo)");
-		node_shader_add_constant(kong, "float sculpt_mask_offset", "_sculpt_mask_offset");
-		node_shader_add_constant(kong, "float sculpt_mask_count", "_sculpt_mask_count");
-		node_shader_write_frag(kong, "float sculpt_mask_lin = floor(sculpt_uv.y * constants.texpaint_undo_size.y) * "
-		                             "constants.texpaint_undo_size.x + floor(sculpt_uv.x * constants.texpaint_undo_size.x);");
-		node_shader_write_frag(kong, "if (sculpt_mask_lin < constants.sculpt_mask_offset || sculpt_mask_lin >= "
-		                             "constants.sculpt_mask_offset + constants.sculpt_mask_count) { discard; }");
+		node_shader_add_texture(kong, "sculpt_coverage", "_sculpt_coverage");
+		node_shader_add_constant(kong, "float2 sculpt_coverage_size", "_size(_sculpt_coverage)");
+		node_shader_add_constant(kong, "float sculpt_coverage_on", "_sculpt_coverage_on");
+		node_shader_write_frag(kong, "if (constants.sculpt_coverage_on > 0.0) {");
+		node_shader_write_frag(kong, "uint2 coverage_uv = uint2(uint(sculpt_uv.x * constants.texpaint_undo_size.x), uint(sculpt_uv.y * "
+		                             "constants.texpaint_undo_size.y));");
+		node_shader_write_frag(kong, "if (floor(sculpt_uv.y * constants.texpaint_undo_size.y) >= constants.sculpt_coverage_size.y) { discard; }");
+		node_shader_write_frag(kong, "float4 coverage = sculpt_coverage[coverage_uv];");
+		node_shader_write_frag(kong, "if (coverage.r < 0.5) { discard; }");
+		node_shader_write_frag(kong, "}");
 	}
 
 	node_shader_add_constant(kong, "float4 inp", "_input_brush");
@@ -1388,8 +1391,8 @@ void sculpt_init_sculpt_texture(slot_layer_t *l) {
 	{
 		render_target_t *t = render_target_create();
 		t->name            = string("texpaint_sculpt%s", i32_to_string(id));
-		t->width           = config_get_texture_res_x();
-		t->height          = config_get_texture_res_y();
+		t->width           = config_get_tile_res_x();
+		t->height          = config_get_tile_res_y();
 		t->format          = "RGBA128";
 		l->texpaint_sculpt = render_path_create_render_target(t)->_image;
 	}
@@ -1417,8 +1420,8 @@ void sculpt_pack_base() {
 	if (rt == NULL) {
 		render_target_t *t = render_target_create();
 		t->name            = "texpaint_sculpt_base";
-		t->width           = config_get_texture_res_x();
-		t->height          = config_get_texture_res_y();
+		t->width           = config_get_tile_res_x();
+		t->height          = config_get_tile_res_y();
 		t->format          = "RGBA128";
 		rt                 = render_path_create_render_target(t);
 	}
@@ -1479,7 +1482,10 @@ void sculpt_init_meshes() {
 		raw->index_array = inda;
 		raw->scale_pos   = 1.0;
 		raw->scale_tex   = 1.0;
-		mesh_object_set_data(object, mesh_data_create(raw));
+		mesh_data_t *repacked = mesh_data_create(raw);
+		util_udim_copy(repacked, md); // Same vertices in the same order
+		mesh_object_set_data(object, repacked);
+		util_mesh_changed();
 	}
 
 	sculpt_build_weld();
@@ -1538,8 +1544,8 @@ void sculpt_init() {
 		// Holds the previous-frame sculpt state during a stroke
 		render_target_t *t = render_target_create();
 		t->name            = "texpaint_sculpt_ref";
-		t->width           = config_get_texture_res_x();
-		t->height          = config_get_texture_res_y();
+		t->width           = config_get_tile_res_x();
+		t->height          = config_get_tile_res_y();
 		t->format          = "RGBA128";
 		render_path_create_render_target(t);
 	}
@@ -1551,8 +1557,8 @@ void sculpt_init() {
 		slot_layer_t    *ul  = history_undo_layers->buffer[i];
 		render_target_t *t   = render_target_create();
 		t->name              = string("texpaint_sculpt%s", ext);
-		t->width             = config_get_texture_res_x();
-		t->height            = config_get_texture_res_y();
+		t->width             = config_get_tile_res_x();
+		t->height            = config_get_tile_res_y();
 		t->format            = "RGBA128";
 		ul->texpaint_sculpt  = render_path_create_render_target(t)->_image;
 	}
@@ -1573,8 +1579,11 @@ void sculpt_layers_create_sculpt_layer() {
 
 void render_path_sculpt_displace_pass(char *texpaint_sculpt) {
 	// The adjacency texture is addressed with the sculpt texture width
-	if (sculpt_mode_uses_adjacency() && (sculpt_adj_texture0 == NULL || sculpt_adj_texture0->width != config_get_texture_res_x())) {
+	if (sculpt_mode_uses_adjacency() && (sculpt_adj_texture0 == NULL || sculpt_adj_texture0->width != config_get_tile_res_x())) {
 		sculpt_build_weld();
+	}
+	if (layer_is_restricted(g_context->layer)) {
+		sculpt_update_coverage_texture();
 	}
 
 	// Snapshot the current state so the displacement pass accumulates on top of the previous one
@@ -1778,6 +1787,7 @@ void sculpt_bake_to_mesh() {
 
 	g->scale_pos = max_abs;
 	mesh_data_build_vertices(g->_->vertex_buffer, g->vertex_arrays);
+	util_mesh_changed();
 	render_path_raytrace_ready = false;
 
 	array_delete(pos);
@@ -2005,6 +2015,7 @@ void slot_layer_apply_sculpt(slot_layer_t *raw) {
 		}
 
 		mesh_data_build_vertices(g->_->vertex_buffer, g->vertex_arrays);
+		util_mesh_changed();
 		offset += nv;
 	}
 

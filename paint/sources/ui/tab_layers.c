@@ -182,76 +182,380 @@ void tab_layers_draw_layer_slot_full_delete_layer(void *_) {
 	tab_layers_delete_layer(g_context->layer);
 }
 
-void tab_layers_combo_object_layer_clear(slot_layer_t *l) {
-	g_context->material = l->fill_material;
-	slot_layer_clear(l, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
-	layers_update_fill_layers();
+// layer_coverage_empty_reason scans the paint objects against the tiles, and every layer row asks it on every redraw. The answer is cached per
+// layer and recomputed when anything it reads changed: the coverage levels from the layer up (parent chain, flags, stored ids), the paint
+// object ids, the project tile list and util_mesh_version (object tiles). Direct mapped by layer, a clash only recomputes.
+#define TAB_LAYERS_REASON_CACHE 512
+typedef struct {
+	slot_layer_t          *l;
+	u64                    key;
+	layer_coverage_empty_t reason;
+} tab_layers_reason_t;
+static tab_layers_reason_t tab_layers_reason_cache[TAB_LAYERS_REASON_CACHE];
+
+static u64 tab_layers_reason_mix(u64 h, u64 v) {
+	return (h ^ v) * 0x100000001b3ull;
 }
 
-static string_array_t *tab_layers_object_items(char *first, i32_array_t *masks) {
+static u64 tab_layers_reason_ids(u64 h, i32_array_t *ids) {
+	h = tab_layers_reason_mix(h, (u64)ids->length);
+	for (i32 i = 0; i < ids->length; ++i) {
+		h = tab_layers_reason_mix(h, (u64)ids->buffer[i]);
+	}
+	return h;
+}
+
+static layer_coverage_empty_t tab_layers_coverage_reason(slot_layer_t *l) {
+	u64 key = tab_layers_reason_mix(0xcbf29ce484222325ull, (u64)util_mesh_version);
+	for (slot_layer_t *p = slot_layer_coverage_owner(l); p != NULL; p = p->parent) {
+		bool all_objects = slot_layer_all_objects(p);
+		bool all_tiles   = slot_layer_all_tiles(p);
+		key              = tab_layers_reason_mix(key, (u64)(uintptr_t)p);
+		key              = tab_layers_reason_mix(key, (u64)all_objects * 2 + (u64)all_tiles);
+		key              = all_objects ? key : tab_layers_reason_ids(key, slot_layer_objects(p));
+		key              = all_tiles ? key : tab_layers_reason_ids(key, slot_layer_tiles(p));
+	}
+	mesh_object_t_array_t *objects = g_project->_->paint_objects;
+	key                            = tab_layers_reason_mix(key, (u64)objects->length);
+	for (i32 i = 0; i < objects->length; ++i) {
+		key = tab_layers_reason_mix(key, (u64)objects->buffer[i]->paint_id);
+	}
+	key = tab_layers_reason_mix(key, (u64)util_udim_count());
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		key = tab_layers_reason_mix(key, (u64)util_udim_tile(i));
+	}
+	tab_layers_reason_t *e = &tab_layers_reason_cache[((u64)(uintptr_t)l >> 4) % TAB_LAYERS_REASON_CACHE];
+	if (e->l != l || e->key != key) {
+		e->l      = l;
+		e->key    = key;
+		e->reason = layer_coverage_empty_reason(l);
+	}
+	return e->reason;
+}
+
+static bool tab_layers_coverage_under(slot_layer_t *m, slot_layer_t *l) {
+	for (slot_layer_t *p = m; p != NULL; p = p->parent) {
+		if (p == l) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The fill layers and fill masks whose coverage depends on l, the first one of each material
+static bool tab_layers_coverage_fill(slot_layer_t *l, i32 i) {
+	slot_layer_t *m = g_project->_->layers->buffer[i];
+	if (m->fill_material == NULL || !tab_layers_coverage_under(m, l)) {
+		return false;
+	}
+	for (i32 j = 0; j < i; ++j) {
+		slot_layer_t *n = g_project->_->layers->buffer[j];
+		if (n->fill_material == m->fill_material && tab_layers_coverage_under(n, l)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// Fills only reach the objects they cover, refill them on the next frame
+static void tab_layers_coverage_refill(slot_layer_t *l) {
+	slot_material_t *material = g_context->material;
+	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
+		if (tab_layers_coverage_fill(l, i)) {
+			slot_layer_t *m     = g_project->_->layers->buffer[i];
+			g_context->material = m->fill_material;
+			slot_layer_clear(m, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
+			layers_update_fill_layers();
+		}
+	}
+	g_context->material = material;
+}
+
+// After the coverage of l (a layer or a group) changed, l is the context layer
+void tab_layers_coverage_changed(slot_layer_t *l) {
+	make_material_parse_mesh_material();
+	make_material_parse_paint_material(false); // Tile discard
+	bool has_fill = false;
+	for (i32 i = 0; i < g_project->_->layers->length && !has_fill; ++i) {
+		has_fill = tab_layers_coverage_fill(l, i);
+	}
+	if (has_fill) {
+		sys_notify_on_next_frame(&tab_layers_coverage_refill, l);
+	}
+	else {
+		layers_update_paint_set();
+	}
+}
+
+// Combo items with the paint id of each, 0 is the first item (shared or all)
+static string_array_t *tab_layers_object_items(char *first, i32_array_t *ids) {
 	string_array_t *ar = any_array_create_from_raw(
 	    (void *[]){
 	        first,
 	    },
 	    1);
-	i32_array_push(masks, 0);
+	i32_array_push(ids, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
 		if (p->data->index_array->length == 0) {
 			continue;
 		}
 		any_array_push(ar, p->base->name);
-		i32_array_push(masks, i + 1);
-	}
-	string_array_t *atlases = project_get_used_atlases();
-	if (atlases != NULL) {
-		for (i32 i = 0; i < atlases->length; ++i) {
-			char *a = atlases->buffer[i];
-			any_array_push(ar, a);
-			i32_array_push(masks, g_project->_->paint_objects->length + 1 + i);
-		}
+		i32_array_push(ids, p->paint_id);
 	}
 	return ar;
 }
 
-static bool tab_layers_object_combo(i32 *value, char *first, char *label, bool show_label) {
-	i32_array_t    *masks = i32_array_create(0);
-	string_array_t *ar    = tab_layers_object_items(first, masks);
-	i32             pos   = i32_array_index_of(masks, *value);
+static bool tab_layers_object_combo(i32 *value, string_array_t *ar, i32_array_t *ids, char *label, bool show_label, ui_id_t id) {
+	i32 pos = i32_array_index_of(ids, *value);
 	if (pos == -1) {
 		pos = 0;
 	}
-	ui_set_next_id((ui_id_t)value);
+	ui_set_next_id(id);
 	ui_combo(&pos, ar, label, show_label, UI_ALIGN_LEFT, true);
 	bool changed = ui_item_changed();
 	if (changed) {
-		*value = masks->buffer[pos];
+		*value = ids->buffer[pos];
 	}
 	array_free(ar);
 	free(ar);
-	array_free(masks);
-	free(masks);
+	array_free(ids);
+	free(ids);
 	return changed;
 }
 
-bool tab_layers_combo_object(slot_layer_t *l, bool label) {
-	i32  prev_object_mask = l->object_mask;
-	bool changed          = tab_layers_object_combo(&l->object_mask, tr("Shared"), tr("Object"), label);
-	if (changed) {
-		i32 new_object_mask = l->object_mask;
-		l->object_mask      = prev_object_mask;
-		context_set_layer(l);
-		history_layer_object();
-		l->object_mask = new_object_mask;
-		make_material_parse_mesh_material();
-		if (l->fill_material != NULL) {
-			sys_notify_on_next_frame(&tab_layers_combo_object_layer_clear, l);
-		}
-		else {
-			layers_set_object_mask();
+// Coverage buttons edit the layer's own sets, deleted ids stay in the lists but are not shown or counted
+static slot_layer_t *tab_layers_coverage_l = NULL;
+
+static bool tab_layers_coverage_object_item(mesh_object_t *o) {
+	return o->data->index_array->length > 0;
+}
+
+// Covered objects and tiles of the label, deleted ids are not counted
+static i32 tab_layers_label_objects(slot_layer_t *l, char **first, char **second) {
+	i32 count = 0;
+	*first    = NULL;
+	*second   = NULL;
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (o->paint_id > 0 && i32_array_index_of(slot_layer_objects(l), o->paint_id) >= 0) {
+			count++;
+			*first  = *first == NULL ? o->base->name : *first;
+			*second = count == 2 ? o->base->name : *second;
 		}
 	}
-	return changed;
+	return count;
+}
+
+static i32 tab_layers_label_tiles(slot_layer_t *l, i32 *first, i32 *second) {
+	i32 count = 0;
+	*first    = 0;
+	*second   = 0;
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		i32 tile = util_udim_tile(i);
+		if (i32_array_index_of(slot_layer_tiles(l), tile) >= 0) {
+			count++;
+			*first  = *first == 0 ? tile : *first;
+			*second = count == 2 ? tile : *second;
+		}
+	}
+	return count;
+}
+
+static any_map_t *tab_layers_count_vars(i32 count) {
+	any_map_t *vars = any_map_create();
+	any_map_set(vars, "count", string_tmp("%d", count));
+	return vars;
+}
+
+static char *tab_layers_objects_text(bool all, i32 count, char *name) {
+	if (all) {
+		return tr("All objects");
+	}
+	if (count == 0) {
+		return tr("No objects");
+	}
+	if (count == 1) {
+		return name;
+	}
+	any_map_t *vars = tab_layers_count_vars(count);
+	char      *s    = vtr("{count} objects", vars);
+	map_free(vars);
+	return s;
+}
+
+static char *tab_layers_tiles_text(bool all, i32 count, i32 id) {
+	if (all) {
+		return tr("All tiles");
+	}
+	if (count == 0) {
+		return tr("No tiles");
+	}
+	if (count == 1) {
+		return string_tmp("%d", id);
+	}
+	any_map_t *vars = tab_layers_count_vars(count);
+	char      *s    = vtr("{count} tiles", vars);
+	map_free(vars);
+	return s;
+}
+
+// Label of the Applies to button, pure so it can be tested. More than one tile: "objects / tiles", both All gives "All objects & tiles".
+// One tile or fewer: the objects part only. Objects: All objects, No objects, the name, N objects. Tiles: All tiles, No tiles, the id, N tiles.
+static char *tab_layers_coverage_text(bool multi_tile, bool all_objects, i32 object_count, char *object_name, bool all_tiles, i32 tile_count, i32 tile_id) {
+	if (!multi_tile) {
+		return tab_layers_objects_text(all_objects, object_count, object_name);
+	}
+	if (all_objects && all_tiles) {
+		return tr("All objects & tiles");
+	}
+	return string_tmp("%s / %s", tab_layers_objects_text(all_objects, object_count, object_name), tab_layers_tiles_text(all_tiles, tile_count, tile_id));
+}
+
+static char *tab_layers_coverage_label(slot_layer_t *l) {
+	bool  multi    = util_udim_count() > 1;
+	char *first    = NULL;
+	char *second   = NULL;
+	i32   t_first  = 0;
+	i32   t_second = 0;
+	bool  ao       = slot_layer_all_objects(l); // The ticks are followed literally: a list holding every object still reads as that list
+	bool  at       = multi && slot_layer_all_tiles(l);
+	i32   o        = ao ? 0 : tab_layers_label_objects(l, &first, &second);
+	i32   t        = !multi || at ? 0 : tab_layers_label_tiles(l, &t_first, &t_second);
+	return tab_layers_coverage_text(multi, ao, o, first, at, t, t_first);
+}
+
+// Fixed text for the Applies to button
+static char *tab_layers_coverage_tip() {
+	return util_udim_count() > 1 ? tr("Objects and tiles this layer applies to") : tr("Objects this layer applies to");
+}
+
+// One history step per toggle, taken before the change
+static void tab_layers_coverage_push(slot_layer_t *l) {
+	context_set_layer(l);
+	history_layer_coverage();
+}
+
+// All on top, the list stays when All is ticked and is used again when it is unticked
+static bool tab_layers_coverage_all_check(slot_layer_t *l, bool tiles) {
+	bool value = tiles ? slot_layer_all_tiles(l) : slot_layer_all_objects(l);
+	ui_menu_align();
+	ui_check(&value, tr("All"), "");
+	if (!ui_item_changed()) {
+		return false;
+	}
+	tab_layers_coverage_push(l);
+	slot_layer_coverage_set_all(l, tiles, value);
+	return true;
+}
+
+// While All is ticked every row shows checked and disabled, the stored list is kept and shown again when All is unticked.
+// Rows a group above the layer excludes show unchecked and disabled, the stored list is not changed.
+static bool tab_layers_coverage_id_check(slot_layer_t *l, bool tiles, i32 id, char *text, bool all, bool excluded) {
+	bool enabled = !all && !excluded;
+	bool value   = excluded ? false : all ? true : i32_array_index_of(tiles ? slot_layer_tiles(l) : slot_layer_objects(l), id) >= 0;
+	ui_menu_align();
+	g_ui->enabled = enabled;
+	ui_check(&value, text, "");
+	g_ui->enabled = true;
+	if (!enabled || !ui_item_changed()) {
+		return false;
+	}
+	tab_layers_coverage_push(l);
+	slot_layer_coverage_toggle(l, tiles, id);
+	return true;
+}
+
+static void tab_layers_objects_items_draw(slot_layer_t *l) {
+	bool changed = tab_layers_coverage_all_check(l, false);
+	ui_menu_separator();
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (tab_layers_coverage_object_item(o) && o->paint_id > 0) {
+			bool excluded = !layer_ancestors_cover_object_id(l, o->paint_id);
+			changed |= tab_layers_coverage_id_check(l, false, o->paint_id, o->base->name, slot_layer_all_objects(l), excluded);
+		}
+	}
+	if (changed) {
+		tab_layers_coverage_changed(l);
+		ui_menu_keep_open = true;
+	}
+}
+
+static void tab_layers_tiles_items_draw(slot_layer_t *l) {
+	bool changed = tab_layers_coverage_all_check(l, true);
+	ui_menu_separator();
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		i32  tile     = util_udim_tile(i);
+		bool excluded = !layer_ancestors_cover_tile(l, tile);
+		char *text     = string_tmp("%d", tile);
+		if (!tab_meshes_tile_used(tile)) {
+			any_map_t *vars = any_map_create();
+			any_map_set(vars, "id", text);
+			text = vtr("{id} (unused)", vars);
+			map_free(vars);
+		}
+		changed |= tab_layers_coverage_id_check(l, true, tile, text, slot_layer_all_tiles(l), excluded);
+	}
+	if (changed) {
+		tab_layers_coverage_changed(l);
+		ui_menu_keep_open = true;
+	}
+}
+
+static i32 tab_layers_objects_items_count() {
+	i32 count = 1; // All
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		count += tab_layers_coverage_object_item(g_project->_->paint_objects->buffer[i]) ? 1 : 0;
+	}
+	return count;
+}
+
+// Section heading of the coverage popup, clicking it keeps the popup open
+static void tab_layers_coverage_heading(char *text) {
+	ui_menu_label(text, NULL);
+	if (g_ui->is_hovered && g_ui->input_released) {
+		ui_menu_keep_open = true;
+	}
+}
+
+// One popup for the layer's coverage: the objects, then the tiles when the project has more than one
+static void tab_layers_coverage_menu_draw() {
+	slot_layer_t *l = tab_layers_coverage_l;
+	if (util_udim_count() <= 1) {
+		tab_layers_objects_items_draw(l);
+		return;
+	}
+	tab_layers_coverage_heading(tr("Objects"));
+	tab_layers_objects_items_draw(l);
+	ui_menu_separator();
+	tab_layers_coverage_heading(tr("Tiles"));
+	tab_layers_tiles_items_draw(l);
+}
+
+// Applies to button of a layer or group row, it shows the objects and with more than one tile also the tiles
+static void tab_layers_coverage_buttons(slot_layer_t *l) {
+	if (ui_button(tab_layers_coverage_label(l), UI_ALIGN_LEFT, "")) {
+		tab_layers_coverage_l = l;
+		ui_menu_draw(&tab_layers_coverage_menu_draw, -1, -1);
+	}
+	else if (g_ui->is_hovered) {
+		ui_tooltip(tab_layers_coverage_tip());
+	}
+}
+
+// Objects and Tiles sub menus of the mini layer context menu
+static void tab_layers_coverage_sub_menus(slot_layer_t *l) {
+	if (ui_menu_sub_button(tr("Objects"))) {
+		ui_menu_sub_begin(tab_layers_objects_items_count());
+		tab_layers_objects_items_draw(l);
+		ui_menu_sub_end();
+	}
+	if (util_udim_count() > 1 && ui_menu_sub_button(tr("Tiles"))) {
+		ui_menu_sub_begin(util_udim_count() + 1);
+		tab_layers_tiles_items_draw(l);
+		ui_menu_sub_end();
+	}
 }
 
 bool tab_layers_combo_blending(slot_layer_t *l, bool label) {
@@ -340,9 +644,9 @@ void tab_layers_draw_layer_slot_full(slot_layer_t *l, i32 i) {
 	f32 uiy    = g_ui->_y;
 
 	bool has_children = tab_layers_has_children(l);
-	bool has_combos   = !slot_layer_is_group(l) && !slot_layer_is_mask(l) && !slot_layer_is_filter(l);
+	bool has_combos   = !slot_layer_is_mask(l) && !slot_layer_is_filter(l); // Masks and filters use the parent's coverage
 
-	// Columns: eye | indent | icon | name | combo | expand arrow
+	// Columns: eye | indent | icon | name | objects (tiles) | expand arrow
 	i32 depth = 0;
 	for (slot_layer_t *p = l->parent; p != NULL; p = p->parent) {
 		++depth;
@@ -355,7 +659,7 @@ void tab_layers_draw_layer_slot_full(slot_layer_t *l, i32 i) {
 	f32 name_x   = icon_x + icon_h + 8 * UI_SCALE();
 	f32 arrow_w  = 24 * UI_SCALE();
 	f32 arrow_x  = uix + uiw - arrow_w;
-	f32 combo_w  = uiw * 0.30;
+	f32 combo_w  = uiw * 0.38;
 	f32 combo_x  = arrow_x - combo_w;
 	f32 name_end = has_combos ? combo_x : arrow_x;
 
@@ -424,7 +728,21 @@ void tab_layers_draw_layer_slot_full(slot_layer_t *l, i32 i) {
 			}
 		}
 
-		ui_state_t state = ui_text(l->name, UI_ALIGN_LEFT, 0x00000000);
+		// Dimmed like the eye of a hidden group when the layer's objects or tiles are gone or none are selected
+		layer_coverage_empty_t empty          = tab_layers_coverage_reason(l);
+		bool                   covers_nothing = empty != LAYER_COVERAGE_SOME;
+		i32                    text_col       = g_theme->TEXT_COL;
+		if (covers_nothing) {
+			// Halfway to the window background, a lowered alpha is not drawn by the text renderer
+			u32 fg            = (u32)text_col;
+			u32 bg            = (u32)g_theme->WINDOW_BG_COL;
+			u32 r             = (((fg >> 16) & 0xff) + ((bg >> 16) & 0xff)) / 2;
+			u32 g             = (((fg >> 8) & 0xff) + ((bg >> 8) & 0xff)) / 2;
+			u32 b             = ((fg & 0xff) + (bg & 0xff)) / 2;
+			g_theme->TEXT_COL = (i32)(0xff000000 | (r << 16) | (g << 8) | b);
+		}
+		ui_state_t state  = ui_text(l->name, UI_ALIGN_LEFT, 0x00000000);
+		g_theme->TEXT_COL = text_col;
 		if (state == UI_STATE_RELEASED) {
 			if (sys_time() - g_context->select_time < 0.2) {
 				tab_layers_layer_name_edit = l->id;
@@ -448,12 +766,12 @@ void tab_layers_draw_layer_slot_full(slot_layer_t *l, i32 i) {
 		}
 	}
 
-	// Object combo, blending is in the context menu
+	// Objects and tiles, blending is in the context menu
 	if (has_combos) {
 		g_ui->_x = combo_x;
 		g_ui->_y = uiy + center;
 		g_ui->_w = combo_w;
-		tab_layers_combo_object(l, false);
+		tab_layers_coverage_buttons(l);
 	}
 
 	// Expand arrow, enlarged and centered in its column
@@ -638,10 +956,8 @@ void tab_layers_draw_layer_context_menu_draw() {
 			ui_menu_keep_open = true;
 		}
 
-		if (slot_layer_is_layer(l) && !slot_layer_is_filter(l)) {
-			if (tab_layers_combo_object(l, true)) {
-				ui_menu_keep_open = true;
-			}
+		if (!slot_layer_is_mask(l) && !slot_layer_is_filter(l)) {
+			tab_layers_coverage_sub_menus(l);
 		}
 	}
 
@@ -850,7 +1166,10 @@ static bool tab_layers_slot_hidden(slot_layer_t *l) {
 		return true;
 	}
 
-	if (g_context->layer_filter > 0 && slot_layer_get_object_mask(l) > 0 && slot_layer_get_object_mask(l) != g_context->layer_filter) {
+	if (g_context->layer_filter_object > 0 && !layer_covers_object_id(l, g_context->layer_filter_object)) {
+		return true;
+	}
+	if (g_context->layer_filter_tile > 0 && !layer_covers_tile(l, g_context->layer_filter_tile)) {
 		return true;
 	}
 
@@ -978,10 +1297,10 @@ void tab_layers_button_new_menu() {
 		}
 	}
 	if (ui_menu_button(tr("Fill Layer"), "", ICON_SPHERE)) {
-		layers_create_fill_layer(UV_TYPE_UVMAP, mat4_nan(), -1, -1);
+		layers_create_fill_layer(UV_TYPE_UVMAP, mat4_nan(), -1, 0);
 	}
 	if (ui_menu_button(tr("Decal"), "", ICON_DECAL)) {
-		layers_create_fill_layer(UV_TYPE_PROJECT, mat4_nan(), -1, -1);
+		layers_create_fill_layer(UV_TYPE_PROJECT, mat4_nan(), -1, 0);
 	}
 	if (ui_menu_button(tr("Text"), "", ICON_FONT)) {
 		layers_new_text_layer();
@@ -1067,9 +1386,31 @@ void tab_layers_button_new(char *text) {
 	}
 }
 
+// Filter items: All, the objects (paint id), then the project tiles (-tile id)
 void tab_layers_combo_filter() {
-	if (tab_layers_object_combo(&g_context->layer_filter, tr("All"), tr("Filter"), false)) {
-		tab_layers_apply_filter(g_context->layer_filter);
+	if (g_context->layer_filter_tile > 0 && util_udim_slot(g_context->layer_filter_tile) < 0) {
+		tab_layers_apply_tile_filter(0); // The tile is gone from the project
+	}
+	i32_array_t    *ids = i32_array_create(0);
+	string_array_t *ar  = tab_layers_object_items(tr("All"), ids);
+	if (util_udim_count() > 1) {
+		for (i32 i = 0; i < util_udim_count(); ++i) {
+			any_map_t *vars = any_map_create();
+			any_map_set(vars, "id", string_tmp("%d", util_udim_tile(i)));
+			any_array_push(ar, vtr("Tile {id}", vars));
+			map_free(vars);
+			i32_array_push(ids, -util_udim_tile(i));
+		}
+	}
+	i32 value = g_context->layer_filter_tile > 0 ? -g_context->layer_filter_tile : g_context->layer_filter_object;
+	if (tab_layers_object_combo(&value, ar, ids, tr("Filter"), false, (ui_id_t)&g_context->layer_filter_object)) {
+		if (value < 0) {
+			tab_layers_apply_tile_filter(-value);
+		}
+		else {
+			g_context->layer_filter_tile = 0;
+			tab_layers_apply_filter(value);
+		}
 	}
 }
 
@@ -1120,12 +1461,6 @@ static void tab_layers_scroll_to_layer(slot_layer_t *l) {
 }
 
 void tab_layers_draw_edit() {
-	if (ui_menu_button(tr("Atlases"), "", ICON_LAYERS)) {
-		box_export_tab = 2;
-		box_export_show_textures();
-	}
-	ui_menu_separator();
-
 	ui_menu_align();
 	string_array_t *ar = any_array_create_from_raw(
 	    (void *[]){
@@ -1163,6 +1498,17 @@ void tab_layers_draw_edit() {
 
 		if (res_changed) {
 			res_was_changed = true;
+		}
+	}
+
+	if (util_udim_count() > 1) {
+		any_map_t *vars;
+		if (util_udim_clamped()) {
+			vars = any_map_create();
+			any_map_set(vars, "res", string_tmp("%d", util_udim_tile_res_x()));
+			ui_menu_align();
+			ui_menu_label(vtr("Clamped to {res} px per tile (atlas limit 8192)", vars), NULL);
+			map_free(vars);
 		}
 	}
 

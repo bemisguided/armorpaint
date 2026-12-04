@@ -18,16 +18,19 @@ Add Animation
 Add Swatch
 Add new swatch
 Add picked color to swatches
+Add to all
 All
 All processing is done locally on device
 Allow Upside Down Camera
 Alpha
 Alpha Discard
+Ambient Occlusion
 Amount
 Angle
 Angle Reject
 Animation
 Anisotropy
+Any
 Append
 Apply
 Apply Displacement
@@ -42,8 +45,6 @@ Arctan2
 Arctangent
 Array
 Asset
-Atlas
-Atlases
 Attribute
 Auto
 Average
@@ -53,6 +54,7 @@ Back
 Bake
 Bake Material...
 Bake Texture
+Bake Type
 Bake to Textures
 Baked
 Baking
@@ -190,6 +192,8 @@ Destination
 Detail
 Detail Roughness
 Detail Scale
+Details
+Details...
 Diagonal
 Difference
 Dilate Radius
@@ -223,6 +227,7 @@ Duplicate Layer
 Duplicate Material
 Duplicate Swatch
 Edit
+Edit Details
 Edit Image
 Edit Nodes
 Edit Script
@@ -234,6 +239,7 @@ Edit in Script Tab
 Edit in Text Editor
 Emission
 Empty
+Encoding
 End Frame
 Environment
 Environment Angle
@@ -448,6 +454,7 @@ Mirror
 Mix
 Mix Color
 Mix Normal Map
+Mixed
 Mobile
 Mode
 Model
@@ -548,7 +555,7 @@ Pause
 Pen
 Pencil
 Per Object
-Per Udim Tile
+Per Tile
 Perspective
 Phase
 Phase Offset
@@ -607,6 +614,7 @@ Reimport Mesh
 Reimport Textures
 Relative Offset
 Remove
+Rename
 Rename Layer
 Renderer
 Reoriented
@@ -679,7 +687,6 @@ Setup
 Shader
 Shape
 Share Player Link
-Shared
 Show 2D View
 Show Asset Names
 Show Grid
@@ -697,6 +704,7 @@ Signing in...
 Sine
 Size
 Slot
+Slot Texture
 Smooth
 Smudge
 Snap
@@ -733,6 +741,8 @@ Super Sample
 Swatches
 Swatches...
 Symmetry
+Tag
+Tags
 Tangent
 Target
 Template
@@ -791,7 +801,6 @@ Trust project scripts?
 Tween
 Twist
 Type
-UDIM Tile
 UI Scale
 UV
 UV Island
@@ -802,6 +811,7 @@ UVMap
 Unable to check for updates.\nPlease visit {url}.
 Undo Steps
 Undo {step}
+Unknown ({n})
 Unwrap
 Unwrap Mesh
 Unwrapping mesh
@@ -876,4 +886,55 @@ triangles
 type
 untitled
 x
+{count} items
 {shortcut} and move mouse
+No objects
+objects
+No tiles
+tiles
+Objects
+Tiles
+Layer covers no objects
+Layer's objects are hidden or use another material
+On
+Off
+UDIM tiles
+Tiles when the UVs use a tile other than 1001
+{count} triangles cross UDIM tile borders and were clamped
+Tile layout changed, undo history was cleared
+UDIM atlas too large: {tiles} tiles use {res} px per tile ({atlas} px atlas)
+Layer covers no tiles
+Tile {id}
+{id} (unused)
+Objects and tiles this layer applies to
+Remove tile {id}? Its pixels are deleted and undo history is cleared.
+Remove tile
+Objects this layer applies to
+Clamped to {res} px per tile (atlas limit 8192)
+Per Object & Tile
+Default
+Atlas
+CPU bake of a {size} px atlas needs a lot of memory, consider the GPU bake or a lower resolution
+Tiles {tiles} are not used by the imported meshes and were removed with their pixels
+Show only the layers that cover this tile
++{count} more
+{count} objects
+{count} tiles
+All objects
+All tiles
+All objects & tiles
+Not enough memory for the undo step, lower the resolution
+CPU bake of {size} px tiles needs a lot of memory, consider a lower resolution
+Not enough memory for the CPU bake, lower the resolution
+The GPU bake needs ray tracing, baking on the CPU
+Another GPU bake is running, baking on the CPU
+A GPU bake is running, wait for it or cancel it
+The GPU bake takes up to {count} objects, baking on the CPU
+Not enough memory for the GPU bake, baking on the CPU
+The meshes changed during the GPU bake, baking on the CPU
+Another GPU bake started, baking on the CPU
+The GPU bake shader is missing, baking on the CPU
+The GPU bake could not prepare the meshes, baking on the CPU
+The GPU bake result could not be read, baking on the CPU
+The GPU bake result could not be read
+Not enough memory for the GPU bake, lower the resolution

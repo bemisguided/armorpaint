@@ -140,14 +140,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 		node_shader_write_attrib_frag(kong, "float2 tex_coord1 = input.tex_coord1;");
 	}
 
-	// Shared layers of udim tiles live in atlas space
-	if (util_mesh_udim_active()) {
-		node_shader_add_out(kong, "float2 tex_coord_atlas");
-		node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");
-		node_shader_write_vert(kong, "output.tex_coord_atlas = input.tex * constants.atlas_transform.z + constants.atlas_transform.xy;");
-		node_shader_write_attrib_frag(kong, "float2 tex_coord_atlas = input.tex_coord_atlas;");
-	}
-	char *tex_coord_layer = util_mesh_udim_layer(g_context->layer) ? "tex_coord_atlas" : "tex_coord";
+	char *tex_coord_layer = "tex_coord"; // Mesh uvs are in atlas space, layers too
 
 	kong->frag_out = render_path_base_gbuffer_uv() ? "float4[3]" : "float4[2]";
 	kong->frag_n   = true;
@@ -268,6 +261,9 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			if (slot_layer_has_visible_filter(l)) {
 				continue;
 			}
+			if (layer_covers_nothing(l)) {
+				continue;
+			}
 
 			i32 count = 3;
 
@@ -296,29 +292,19 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			node_shader_write_frag(kong, "float transluc_opac = 1.0;");
 		}
 
+		// Tile of the fragment for tile restricted layers, from the primary uv even for layers on uv map 1
 		for (i32 i = 0; i < layers->length; ++i) {
-			slot_layer_t *l = layers->buffer[i];
-			if (slot_layer_get_object_mask(l) > 0) {
-				node_shader_add_constant(kong, "int uid", "_uid");
-				if (slot_layer_get_object_mask(l) > g_project->_->paint_objects->length) { // Atlas
-					mesh_object_t_array_t *visibles = project_get_atlas_objects(slot_layer_get_object_mask(l));
-					node_shader_write_frag(kong, "if (");
-					for (i32 i = 0; i < visibles->length; ++i) {
-						if (i > 0) {
-							node_shader_write_frag(kong, " || ");
-						}
-						i32 uid = visibles->buffer[i]->base->uid;
-						node_shader_write_frag(kong, string_tmp("%s == constants.uid", i32_to_string(uid)));
-					}
-					node_shader_write_frag(kong, ") {");
-				}
-				else { // Object mask
-					i32 uid = g_project->_->paint_objects->buffer[slot_layer_get_object_mask(l) - 1]->base->uid;
-					node_shader_write_frag(kong, string_tmp("if (%s == constants.uid) {", i32_to_string(uid)));
-				}
+			if (layer_tiles_tested(layers->buffer[i])) {
+				util_udim_write_slot(kong, "tex_coord");
+				break;
 			}
+		}
 
-			char *tex_coord = l->uv_map == 1 ? "tex_coord1" : util_mesh_udim_layer(l) ? "tex_coord_atlas" : "tex_coord";
+		for (i32 i = 0; i < layers->length; ++i) {
+			slot_layer_t *l             = layers->buffer[i];
+			bool          coverage_test = layer_write_coverage_test(kong, l); // Objects and tiles the layer does not cover skip it
+
+			char *tex_coord = l->uv_map == 1 ? "tex_coord1" : "tex_coord";
 			node_shader_add_texture(kong, string_tmp("texpaint%s", i32_to_string(l->id)), NULL);
 			node_shader_write_frag(kong, string_tmp("texpaint_sample = sample_lod(texpaint%s, sampler_linear, %s, 0.0);", i32_to_string(l->id), tex_coord));
 			node_shader_write_frag(kong, "texpaint_opac = texpaint_sample.a;");
@@ -457,7 +443,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 				node_shader_write_frag(kong, "}");
 			}
 
-			if (slot_layer_get_object_mask(l) > 0) {
+			if (coverage_test) {
 				node_shader_write_frag(kong, "}");
 			}
 		}

@@ -18,16 +18,19 @@ Animáció hozzáadása
 Színminta hozzáadása
 Új színminta hozzáadása
 Kiválasztott szín hozzáadása a mintákhoz
+
 Összes
 Minden feldolgozás helyben történik
 Fejjel lefelé álló kamera engedélyezése
 Alfa
 Alfa eldobása
+
 Mennyiség
 Szög
 Szög elvetése
 Animáció
 Anizotrópia
+
 Hozzáfűzés
 Alkalmazás
 Eltolás alkalmazása
@@ -42,8 +45,6 @@ Arkusz tangens 2
 Arkusz tangens
 Tömb
 Asset
-Atlasz
-Atlaszok
 Attribútum
 Auto
 Átlag
@@ -53,6 +54,7 @@ Hátul
 Sütés (Bake)
 Anyag sütése...
 Textúra sütése
+
 Sütés textúrákra
 
 
@@ -190,6 +192,8 @@ Cél
 Részletesség
 Részletesség érdessége
 Részletesség méretezése
+
+
 Átlós
 Különbség
 Tágítás sugara
@@ -223,6 +227,7 @@ Réteg duplikálása
 Anyag duplikálása
 Színminta duplikálása
 Szerkesztés
+
 Kép szerkesztése
 Csomópontok szerkesztése
 Szkript szerkesztése
@@ -234,6 +239,7 @@ Szerkesztés a Szkript lapon
 Szerkesztés a Szövegszerkesztőben
 Kibocsátás (Emission)
 Üres
+
 Vég képkocka
 Környezet
 Környezet szöge
@@ -448,6 +454,7 @@ Tükrözés
 Keverés
 Szín keverése
 Normal Map keverése
+
 Mobil
 Mód
 Modell
@@ -548,7 +555,7 @@ Szünet
 Toll
 Ceruza
 Objektumonként
-UDIM csempénként
+
 Perspektivikus
 Fázis
 Fáziseltolás
@@ -607,6 +614,7 @@ Háló újraimportálása
 Textúrák újraimportálása
 Relatív eltolás
 Eltávolítás
+
 Réteg átnevezése
 Renderelő
 Áttájolt
@@ -679,7 +687,6 @@ Beállítás
 Shader
 Alakzat
 Player hivatkozás megosztása
-Megosztott
 2D Nézet megjelenítése
 Asset nevek mutatása
 Rács megjelenítése
@@ -697,6 +704,7 @@ Bejelentkezés folyamatban...
 Szinusz
 Méret
 Hely
+
 Simítás
 Elkenés
 Illesztés
@@ -733,6 +741,8 @@ Szuperminta (Super Sample)
 Színminták
 Színminták...
 Szimmetria
+
+
 Tangens
 Cél
 Sablon
@@ -791,7 +801,6 @@ Megbízik a projekt szkriptjeiben?
 Átmenet
 Csavarás
 Típus
-UDIM Csempe
 UI méretezés
 UV
 UV sziget
@@ -802,6 +811,7 @@ UV térkép
 Nem sikerült ellenőrizni a frissítéseket.\nKérjük látogasson el a {url} oldalra.
 Visszavonási lépések
 Visszavonás: {step}
+
 Kibontás
 Háló kibontása
 Háló kibontása...
@@ -876,4 +886,55 @@ Háromszögek
 típus
 Névtelen
 x
+
 {shortcut} és egér mozgatása
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

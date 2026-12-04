@@ -7,7 +7,7 @@
 
 char *manifest_title           = "ArmorPaint";
 char *manifest_version         = "1.2alpha";
-char *manifest_version_project = "24";
+char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
 char *manifest_version_config  = "4";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
@@ -247,13 +247,14 @@ bool                      parser_material_sample_keep_aspect = false; // Adjust 
 #ifdef WITH_MIPMAPS
 bool parser_material_straight_cutouts = false;
 #endif
-char                 *parser_material_sample_uv_scale       = "1.0";
+char *parser_material_sample_uv_scale = "1.0";
+char *parser_material_tex_coord_atlas =
+    NULL; // Not NULL when "UV: Atlas" image nodes can ask make_texcoord_atlas_uv for the atlas uv (uv map layers), NULL otherwise: they sample tex_coord
 bool                  parser_material_transform_color_space = true;
 bool                  parser_material_blur_passthrough      = false;
 bool                  parser_material_warp_passthrough      = false;
 bool                  parser_material_image_space           = false; // Image space: over the square of tex_coord, no mesh (image nodes)
 bool                  parser_material_terrain_passthrough   = false;
-bool                  parser_material_atlas_uv              = false; // tex_coord_atlas holds the udim atlas uv
 ui_node_canvas_t     *parser_material_start_group           = NULL;
 ui_node_t_array_t    *parser_material_start_parents         = NULL;
 ui_node_t            *parser_material_start_node            = NULL;
@@ -375,9 +376,11 @@ slot_layer_t   *render_path_paint_live_layer        = NULL;
 i32             render_path_paint_live_layer_drawn  = 0;
 bool            render_path_paint_live_layer_locked = false;
 bool            render_path_paint_push_undo_last;
-bool            render_path_paint_baking    = false;
-bool            render_path_paint_fill_pick = false;
-bool            ui_box_show                 = false;
+bool            render_path_paint_baking         = false;
+bool            render_path_paint_fill_pick      = false;
+bool            render_path_paint_cover_pick     = false; // Check the object under the cursor at stroke start, see render_path_paint_stroke_start
+bool            render_path_paint_stroke_skipped = false; // The stroke started on an object the layer does not cover
+bool            ui_box_show                      = false;
 ui_window_t    *ui_box_hwnd;
 bool            ui_box_click_to_hide  = true;
 i32             ui_box_modalw         = 400;
@@ -397,6 +400,8 @@ gpu_texture_t  *util_uv_uvislandmap              = NULL;
 bool            util_uv_uvislandmap_cached       = false;
 bool            util_uv_seammap_cached           = false;
 bool            util_mesh_merged_stale           = false;
+i32             util_mesh_version                = 0;     // See util_mesh_changed
+bool            util_udim_paint_all_tiles        = false; // Paint shaders skip the layer's tile discard (material bake export)
 i32             render_path_raytrace_frame       = 0;
 bool            render_path_raytrace_ready       = false;
 bool            render_path_raytrace_init_shader = true;

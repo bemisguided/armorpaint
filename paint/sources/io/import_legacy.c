@@ -84,11 +84,14 @@ ui_node_canvas_t_array_t *import_arm_get_node_canvas_array(any_map_t *map, char 
 
 bool import_arm_is_version(buffer_t *b, char *n) {
 	// 0xdf map, i32 count, 0xdb string, i32 len, "version", 0xdb string, i32 len, version value
-	if (b->buffer[10] != 'v') {
+	if (b == NULL || b->length < 22 || b->buffer[10] != 'v') {
 		return false;
 	}
 	uint32_t len = *(uint32_t *)(b->buffer + 18); // version value length
-	char    *v   = (char *)(b->buffer + 22);      // version value
+	if (len > b->length - 22) {
+		return false;
+	}
+	char *v = (char *)(b->buffer + 22); // version value
 	for (uint32_t i = 0; i < len; ++i) {
 		if (n[i] == '\0' || v[i] != n[i]) {
 			return false;
@@ -256,8 +259,6 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 	project->mesh_physics_shapes = any_map_get(old, "mesh_physics_shapes");
 	project->mesh_physics_masses = any_map_get(old, "mesh_physics_masses");
 	project->mesh_skins          = any_map_get(old, "mesh_skins");
-	project->atlas_objects       = any_map_get(old, "atlas_objects");
-	project->atlas_names         = any_map_get(old, "atlas_names");
 	project->script_datas        = any_map_get(old, "script_datas");
 	project->script_names        = any_map_get(old, "script_names");
 	project->timeline_frame_rate = armpack_map_get_i32(old, "timeline_frame_rate");
@@ -325,7 +326,7 @@ project_t *import_arm_from_map_to_arm(any_map_t *old) {
 
 project_t *import_arm_from_version_23(any_map_t *old) {
 	any_map_set(old, "rigs", NULL);
-	return import_arm_from_map_to_arm(old);
+	return import_arm_from_version_24(old);
 }
 
 project_t *import_arm_from_version_22(any_map_t *old) {
@@ -537,18 +538,22 @@ project_t *import_arm_from_version_0(any_map_t *old) {
 }
 
 project_t *import_arm_from_old(buffer_t *b) {
-	any_map_t *old                   = armpack_decode_to_map(b);
+	any_map_t *old = armpack_decode_to_map(b);
+	if (old == NULL) { // Damaged data
+		return NULL;
+	}
 	project_t *(*fns[])(any_map_t *) = {
 	    import_arm_from_version_0,  import_arm_from_version_1,  import_arm_from_version_2,  import_arm_from_version_3,  import_arm_from_version_4,
 	    import_arm_from_version_5,  import_arm_from_version_6,  import_arm_from_version_7,  import_arm_from_version_8,  import_arm_from_version_9,
 	    import_arm_from_version_10, import_arm_from_version_11, import_arm_from_version_12, import_arm_from_version_13, import_arm_from_version_14,
 	    import_arm_from_version_15, import_arm_from_version_16, import_arm_from_version_17, import_arm_from_version_18, import_arm_from_version_19,
 	    import_arm_from_version_20, import_arm_from_version_21, import_arm_from_version_22, import_arm_from_version_23,
+	    import_arm_from_version_24,
 	};
 	for (i32 v = sizeof(fns) / sizeof(fns[0]) - 1; v >= 0; --v) {
 		if (import_arm_is_version(b, i32_to_string(v))) {
 			return fns[v](old);
 		}
 	}
-	return NULL;
+	return NULL; // Unknown version (newer or from a fork), callers fail the load
 }

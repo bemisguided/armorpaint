@@ -91,6 +91,8 @@ typedef struct mesh_data_runtime {
 	i32                    skin_pending_frame; // Frame to pose at once back in view
 	bool                   skin_pending;
 	bool                   owns_arrays;
+	i16_array_t           *udim_tex;  // Tile-local uvs (same encoding as tex), NULL = no udim tile data
+	i16_array_t           *udim_tile; // Udim tile index per vertex (id - 1001), NULL = no udim tile data
 	i16                   *chunk_bounds; // 6 i16 per MESH_CHUNK_INDICES: min(x,y,z), max(x,y,z)
 	i32                    chunk_count;
 } mesh_data_runtime_t;
@@ -257,7 +259,8 @@ typedef struct mesh_object {
 	shader_data_t *material;
 	f32            camera_dist;
 	bool           frustum_culling;
-	bool           culled; // Outside the camera frustum when last drawn
+	bool           culled;   // Outside the camera frustum when last drawn
+	i32            paint_id; // Persistent per-project id, 0 = not a paint object
 } mesh_object_t;
 
 typedef struct transform {

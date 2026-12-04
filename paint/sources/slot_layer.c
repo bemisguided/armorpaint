@@ -75,7 +75,6 @@ slot_layer_t *slot_layer_create(char *ext, layer_slot_type_t type, slot_layer_t 
 	raw->mask_opacity       = 1.0; // Opacity mask
 	raw->show_panel         = true;
 	raw->blending           = BLEND_TYPE_MIX;
-	raw->object_mask        = 0;
 	raw->scale              = 1.0;
 	raw->angle              = 0.0;
 	raw->uv_type            = UV_TYPE_UVMAP;
@@ -154,6 +153,8 @@ slot_layer_t *slot_layer_create(char *ext, layer_slot_type_t type, slot_layer_t 
 
 void slot_layer_delete(slot_layer_t *raw) {
 	slot_layer_unload(raw);
+	meta_free(raw->meta);
+	raw->meta = NULL;
 
 	slot_layer_t_array_t *children = slot_layer_get_direct_children(raw);
 	for (i32 i = 0; i < children->length; ++i) {
@@ -172,6 +173,8 @@ void slot_layer_delete(slot_layer_t *raw) {
 }
 
 void slot_layer_unload(slot_layer_t *raw) {
+	meta_free(raw->meta);
+	raw->meta = NULL;
 	if (slot_layer_is_group(raw)) {
 		if (raw->texpaint_preview != NULL) {
 			gpu_delete_texture(raw->texpaint_preview);
@@ -387,7 +390,6 @@ static slot_layer_t *slot_layer_copy(slot_layer_t *raw) {
 	l->visible            = raw->visible;
 	l->mask_opacity       = raw->mask_opacity;
 	l->fill_material      = raw->fill_material;
-	l->object_mask        = raw->object_mask;
 	l->blending           = raw->blending;
 	l->uv_type            = raw->uv_type;
 	l->decal_mat          = raw->decal_mat;
@@ -404,6 +406,7 @@ static slot_layer_t *slot_layer_copy(slot_layer_t *raw) {
 	l->paint_height_blend = raw->paint_height_blend;
 	l->paint_emis         = raw->paint_emis;
 	l->paint_subs         = raw->paint_subs;
+	l->meta               = meta_copy_or_null(raw->meta);
 
 	if (raw->path_points != NULL) {
 		l->path_points        = f32_array_create_from_raw(raw->path_points->buffer, raw->path_points->length);
@@ -534,13 +537,14 @@ void slot_layer_resize_and_set_bits(slot_layer_t *raw) {
 	// Clear and repack the base mesh
 	if (raw->texpaint_sculpt != NULL) {
 		gpu_texture_t *_texpaint_sculpt = raw->texpaint_sculpt;
-		raw->texpaint_sculpt            = gpu_create_render_target(res_x, res_y, GPU_TEXTURE_FORMAT_RGBA128);
+		raw->texpaint_sculpt =
+		    gpu_create_render_target(config_get_tile_res_x(), config_get_tile_res_y(), GPU_TEXTURE_FORMAT_RGBA128); // Per vertex, not atlas sized
 		sculpt_import_mesh_pack_to_texture(raw->texpaint_sculpt);
 		gpu_delete_texture(_texpaint_sculpt);
 
 		render_target_t *srt = any_map_get(rts, string("texpaint_sculpt%s", raw->ext));
-		srt->width           = res_x;
-		srt->height          = res_y;
+		srt->width           = config_get_tile_res_x();
+		srt->height          = config_get_tile_res_y();
 		srt->_image          = raw->texpaint_sculpt;
 	}
 }
@@ -731,10 +735,6 @@ f32 slot_layer_get_opacity(slot_layer_t *raw) {
 		}
 	}
 	return f;
-}
-
-i32 slot_layer_get_object_mask(slot_layer_t *raw) {
-	return (slot_layer_is_mask(raw) || slot_layer_is_filter(raw)) ? raw->parent->object_mask : raw->object_mask;
 }
 
 i32 slot_layer_get_blending(slot_layer_t *raw) {

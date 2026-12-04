@@ -10,7 +10,7 @@ i32 layers_max_layers = 255;
 uv_type_t _layers_uv_type;
 mat4_t    _layers_decal_mat;
 i32       _layers_position;
-i32       _layers_object_mask;
+i32       _layers_object_id;
 i32       _layers_base_color;
 f32       _layers_occlusion;
 f32       _layers_roughness;
@@ -86,14 +86,18 @@ void layers_init() {
 	                 layers_default_rough, 0.0);
 }
 
-void layers_resize() {
+void layers_resize_undo_steps() {
 	if (config_get_texture_res_x() >= 8192 || config_get_texture_res_y() >= 8192) { // Save memory for >=8k
 		g_config->undo_steps = config_get_texture_res_x() == 8192 ? 4 : 1;
-		while (history_undo_layers->length > g_config->undo_steps) {
+		while (history_undo_layers != NULL && history_undo_layers->length > g_config->undo_steps) {
 			slot_layer_t *l = array_pop(history_undo_layers);
 			sys_notify_on_next_frame(&slot_layer_unload, l);
 		}
 	}
+}
+
+void layers_resize() {
+	layers_resize_undo_steps();
 	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
 		slot_layer_t *l = g_project->_->layers->buffer[i];
 		slot_layer_resize_and_set_bits(l);
@@ -154,17 +158,17 @@ void layers_resize_targets() {
 	render_target_t *sculpt_ref = any_map_get(rts, "texpaint_sculpt_ref");
 	if (sculpt_ref != NULL) {
 		gpu_delete_texture(sculpt_ref->_image);
-		sculpt_ref->width  = config_get_texture_res_x();
-		sculpt_ref->height = config_get_texture_res_y();
-		sculpt_ref->_image = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
+		sculpt_ref->width  = config_get_tile_res_x();
+		sculpt_ref->height = config_get_tile_res_y();
+		sculpt_ref->_image = gpu_create_render_target(config_get_tile_res_x(), config_get_tile_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
 	}
 
 	render_target_t *sculpt_base = any_map_get(rts, "texpaint_sculpt_base");
 	if (sculpt_base != NULL) {
 		gpu_delete_texture(sculpt_base->_image);
-		sculpt_base->width  = config_get_texture_res_x();
-		sculpt_base->height = config_get_texture_res_y();
-		sculpt_base->_image = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
+		sculpt_base->width  = config_get_tile_res_x();
+		sculpt_base->height = config_get_tile_res_y();
+		sculpt_base->_image = gpu_create_render_target(config_get_tile_res_x(), config_get_tile_res_y(), GPU_TEXTURE_FORMAT_RGBA128);
 		sculpt_pack_base();
 	}
 }
@@ -174,7 +178,7 @@ void layers_set_bits() {
 		slot_layer_t *l = g_project->_->layers->buffer[i];
 		slot_layer_resize_and_set_bits(l);
 	}
-	for (i32 i = 0; i < history_undo_layers->length; ++i) {
+	for (i32 i = 0; history_undo_layers != NULL && i < history_undo_layers->length; ++i) {
 		slot_layer_t *l = history_undo_layers->buffer[i];
 		slot_layer_resize_and_set_bits(l);
 	}
@@ -394,16 +398,19 @@ static void layers_update_fill_layers_internal(bool reparse_paint, bool dilate) 
 		g_context->fill_type = FILL_TYPE_OBJECT;
 
 		if (has_fill_layer) {
-			bool first = true;
+			bool first  = true;
+			bool tested = false;
 			for (i32 i = 0; i < g_project->_->layers->length; ++i) {
 				slot_layer_t *l = g_project->_->layers->buffer[i];
 				if (slot_layer_is_layer(l) && l->fill_material == g_context->material) {
 					g_context->layer = l;
-					if (first) {
-						first = false;
+					if (first || tested || layer_tiles_tested(l)) { // The tile discard differs per layer
+						first  = false;
+						tested = layer_tiles_tested(l);
 						make_material_parse_paint_material(false);
 					}
-					layers_set_object_mask();
+					layers_update_paint_set();
+					texture_slot_prepare(l); // Slot Texture atlas of the objects this layer covers
 					if (l->texpaint_sculpt != NULL) {
 						i32 tid = l->id;
 						i32 hid = history_undo_i - 1 < 0 ? g_config->undo_steps - 1 : history_undo_i - 1;
@@ -424,16 +431,19 @@ static void layers_update_fill_layers_internal(bool reparse_paint, bool dilate) 
 			}
 		}
 		if (has_fill_mask) {
-			bool first = true;
+			bool first  = true;
+			bool tested = false;
 			for (i32 i = 0; i < g_project->_->layers->length; ++i) {
 				slot_layer_t *l = g_project->_->layers->buffer[i];
 				if (slot_layer_is_mask(l) && l->fill_material == g_context->material) {
 					g_context->layer = l;
-					if (first) {
-						first = false;
+					if (first || tested || layer_tiles_tested(l)) { // The tile discard differs per layer
+						first  = false;
+						tested = layer_tiles_tested(l);
 						make_material_parse_paint_material(false);
 					}
-					layers_set_object_mask();
+					layers_update_paint_set();
+					texture_slot_prepare(l);
 					slot_layer_clear(l, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
 					render_path_paint_commands_paint(false);
 					if (dilate)
@@ -448,7 +458,7 @@ static void layers_update_fill_layers_internal(bool reparse_paint, bool dilate) 
 		if (in_use)
 			draw_begin(current, false, 0);
 		g_context->layer = _layer;
-		layers_set_object_mask();
+		layers_update_paint_set();
 		g_context->tool      = _tool;
 		g_context->fill_type = _fill_type;
 		if (reparse_paint) {
@@ -521,6 +531,7 @@ void layers_update_fill_layer(bool parse_paint) {
 		render_path_sculpt_commands();
 	}
 	else {
+		texture_slot_prepare(g_context->layer); // Slot Texture atlas of the objects this layer covers
 		slot_layer_clear(g_context->layer, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
 		if (parse_paint) {
 			make_material_parse_paint_material(false);
@@ -637,77 +648,94 @@ void layers_update_frame_fill_layers() {
 	}
 }
 
-void layers_set_object_mask() {
-	string_array_t *ar = any_array_create_from_raw(
-	    (void *[]){
-	        tr("None"),
-	    },
-	    1);
-	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
-		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
-		any_array_push(ar, p->base->name);
-	}
+static bool layers_paint_set_empty = false;
 
-	i32 mask = context_object_mask_used() ? slot_layer_get_object_mask(g_context->layer) : 0;
-	if (context_layer_filter_used()) {
-		mask = g_context->layer_filter;
+// Painting draws nothing while the layer covers no visible object
+bool layers_paint_blocked() {
+	return layers_paint_set_empty;
+}
+
+// Geometry the uv maps are made from, see util_uv_paint_geometry
+static mesh_data_t *layers_paint_geometry() {
+	mesh_object_t *merged = g_context->merged_object;
+	if (merged != NULL && merged->base->visible) {
+		return merged->data;
 	}
-	if (mask > 0) {
-		if (g_context->merged_object != NULL) {
-			g_context->merged_object->base->visible = false;
-		}
-		mesh_object_t *o = g_project->_->paint_objects->buffer[0];
-		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
-			mesh_object_t *p         = g_project->_->paint_objects->buffer[i];
-			char          *mask_name = ar->buffer[mask];
-			if (string_equals(p->base->name, mask_name)) {
-				o = p;
-				break;
-			}
-		}
-		context_select_paint_object(o);
+	return g_context->paint_object != NULL ? g_context->paint_object->data : NULL;
+}
+
+// The merged mesh holds the visible objects the active layer covers
+void layers_update_paint_set() {
+	slot_layer_t *l         = g_context->layer;
+	i32           filter    = g_context->layer_filter_object;
+	mesh_data_t  *_geometry = layers_paint_geometry();
+	layers_paint_set_empty  = false;
+
+	if (layer_covers_nothing(l)) {
+		layers_paint_set_empty = true;
 	}
-	else {
-		i32 atlas_mask = g_context->layer_filter > g_project->_->paint_objects->length ? g_context->layer_filter : slot_layer_get_object_mask(g_context->layer);
-		bool is_atlas  = atlas_mask > g_project->_->paint_objects->length;
-		if (g_project->_->paint_objects->length > 1 && (g_context->merged_object == NULL || is_atlas || g_context->merged_object_is_atlas)) {
-			mesh_object_t_array_t *visibles = is_atlas ? project_get_atlas_objects(atlas_mask) : NULL;
-			util_mesh_merge(visibles);
+	else if (!layer_is_restricted(l) && filter == 0) {
+		if (g_context->merged_object == NULL || g_context->merged_object_is_subset) {
+			util_mesh_merge_if_changed(NULL);
 		}
 		context_select_paint_object(context_main_object());
 		if (g_context->merged_object != NULL) {
 			g_context->merged_object->base->visible = true;
 		}
 	}
-	util_uv_dilatemap_cached = false;
+	else {
+		mesh_object_t_array_t *covered = layer_coverage_objects(l);
+		mesh_object_t_array_t *set     = any_array_create_from_raw((void *[]){}, 0);
+		for (i32 i = 0; i < covered->length; ++i) {
+			if (covered->buffer[i]->base->visible) {
+				any_array_push(set, covered->buffer[i]);
+			}
+		}
+		// Objects rendered with their own material are not painted, falling back to an uncovered object would paint it
+		mesh_object_t_array_t *paintable = util_mesh_paintable(set);
+		layers_paint_set_empty           = paintable->length == 0;
+		if (!layers_paint_set_empty) {
+			util_mesh_merge_if_changed(set);
+			context_select_paint_object(context_main_object());
+			if (g_context->merged_object != NULL) {
+				g_context->merged_object->base->visible = true;
+			}
+		}
+		array_delete(covered);
+		array_delete(set);
+		array_delete(paintable);
+	}
+	// The dilate map only depends on the painted geometry, a rebuilt merged mesh resets it in util_mesh_merge
+	if (layers_paint_geometry() != _geometry) {
+		util_uv_dilatemap_cached = false;
+	}
 }
 
 void tab_layers_apply_filter(i32 filter) {
-	g_context->layer_filter = filter;
-	char *filter_name       = NULL;
-	if (filter > 0 && filter <= g_project->_->paint_objects->length) {
-		filter_name = g_project->_->paint_objects->buffer[filter - 1]->base->name;
-	}
-	else if (filter > g_project->_->paint_objects->length) {
-		string_array_t *atlases = project_get_used_atlases();
-		if (atlases != NULL) {
-			filter_name = atlases->buffer[filter - g_project->_->paint_objects->length - 1];
-		}
+	g_context->layer_filter_object = filter;
+	if (filter > 0) {
+		g_context->layer_filter_tile = 0;
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
-		p->base->visible = filter == 0 || (filter_name != NULL && string_equals(p->base->name, filter_name)) || project_is_atlas_object(p);
+		p->base->visible = filter == 0 || p->paint_id == filter;
 	}
-	if (filter == 0 && g_context->merged_object_is_atlas) {
+	if (filter == 0 && g_context->merged_object_is_subset) {
 		util_mesh_merge(NULL);
 	}
-	else if (filter > g_project->_->paint_objects->length || util_mesh_udim_active()) {
-		util_mesh_merge(util_mesh_get_visible());
-	}
-	layers_set_object_mask();
+	layers_update_paint_set(); // A filter paints a subset merge of the visible covered objects
 	util_uv_uvmap_cached       = false;
 	g_context->ddirty          = 2;
 	render_path_raytrace_ready = false;
+}
+
+// The tile filter only hides layers that do not cover the tile, viewport visibility is not changed
+void tab_layers_apply_tile_filter(i32 tile) {
+	if (g_context->layer_filter_object != 0) {
+		tab_layers_apply_filter(0);
+	}
+	g_context->layer_filter_tile = tile;
+	g_context->ddirty            = 2;
 }
 
 void layers_new_layer_clear(slot_layer_t *l) {
@@ -726,7 +754,7 @@ slot_layer_t *layers_new_layer(bool clear, i32 position, slot_layer_t *parent) {
 	}
 
 	slot_layer_t *l = slot_layer_create("", LAYER_SLOT_TYPE_LAYER, parent);
-	l->object_mask  = g_context->layer_filter;
+	slot_layer_coverage_from_filter(l);
 
 	if (position == -1 && slot_layer_is_filter(l)) {
 		position = array_index_of(g_project->_->layers, parent);
@@ -843,20 +871,23 @@ slot_layer_t *layers_new_text_layer() {
 	return l;
 }
 
-void layers_create_fill_layer_on_next_frame(void *_) {
+static slot_layer_t *layers_add_fill_layer() {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
 	if (l == NULL) {
-		return;
+		return NULL;
 	}
 	history_new_layer();
 	l->uv_type = _layers_uv_type;
 	if (!mat4_isnan(_layers_decal_mat)) {
 		l->decal_mat = _layers_decal_mat;
 	}
-	if (_layers_object_mask >= 0 && _layers_object_mask != l->object_mask) {
-		l->object_mask = _layers_object_mask;
-		layers_set_object_mask();
+	if (_layers_object_id > 0) {
+		slot_layer_set_objects(l, &_layers_object_id, 1, false);
+		layers_update_paint_set();
 		make_material_parse_mesh_material();
+	}
+	else {
+		slot_layer_coverage_from_filter(l);
 	}
 
 	if (g_config->tools == TOOLS_SCULPT) {
@@ -866,15 +897,54 @@ void layers_create_fill_layer_on_next_frame(void *_) {
 
 	history_to_fill_layer();
 	slot_layer_to_fill_layer(l);
+	return l;
 }
 
-// object_mask -1 keeps the layer filter
-void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_mask) {
+void layers_create_fill_layer_on_next_frame(void *_) {
+	layers_add_fill_layer();
+}
+
+// object_id: paint id of the only object to cover, 0 keeps the layer filter
+void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id) {
 	_layers_uv_type     = uv_type;
 	_layers_decal_mat   = decal_mat;
 	_layers_position    = position;
-	_layers_object_mask = object_mask;
+	_layers_object_id = object_id;
 	sys_notify_on_next_frame(&layers_create_fill_layer_on_next_frame, NULL);
+}
+
+static slot_material_t_array_t *_layers_fill_materials = NULL;
+
+void layers_create_fill_layers_on_next_frame(void *_) {
+	slot_material_t_array_t *materials = _layers_fill_materials;
+	slot_material_t         *active    = g_context->material;
+	history_group_begin();
+	for (i32 k = 0; k < materials->length; ++k) {
+		// New layers go above the active layer, or below the earlier ones at a fixed position: the first material ends on top
+		slot_material_t *m = materials->buffer[_layers_position == -1 ? materials->length - 1 - k : k];
+		if (array_index_of(g_project->_->materials, m) == -1) {
+			continue;
+		}
+		g_context->material = m;
+		if (layers_add_fill_layer() == NULL) {
+			break;
+		}
+	}
+	history_group_end();
+	g_context->material             = active;
+	g_context->layers_preview_dirty = true;
+	if (materials->length > 1) {
+		context_set_material(active);
+	}
+}
+
+void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_type, mat4_t decal_mat, i32 position, i32 object_id) {
+	_layers_fill_materials = materials;
+	_layers_uv_type        = uv_type;
+	_layers_decal_mat      = decal_mat;
+	_layers_position       = position;
+	_layers_object_id    = object_id;
+	sys_notify_on_next_frame(&layers_create_fill_layers_on_next_frame, NULL);
 }
 
 void tab_materials_button_new_on_next_frame(void *_);
@@ -952,6 +1022,18 @@ void layers_create_image_layer(asset_t *asset) {
 	g_context->layer_preview_dirty = true;
 }
 
+void layers_create_image_layers(asset_t_array_t *assets) {
+	history_group_begin();
+	for (i32 i = assets->length - 1; i >= 0; --i) {
+		if (g_project->_->layers->length > layers_max_layers) {
+			break;
+		}
+		layers_create_image_layer(assets->buffer[i]);
+	}
+	history_group_end();
+	g_context->layers_preview_dirty = true;
+}
+
 void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_t *l = layers_new_layer(false, _layers_position, NULL);
 	if (l == NULL) {
@@ -959,31 +1041,44 @@ void layers_create_color_layer_on_next_frame(void *_) {
 	}
 	history_new_layer();
 	l->uv_type = UV_TYPE_UVMAP;
-	if (_layers_object_mask >= 0 && _layers_object_mask != l->object_mask) {
-		l->object_mask = _layers_object_mask;
-		layers_set_object_mask();
+	if (_layers_object_id > 0) {
+		slot_layer_set_objects(l, &_layers_object_id, 1, false);
+		layers_update_paint_set();
 		make_material_parse_mesh_material();
+	}
+	else {
+		slot_layer_coverage_from_filter(l);
 	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-// object_mask -1 keeps the layer filter
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_mask) {
+// object_id: paint id of the only object to cover, 0 keeps the layer filter
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id) {
 	_layers_base_color  = base_color;
 	_layers_occlusion   = occlusion;
 	_layers_roughness   = roughness;
 	_layers_metallic    = metallic;
 	_layers_position    = position;
-	_layers_object_mask = object_mask;
+	_layers_object_id = object_id;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
+}
+
+// A group copy is a new empty group carrying a deep copy of the source group's meta
+static slot_layer_t *layers_duplicate_one(slot_layer_t *l) {
+	if (!slot_layer_is_group(l)) {
+		return slot_layer_duplicate(l);
+	}
+	slot_layer_t *g = layers_new_group();
+	g->meta         = l->meta != NULL ? meta_copy(l->meta) : NULL; // Deep copy, never shared
+	return g;
 }
 
 static void layers_duplicate_children(slot_layer_t *l, slot_layer_t *new_parent) {
 	slot_layer_t_array_t *children = slot_layer_get_direct_children(l);
 	for (i32 i = 0; i < children->length; ++i) {
 		slot_layer_t *c     = children->buffer[i];
-		slot_layer_t *new_c = slot_layer_is_group(c) ? layers_new_group() : slot_layer_duplicate(c);
+		slot_layer_t *new_c = layers_duplicate_one(c);
 		new_c->parent       = new_parent;
 		array_remove(g_project->_->layers, new_c);
 		array_insert(g_project->_->layers, array_index_of(g_project->_->layers, new_parent), new_c);
@@ -992,7 +1087,7 @@ static void layers_duplicate_children(slot_layer_t *l, slot_layer_t *new_parent)
 }
 
 void layers_duplicate_layer(slot_layer_t *l) {
-	slot_layer_t *new_layer = slot_layer_is_group(l) ? layers_new_group() : slot_layer_duplicate(l);
+	slot_layer_t *new_layer = layers_duplicate_one(l);
 	new_layer->parent       = l->parent;
 	array_remove(g_project->_->layers, new_layer);
 	array_insert(g_project->_->layers, array_index_of(g_project->_->layers, l) + 1, new_layer);
@@ -1074,9 +1169,7 @@ void layers_merge_down() {
 
 	layers_bake_opacity(l0);
 	if (slot_layer_is_layer(l0)) {
-		if (l0->object_mask != l1->object_mask) {
-			l0->object_mask = 0;
-		}
+		slot_layer_coverage_union(l0, l1);
 	}
 	layers_merge_layer(l0, l1, false);
 	slot_layer_delete(l1);
@@ -1132,6 +1225,7 @@ slot_layer_t *layers_merge_group(slot_layer_t *l) {
 
 	children->buffer[0]->parent = l->parent;
 	children->buffer[0]->name   = l->name;
+	slot_layer_coverage_intersect(children->buffer[0], l);
 	if (children->buffer[0]->fill_material != NULL) {
 		slot_layer_to_paint_layer(children->buffer[0]);
 	}
@@ -1315,11 +1409,6 @@ void layers_draw_mesh_materials() {
 	array_delete(additional);
 }
 
-static gpu_texture_t *layers_udim_a    = NULL;
-static gpu_texture_t *layers_udim_b    = NULL;
-static gpu_texture_t *layers_udim_c    = NULL;
-static gpu_texture_t *layers_udim_mask = NULL;
-
 static gpu_texture_t *_layers_udim_target(gpu_texture_t **t, gpu_texture_t *like) {
 	if (*t != NULL && ((*t)->width != like->width || (*t)->height != like->height || (*t)->format != like->format)) {
 		gpu_delete_texture(*t);
@@ -1331,45 +1420,89 @@ static gpu_texture_t *_layers_udim_target(gpu_texture_t **t, gpu_texture_t *like
 	return *t;
 }
 
-static gpu_texture_t *_layers_udim_copy(gpu_texture_t **target, gpu_texture_t *src, i32 slot, bool to_tile) {
-	gpu_texture_t *dst    = _layers_udim_target(target, src);
-	i32            stride = util_mesh_atlas_stride();
-	f32            cx     = (slot % stride) / (f32)stride;
-	f32            cy     = (slot / stride) / (f32)stride;
-	draw_begin(dst, true, 0x00000000);
-	draw_set_pipeline(base_bits == TEXTURE_BITS_BITS8 ? pipes_copy : pipes_copy64);
-	if (to_tile) {
-		draw_scaled_sub_image(src, cx * src->width, cy * src->height, src->width / (f32)stride, src->height / (f32)stride, 0, 0, dst->width, dst->height);
-	}
-	else {
-		draw_scaled_image(src, cx * dst->width, cy * dst->height, dst->width / (f32)stride, dst->height / (f32)stride);
+// Copies the udim tiles found in both layouts from src (old_tiles, old_stride) into their slots of dst (project layout).
+// A tile keeps its pixels 1:1, scaled only when the per tile resolution differs (atlas size clamp).
+static void _layers_udim_copy_tiles(gpu_texture_t *dst, gpu_texture_t *src, gpu_pipeline_t *pipe, i32_array_t *old_tiles, i32 old_stride) {
+	i32 stride = util_udim_stride();
+	f32 sw     = src->width / (f32)old_stride;
+	f32 sh     = src->height / (f32)old_stride;
+	f32 dw     = dst->width / (f32)stride;
+	f32 dh     = dst->height / (f32)stride;
+	draw_begin(dst, false, 0);
+	draw_set_pipeline(pipe);
+	for (i32 i = 0; i < old_tiles->length; ++i) {
+		i32 slot = util_udim_slot(old_tiles->buffer[i]);
+		if (slot < 0) {
+			continue;
+		}
+		draw_scaled_sub_image(src, (i % old_stride) * sw, (i / old_stride) * sh, sw, sh, (slot % stride) * dw, (slot / stride) * dh, dw, dh);
 	}
 	draw_set_pipeline(NULL);
 	draw_end();
+}
+
+// New atlas sized texture for the project layout, cleared to color, with the tiles of the old layout copied in
+static gpu_texture_t *_layers_udim_relayout_texture(gpu_texture_t *src, u32 color, gpu_pipeline_t *pipe, i32_array_t *old_tiles, i32 old_stride) {
+	gpu_texture_t *dst = gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), src->format);
+	_gpu_begin(dst, NULL, NULL, GPU_CLEAR_COLOR, color, 0.0);
+	gpu_end();
+	_layers_udim_copy_tiles(dst, src, pipe, old_tiles, old_stride);
+	gpu_delete_texture(src);
 	return dst;
 }
 
-// Remap layer textures between the shared udim atlas and a single tile, mask is remapped in place when set
-slot_layer_t *layers_udim_remap(slot_layer_t *l, gpu_texture_t **mask, i32 slot, bool to_tile) {
-	static slot_layer_t remapped;
-	remapped               = *l;
-	remapped.texpaint      = _layers_udim_copy(&layers_udim_a, l->texpaint, slot, to_tile);
-	remapped.texpaint_nor  = _layers_udim_copy(&layers_udim_b, l->texpaint_nor, slot, to_tile);
-	remapped.texpaint_pack = _layers_udim_copy(&layers_udim_c, l->texpaint_pack, slot, to_tile);
-	if (mask != NULL) {
-		*mask = _layers_udim_copy(&layers_udim_mask, *mask, slot, to_tile);
+static void _layers_udim_relayout_layer(slot_layer_t *l, i32_array_t *old_tiles, i32 old_stride) {
+	any_map_t *rts = render_path_render_targets;
+	if (slot_layer_is_layer(l) && l->texpaint != NULL) {
+		gpu_texture_format_t format = l->texpaint->format;
+		gpu_pipeline_t      *pipe   = format == GPU_TEXTURE_FORMAT_RGBA32 ? pipes_copy : format == GPU_TEXTURE_FORMAT_RGBA64 ? pipes_copy64 : pipes_copy128;
+		// New tiles are cleared like a new layer
+		l->texpaint         = _layers_udim_relayout_texture(l->texpaint, 0x00000000, pipe, old_tiles, old_stride);
+		render_target_t *rt = any_map_get(rts, string("texpaint%s", l->ext));
+		rt->_image          = l->texpaint;
+		if (l->texpaint_nor != NULL) {
+			l->texpaint_nor         = _layers_udim_relayout_texture(l->texpaint_nor, color_from_floats(0.5, 0.5, 1.0, 0.0), pipe, old_tiles, old_stride);
+			render_target_t *rt_nor = any_map_get(rts, string("texpaint_nor%s", l->ext));
+			rt_nor->_image          = l->texpaint_nor;
+		}
+		if (l->texpaint_pack != NULL) {
+			l->texpaint_pack =
+			    _layers_udim_relayout_texture(l->texpaint_pack, color_from_floats(1.0, layers_default_rough, 0.0, 0.0), pipe, old_tiles, old_stride);
+			render_target_t *rt_pack = any_map_get(rts, string("texpaint_pack%s", l->ext));
+			rt_pack->_image          = l->texpaint_pack;
+		}
 	}
-	return &remapped;
+	else if (slot_layer_is_mask(l) && l->texpaint != NULL) {
+		// New tiles are white, the mask hides nothing there
+		l->texpaint         = _layers_udim_relayout_texture(l->texpaint, 0xffffffff, pipes_copy, old_tiles, old_stride); // Masks are RGBA32
+		render_target_t *rt = any_map_get(rts, string("texpaint%s", l->ext));
+		rt->_image          = l->texpaint;
+	}
 }
 
-// Atlas slot of a layer assigned to a single udim tile object, -1 otherwise
-i32 layers_udim_tile_slot(slot_layer_t *l) {
-	i32 mask = slot_layer_get_object_mask(l);
-	if (!util_mesh_udim_active() || l->uv_map == 1 || mask <= 0 || mask > g_project->_->paint_objects->length) {
-		return -1;
+// A layer whose textures hold one whole tile at the atlas size (legacy tile-local layer) moves into the slot of tile,
+// scaled to the per tile size. The rest of the atlas is cleared like a new layer, masks to white.
+void layers_udim_place_tile(slot_layer_t *l, i32 tile) {
+	i32_array_t *old_tiles = i32_array_create(0);
+	i32_array_push(old_tiles, tile);
+	_layers_udim_relayout_layer(l, old_tiles, 1);
+	array_delete(old_tiles);
+	render_path_raytrace_ready     = false;
+	g_context->layer_preview_dirty = true;
+}
+
+// The project tile list changed from old_tiles (old_stride): every layer texture is moved to the new atlas layout,
+// tiles in both lists keep their pixels, new tiles are cleared. Undo layers and paint targets are only resized, history is reset by the caller.
+void layers_udim_relayout(i32_array_t *old_tiles, i32 old_stride) {
+	layers_resize_undo_steps();
+	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
+		_layers_udim_relayout_layer(g_project->_->layers->buffer[i], old_tiles, old_stride);
 	}
-	i32 tile = util_mesh_udim_tile(g_project->_->paint_objects->buffer[mask - 1]->base->name);
-	return tile < 0 ? -1 : util_mesh_udim_slot(tile);
+	layers_resize_targets();
+
+	render_path_raytrace_ready     = false; // Rebuild baketex
+	g_context->layer_preview_dirty = true;
+	g_context->ddirty              = 2;
 }
 
 static gpu_texture_t *layers_move_a    = NULL;
@@ -1407,6 +1540,243 @@ static slot_layer_t *layers_move_preview(slot_layer_t *l) {
 	return &moved;
 }
 
+// Coverage footprints: flatten and export work in texture space, where the viewport's per fragment coverage test
+// (object id and tile) becomes a mask of the texels the layer applies to. Regenerated per use, never cached.
+
+// Whether the layer applies to anything, with an optional object (paint id) and tile (udim id) filter, 0 for none
+bool layers_coverage_applies(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
+	if (layer_covers_nothing(l)) {
+		return false;
+	}
+	if (object_filter > 0 && (project_object_by_id(object_filter) == NULL || !layer_covers_object_id(l, object_filter))) {
+		return false;
+	}
+	if (tile_filter > 0 && (util_udim_slot(tile_filter) < 0 || !layer_covers_tile(l, tile_filter))) {
+		return false;
+	}
+	return true;
+}
+
+static bool _layers_coverage_slot(slot_layer_t *l, i32 slot, i32 tile_filter) {
+	i32 tile = util_udim_tile(slot);
+	return layer_covers_tile(l, tile) && (tile_filter <= 0 || tile == tile_filter);
+}
+
+// Slot rect in atlas pixels, uv v = 0 is the top row
+static void _layers_coverage_slot_rect(i32 slot, i32 *x, i32 *y, i32 *w, i32 *h) {
+	i32 stride = util_udim_stride();
+	*w         = util_udim_tile_res_x();
+	*h         = util_udim_tile_res_y();
+	*x         = (slot % stride) * *w;
+	*y         = (slot / stride) * *h;
+}
+
+static void _layers_coverage_scissor(i32 slot) {
+	i32 x, y, w, h;
+	_layers_coverage_slot_rect(slot, &x, &y, &w, &h);
+	gpu_scissor(x, y, w, h);
+}
+
+// Writes the footprint of the layer's effective coverage (ancestors included) and the filters into pipes_temp_mask_image,
+// white where the layer applies. Returns false and writes nothing when no mask is needed (unrestricted layer, no filter).
+// Callers skip layers layers_coverage_applies rejects. Tile-only restrictions fill whole slots (gutter included), object
+// restrictions or an object filter draw the covered objects' uv triangles on the covered slots, dilated by the dilate radius.
+
+// Dilate map pipeline with the input layout of the mesh's own vertex buffer (meshes with col or tex1 have a larger stride)
+static gpu_pipeline_t *_layers_coverage_pipes[4] = {NULL, NULL, NULL, NULL};
+static gpu_pipeline_t *_layers_coverage_pipe(mesh_data_t *md) {
+	bool tex1 = mesh_data_get_vertex_array(md, "tex1") != NULL;
+	bool col  = mesh_data_get_vertex_array(md, "col") != NULL;
+	if (!tex1 && !col) {
+		return util_uv_get_pipe_dilate();
+	}
+	i32 key = (tex1 ? 1 : 0) + (col ? 2 : 0);
+	if (_layers_coverage_pipes[key] == NULL) {
+		gpu_pipeline_t *pipe       = gpu_create_pipeline();
+		pipe->vertex_shader        = sys_get_shader("dilate_map.vert");
+		pipe->fragment_shader      = sys_get_shader("dilate_map.frag");
+		gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
+		*vs                        = mesh_data_get_vertex_struct(md->vertex_arrays);
+		pipe->input_layout         = vs;
+		pipe->depth_write          = false;
+		pipe->depth_mode           = GPU_COMPARE_MODE_ALWAYS;
+		pipe->color_attachment[0]  = GPU_TEXTURE_FORMAT_R8;
+		gpu_pipeline_compile(pipe);
+		_layers_coverage_pipes[key] = pipe;
+	}
+	return _layers_coverage_pipes[key];
+}
+
+// R8 scratch, also bound by name for the dilate pass. Kept between calls (flatten runs every frame in path trace mode),
+// recreated when the atlas size changes
+static render_target_t *_layers_coverage_target() {
+	render_target_t *rt = any_map_get(render_path_render_targets, "coverage_mask");
+	if (rt != NULL && (rt->_image->width != config_get_texture_res_x() || rt->_image->height != config_get_texture_res_y())) {
+		gpu_delete_texture(rt->_image);
+		map_delete(render_path_render_targets, "coverage_mask");
+		rt = NULL;
+	}
+	if (rt == NULL) {
+		render_target_t *t = render_target_create();
+		t->name            = "coverage_mask";
+		t->width           = config_get_texture_res_x();
+		t->height          = config_get_texture_res_y();
+		t->format          = "R8";
+		rt                 = render_path_create_render_target(t);
+	}
+	return rt;
+}
+
+bool layers_coverage_mask(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
+	// An object list holding every live object restricts nothing
+	bool objects = object_filter > 0;
+	for (i32 i = 0; i < g_project->_->paint_objects->length && !objects && layer_objects_restricted(l); ++i) {
+		objects = !layer_covers_object(l, g_project->_->paint_objects->buffer[i]);
+	}
+	i32 count   = util_udim_count();
+	i32 covered = 0;
+	for (i32 s = 0; s < count; ++s) {
+		covered += _layers_coverage_slot(l, s, tile_filter) ? 1 : 0;
+	}
+	if (!objects && covered == count) {
+		return false; // Unrestricted, or a tile list holding every project tile
+	}
+	layers_make_temp_mask_img();
+	i32 x, y, w, h;
+
+	if (!objects) {
+		draw_begin(pipes_temp_mask_image, true, 0xff000000);
+		draw_set_color(0xffffffff);
+		for (i32 s = 0; s < count; ++s) {
+			if (_layers_coverage_slot(l, s, tile_filter)) {
+				_layers_coverage_slot_rect(s, &x, &y, &w, &h);
+				draw_filled_rect(x, y, w, h);
+			}
+		}
+		draw_end();
+		return true;
+	}
+
+	render_target_t *rt = _layers_coverage_target();
+	bool all = covered == count;
+
+	// Uv triangles of the covered objects, clipped to the covered slots (a triangle never crosses a cell)
+	_gpu_begin(rt->_image, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
+	for (i32 i = 0; i < g_project->_->paint_objects->length && covered > 0; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if (!layer_covers_object(l, o) || (object_filter > 0 && o->paint_id != object_filter)) {
+			continue;
+		}
+		if (o->data == NULL || o->data->_->vertex_buffer == NULL || o->data->_->index_buffer == NULL) {
+			continue;
+		}
+		gpu_set_pipeline(_layers_coverage_pipe(o->data));
+		gpu_set_vertex_buffer(o->data->_->vertex_buffer);
+		gpu_set_index_buffer(o->data->_->index_buffer);
+		for (i32 s = 0; s < count; ++s) {
+			if (all) {
+				gpu_draw();
+				break;
+			}
+			if (_layers_coverage_slot(l, s, tile_filter)) {
+				_layers_coverage_scissor(s);
+				gpu_draw();
+			}
+		}
+	}
+	gpu_disable_scissor();
+	gpu_end();
+
+	draw_begin(pipes_temp_mask_image, true, 0xff000000);
+	draw_set_pipeline(pipes_copy);
+	draw_image(rt->_image, 0, 0);
+	draw_set_pipeline(NULL);
+	draw_end();
+
+	// Padding like the painted texels get (render_path_paint_dilate), kept inside the covered slots
+	if (g_config->dilate_radius > 0 && covered > 0) {
+		gpu_texture_t *dilatemap = util_uv_dilatemap;
+		util_uv_dilatemap        = rt->_image; // Read by the texdilate and dilate_radius links
+		_gpu_begin(pipes_temp_mask_image, NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
+		for (i32 s = 0; s < count; ++s) {
+			if (!all && !_layers_coverage_slot(l, s, tile_filter)) {
+				continue;
+			}
+			if (!all) {
+				_layers_coverage_scissor(s);
+			}
+			render_path_bind_target("coverage_mask", "tex");
+			render_path_draw_shader_keep_target("Scene/dilate_pass/dilate_pass");
+			if (all) {
+				break;
+			}
+		}
+		gpu_disable_scissor();
+		gpu_end();
+		util_uv_dilatemap = dilatemap;
+	}
+
+	return true;
+}
+
+// Writes the uv islands of one object on one udim slot into pipes_temp_mask_image, white inside (dilated by the dilate radius
+// like layers_coverage_mask, kept inside the slot), black elsewhere. Returns false and writes nothing when the object has no mesh.
+bool layers_object_slot_mask(mesh_object_t *o, i32 slot) {
+	if (o == NULL || o->data == NULL || o->data->_->vertex_buffer == NULL || o->data->_->index_buffer == NULL || slot < 0 || slot >= util_udim_count()) {
+		return false;
+	}
+	layers_make_temp_mask_img();
+	render_target_t *rt = _layers_coverage_target();
+	_gpu_begin(rt->_image, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
+	gpu_set_pipeline(_layers_coverage_pipe(o->data));
+	gpu_set_vertex_buffer(o->data->_->vertex_buffer);
+	gpu_set_index_buffer(o->data->_->index_buffer);
+	_layers_coverage_scissor(slot);
+	gpu_draw();
+	gpu_disable_scissor();
+	gpu_end();
+
+	draw_begin(pipes_temp_mask_image, true, 0xff000000);
+	draw_set_pipeline(pipes_copy);
+	draw_image(rt->_image, 0, 0);
+	draw_set_pipeline(NULL);
+	draw_end();
+
+	if (g_config->dilate_radius > 0) {
+		gpu_texture_t *dilatemap = util_uv_dilatemap;
+		util_uv_dilatemap        = rt->_image;
+		_gpu_begin(pipes_temp_mask_image, NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
+		_layers_coverage_scissor(slot);
+		render_path_bind_target("coverage_mask", "tex");
+		render_path_draw_shader_keep_target("Scene/dilate_pass/dilate_pass");
+		gpu_disable_scissor();
+		gpu_end();
+		util_uv_dilatemap = dilatemap;
+	}
+	return true;
+}
+
+// Mask for merging a layer in flatten and export: its coverage footprint times its own masks (move_preview: as the
+// transform preview shows them), the empty white texture when it has neither. Writes only pipes_temp_mask_image,
+// the masks' own textures are read.
+gpu_texture_t *layers_coverage_merge_mask(slot_layer_t *l, slot_layer_t_array_t *masks, bool move_preview, i32 object_filter, i32 tile_filter) {
+	bool footprint = layers_coverage_mask(l, object_filter, tile_filter);
+	if (masks == NULL) {
+		render_target_t *empty = any_map_get(render_path_render_targets, "empty_white");
+		return footprint ? pipes_temp_mask_image : empty->_image;
+	}
+	layers_make_temp_mask_img();
+	if (!footprint) {
+		draw_begin(pipes_temp_mask_image, true, 0xffffffff);
+		draw_end();
+	}
+	slot_layer_t target = {.texpaint = pipes_temp_mask_image};
+	for (i32 i = 0; i < masks->length; ++i) {
+		layers_merge_layer(&target, move_preview ? layers_move_preview(masks->buffer[i]) : masks->buffer[i], false); // Multiplies
+	}
+	return pipes_temp_mask_image;
+}
+
 slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers) {
 	if (layers == NULL) {
 		layers = g_project->_->layers;
@@ -1437,27 +1807,13 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 			continue;
 		}
 
-		gpu_texture_t        *mask    = empty;
-		slot_layer_t_array_t *l1masks = slot_layer_get_masks(l1, true);
-		if (l1masks != NULL) {
-			layers_make_temp_mask_img();
-			draw_begin(pipes_temp_mask_image, GPU_CLEAR_COLOR, 0xffffffff);
-			draw_end();
-			slot_layer_t *l1 = calloc(1, sizeof(slot_layer_t));
-			l1->texpaint     = pipes_temp_mask_image;
-			for (i32 i = 0; i < l1masks->length; ++i) {
-				layers_merge_layer(l1, layers_move_preview(l1masks->buffer[i]), false);
-			}
-			mask = pipes_temp_mask_image;
+		if (!layers_coverage_applies(l1, 0, 0)) {
+			continue;
 		}
+
+		gpu_texture_t *mask = layers_coverage_merge_mask(l1, slot_layer_get_masks(l1, true), true, 0, 0);
 
 		l1 = layers_move_preview(l1);
-
-		// Flattened layers are in shared atlas space
-		i32 tile_slot = layers_udim_tile_slot(l1);
-		if (tile_slot >= 0) {
-			l1 = layers_udim_remap(l1, l1masks != NULL ? &mask : NULL, tile_slot, false);
-		}
 
 		// Opacity still counts without the base color channel, the path tracer and export read the alpha as opacity
 		if (l1->paint_base || l1->paint_opac) {
@@ -1539,10 +1895,6 @@ slot_layer_t *layers_flatten(bool height_to_normal, slot_layer_t_array_t *layers
 		}
 	}
 
-	if (util_mesh_udim_active()) {
-		layers_draw_mesh_materials();
-	}
-
 	slot_layer_t *l0  = calloc(1, sizeof(slot_layer_t));
 	l0->texpaint      = layers_expa;
 	l0->texpaint_nor  = layers_expb;
@@ -1583,13 +1935,13 @@ void layers_on_resized_on_next_frame(void *_) {
 		if (l->fill_material != NULL) {
 			g_context->layer    = l;
 			g_context->material = l->fill_material;
-			layers_set_object_mask();
+			layers_update_paint_set();
 			layers_update_fill_layer(true);
 		}
 	}
 	g_context->layer    = _layer;
 	g_context->material = _material;
-	layers_set_object_mask();
+	layers_update_paint_set();
 	make_material_parse_paint_material(true);
 }
 

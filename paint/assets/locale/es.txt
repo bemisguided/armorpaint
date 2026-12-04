@@ -18,16 +18,19 @@ Añadir animación
 Añadir muestra
 Añadir nueva muestra
 Añadir color seleccionado a muestras
+
 Todo
 Todo el procesamiento se realiza localmente en el dispositivo
 Permitir cámara invertida
 Alfa
 Descartar alfa
+
 Cantidad
 Ángulo
 Rechazar por ángulo
 Animación
 Anisotropía
+
 Adjuntar
 Aplicar
 Aplicar desplazamiento
@@ -42,8 +45,6 @@ Arc tangente 2
 Arc tangente
 Matriz
 Recurso
-Atlas
-Atlas
 Atributo
 Automático
 Promedio
@@ -53,6 +54,7 @@ Trasera
 Hornear
 Hornear material...
 Hornear textura
+
 Hornear a texturas
 
 
@@ -190,6 +192,8 @@ Destino
 Detalle
 Rugosidad del detalle
 Escala del detalle
+
+
 Diagonal
 Diferencia
 Expandir radio
@@ -223,6 +227,7 @@ Duplicar capa
 Duplicar material
 Duplicar muestra
 Editar
+
 Editar imagen
 Editar nodos
 Editar script
@@ -234,6 +239,7 @@ Editar en la pestaña de Script
 Editar en el editor de textos
 Emisión
 Vacío
+
 Fotograma final
 Entorno
 Ángulo de entorno
@@ -448,6 +454,7 @@ Espejo
 Mezcla
 Mezclar color
 Mezclar mapas de normales
+
 Móvil
 Modo
 Modelo
@@ -548,7 +555,7 @@ Pausar
 Stylus
 Lápiz
 Por objeto
-Por tile UDIM
+
 Perspectiva
 Fase
 Desplazamiento de fase
@@ -607,6 +614,7 @@ Reimportar malla
 Reimportar texturas
 Desplazamiento relativo
 Eliminar
+
 Renombrar capa
 Renderizar
 Reorientado
@@ -679,7 +687,6 @@ Configuración
 Sombreador
 Forma
 Compartir enlace del reproductor
-Compartido
 Mostrar vista 2D
 Mostrar nombres de recursos
 Mostrar rejilla
@@ -697,6 +704,7 @@ Iniciando sesión...
 Seno
 Tamaño
 Ranura
+
 Suavizar
 Difuminar
 Adherir
@@ -733,6 +741,8 @@ Supermuestreado
 Muestras
 Muestras...
 Simetría
+
+
 Tangente
 Destino
 Plantilla
@@ -791,7 +801,6 @@ Módulo truncado
 Interpolar
 Torcer
 Tipo
-Cuadro UDIM
 Escala de Interfaz
 UV
 Isla UV
@@ -802,6 +811,7 @@ Mapa UV
 No se pudo buscar actualizaciones.\nVisita {url}.
 Deshacer pasos
 Deshacer {step}
+
 Desenvolver
 Desenvolver malla
 Desenvolviendo malla
@@ -876,4 +886,55 @@ Triángulos
 tipo
 Sin título
 x
+
 {shortcut} y mover ratón
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

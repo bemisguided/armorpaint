@@ -11,6 +11,79 @@ bool import_mesh_append        = false;
 any_array_t *import_mesh_textures = NULL; // Base color, normal and occlusion-roughness-metallic to apply to the first layer
 
 static mesh_object_t *import_mesh_appended = NULL;
+static any_array_t   *import_mesh_imported = NULL; // Mesh datas of this import, laid out in the udim atlas when it finishes
+
+static void import_mesh_imported_reset() {
+	array_delete(import_mesh_imported);
+	import_mesh_imported = any_array_create(0);
+}
+
+static void import_mesh_imported_push(mesh_data_t *md) {
+	if (import_mesh_imported == NULL) {
+		import_mesh_imported_reset();
+	}
+	any_array_push(import_mesh_imported, md);
+}
+
+// Replace import keeping layers: names and ids of the replaced objects, taken over by the new meshes
+static string_array_t *import_mesh_replaced_names = NULL;
+static i32_array_t    *import_mesh_replaced_ids   = NULL;
+static i32             import_mesh_replaced_main  = 0;
+
+static void import_mesh_clear_replaced() {
+	if (import_mesh_replaced_names != NULL) {
+		for (i32 i = 0; i < import_mesh_replaced_names->length; ++i) {
+			free(import_mesh_replaced_names->buffer[i]);
+		}
+	}
+	array_delete(import_mesh_replaced_names);
+	array_delete(import_mesh_replaced_ids);
+	import_mesh_replaced_names = NULL;
+	import_mesh_replaced_ids   = NULL;
+	import_mesh_replaced_main  = 0;
+}
+
+static void import_mesh_remember_replaced() {
+	import_mesh_clear_replaced();
+	if (import_mesh_clear_layers) {
+		return;
+	}
+	import_mesh_replaced_names = string_array_create(0);
+	import_mesh_replaced_ids   = i32_array_create(0);
+	import_mesh_replaced_main  = g_project->_->paint_objects->length == 1 ? context_main_object()->paint_id : 0;
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
+		string_array_push(import_mesh_replaced_names, string_copy(p->base->name));
+		i32_array_push(import_mesh_replaced_ids, p->paint_id);
+	}
+}
+
+// A new mesh takes over the id of the replaced object with its name (the first mesh the id of a single replaced object),
+// so object restricted layers keep covering it. Other meshes get a new id.
+static void import_mesh_take_over_id(mesh_object_t *o, bool first) {
+	i32 id = 0;
+	for (i32 i = 0; !import_mesh_append && import_mesh_replaced_names != NULL && i < import_mesh_replaced_names->length; ++i) {
+		if (string_equals(import_mesh_replaced_names->buffer[i], o->base->name)) {
+			id = import_mesh_replaced_ids->buffer[i];
+			break;
+		}
+	}
+	if (id == 0 && first && !import_mesh_append) {
+		id = import_mesh_replaced_main;
+	}
+	for (i32 i = 0; id > 0 && i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *p = g_project->_->paint_objects->buffer[i];
+		if (p != o && p->paint_id == id) {
+			id = 0; // Already taken over by an earlier mesh
+		}
+	}
+	if (id > 0) {
+		project_set_object_id(o, id);
+	}
+	else {
+		project_assign_object_id(o);
+	}
+}
 
 static void import_mesh_free_textures() {
 	if (import_mesh_textures == NULL) {
@@ -57,11 +130,12 @@ void import_mesh_run(char *path, bool _clear_layers, bool replace_existing, bool
 		}
 	}
 
-	import_mesh_clear_layers = _clear_layers;
-	import_mesh_no_reset     = keep_camera;
-	import_mesh_append       = !replace_existing;
-	import_mesh_appended     = NULL;
-	g_context->layer_filter  = 0;
+	import_mesh_clear_layers       = _clear_layers;
+	import_mesh_no_reset           = keep_camera;
+	import_mesh_append             = !replace_existing;
+	import_mesh_appended           = NULL;
+	g_context->layer_filter_object = 0;
+	import_mesh_imported_reset();
 
 	if (path_has_ext(path, "obj")) {
 		import_obj_run(path, replace_existing);
@@ -92,6 +166,10 @@ void import_mesh_run(char *path, bool _clear_layers, bool replace_existing, bool
 		bool has_next = mesh->has_next;
 		while (has_next) {
 			raw_mesh_t *mesh = importer(path);
+			if (mesh == NULL) {
+				console_error(string("Failed to import '%s'", path));
+				break;
+			}
 			if (string_equals(mesh->name, "")) {
 				mesh->name = string_copy(path_base_name(path));
 			}
@@ -117,6 +195,7 @@ static mesh_object_t *import_mesh_make_root() {
 	md->name          = name;
 	mesh_object_t *mo = scene_add_mesh_object(md, g_context->paint_object->material, NULL);
 	mo->base->name    = name;
+	import_mesh_take_over_id(mo, false);
 	tab_stages_add_object(name);
 	return mo;
 }
@@ -140,6 +219,28 @@ void import_mesh_finish_import(void *_) {
 		mesh_data_delete(g_context->merged_object->data);
 		mesh_object_remove(g_context->merged_object);
 		g_context->merged_object = NULL;
+	}
+
+	// Udim tiles of the imported meshes: an import that replaced the meshes takes exactly them, an append adds them to the list
+	if (import_mesh_imported != NULL) {
+		any_array_t *mds = any_array_create(0);
+		for (i32 i = 0; i < import_mesh_imported->length; ++i) {
+			mesh_data_t *md = import_mesh_imported->buffer[i];
+			if (util_mesh_data_owner(md) >= 0 && array_index_of(mds, md) < 0) { // Still a paint object mesh
+				any_array_push(mds, md);
+			}
+		}
+		if (mds->length > 0) {
+			util_udim_import_meshes(mds, !import_mesh_append, import_mesh_clear_layers);
+		}
+		array_delete(mds);
+		import_mesh_imported_reset();
+		// A relayout merges the objects right away, before they are sorted and parented to the new root below
+		if (g_context->merged_object != NULL) {
+			mesh_data_delete(g_context->merged_object->data);
+			mesh_object_remove(g_context->merged_object);
+			g_context->merged_object = NULL;
+		}
 	}
 
 	context_select_paint_object(context_main_object());
@@ -211,6 +312,7 @@ void import_mesh_finish_import(void *_) {
 	}
 
 	import_mesh_append = false;
+	import_mesh_clear_replaced();
 }
 
 void _import_mesh_make_mesh_clear_layers(void *_) {
@@ -286,6 +388,9 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 	md->_->skin_blob   = mesh->blob;
 	md->_->skin_frame  = -1;
 	md->_->owns_arrays = true;
+	util_udim_take_raw(md, mesh);
+	import_mesh_imported_reset(); // Replaces every mesh
+	import_mesh_imported_push(md);
 
 	g_context->paint_object = context_main_object();
 
@@ -294,8 +399,10 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 		viewport_reset();
 	}
 
+	import_mesh_remember_replaced();
 	nodes_mesh_reset();
 	util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
+	meta_objects_reset();
 
 	char *handle = g_context->paint_object->data->_->handle;
 	if (!string_equals(handle, "SceneSphere") && !string_equals(handle, "ScenePlane")) {
@@ -312,6 +419,8 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 	    },
 	    1);
 	array_delete(old_paint_objects);
+	g_context->paint_object->paint_id = 0;
+	import_mesh_take_over_id(g_context->paint_object, true);
 
 	if (!import_mesh_keep_timeline) {
 		tab_timeline_reset();
@@ -356,6 +465,8 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 	md->_->skin_blob   = mesh->blob;
 	md->_->skin_frame  = -1;
 	md->_->owns_arrays = true;
+	util_udim_take_raw(md, mesh);
+	import_mesh_imported_push(md);
 
 	object_t      *parent = import_mesh_append ? NULL : g_context->paint_object->base;
 	mesh_object_t *object = scene_add_mesh_object(md, g_context->paint_object->material, parent);
@@ -368,6 +479,7 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 		raw->name          = string_copy(uname);
 	}
 
+	import_mesh_take_over_id(object, false);
 	any_array_push(g_project->_->paint_objects, object);
 	tab_stages_add_object(object->base->name);
 	if (import_mesh_append && import_mesh_appended == NULL) {

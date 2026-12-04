@@ -16,68 +16,44 @@ void import_obj_run(char *path, bool replace_existing) {
 	data_delete_blob(path);
 }
 
-void import_obj_parse(buffer_t *b, bool replace_existing) {
-	split_type_t i          = g_context->split_by;
-	bool         is_udim    = i == SPLIT_TYPE_UDIM;
-	i32          split_code = (i == SPLIT_TYPE_OBJECT || is_udim) ? 'o' : 'u'; // usemtl
-
-	if (is_udim) {
-		raw_mesh_t  *part      = obj_parse(b, split_code, 0, is_udim);
-		char        *name      = part->name;
-		u32_array_t *inda_full = part->inda;
-		bool         first     = true;
-		if (part->udims != NULL) {
-			for (i32 i = 0; i < part->udims->length; ++i) {
-				u32_array_t *a = part->udims->buffer[i];
-				if (a->length == 0) {
-					array_free(a);
-					free(a);
-					continue;
-				}
-				i32 u      = i % part->udims_u;
-				i32 v      = math_floor(i / (float)part->udims_u);
-				i32 id     = (1000 + v * 10 + u + 1);
-				part->name = string("%s.%s", name, i32_to_string(id));
-				part->inda = a;
-				if (first) {
-					first = false;
-					if (replace_existing) {
-						import_mesh_make_mesh(part);
-					}
-					else {
-						import_mesh_add_mesh(part);
-					}
-				}
-				else {
-					part->posa = i16_array_create_from_array(part->posa);
-					part->nora = i16_array_create_from_array(part->nora);
-					if (part->texa != NULL) {
-						part->texa = i16_array_create_from_array(part->texa);
-					}
-					import_mesh_add_mesh(part);
-				}
-			}
-			array_free(inda_full);
-			free(inda_full);
-			array_free(part->udims);
-			free(part->udims);
-			free(name);
-			free(part);
-		}
+// Udim tiles over the whole file, then uvs and welding as obj_parse does without keep_uvs
+static void import_obj_split_tiles(raw_mesh_t_array_t *parts) {
+	util_udim_scan_begin();
+	for (i32 i = 0; i < parts->length; ++i) {
+		f32_array_t *uva = parts->buffer[i]->uva;
+		util_udim_scan(uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0);
 	}
-	else {
+	bool tiles = util_udim_scan_end();
+	for (i32 i = 0; i < parts->length; ++i) {
+		raw_mesh_t  *p   = parts->buffer[i];
+		f32_array_t *uva = p->uva;
+		util_udim_split_raw(p, uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0, tiles);
+		array_delete(uva);
+		p->uva = NULL;
+		obj_weld(p);
+	}
+}
+
+void import_obj_parse(buffer_t *b, bool replace_existing) {
+	i32  split_code = g_context->split_by == SPLIT_TYPE_OBJECT ? 'o' : 'u'; // usemtl
+	bool keep_uvs   = g_context->udim_import != UDIM_IMPORT_OFF;            // Tiles are decided once every part is read
+
+	{
 		raw_mesh_t_array_t *parts     = any_array_create_from_raw((void *[]){}, 0);
 		raw_mesh_t_array_t *discarded = any_array_create_from_raw((void *[]){}, 0);
-		raw_mesh_t         *part      = obj_parse(b, split_code, 0, false);
+		raw_mesh_t         *part      = obj_parse(b, split_code, 0, keep_uvs);
 		any_array_push(parts, part);
 		while (part->has_next) {
-			part = obj_parse(b, split_code, part->pos, false);
+			part = obj_parse(b, split_code, part->pos, keep_uvs);
 			// This part does not contain faces (may contain lines only)
 			if (part->inda->length == 0) {
 				any_array_push(discarded, part);
 				continue;
 			}
 			any_array_push(parts, part);
+		}
+		if (keep_uvs) {
+			import_obj_split_tiles(parts);
 		}
 		if (g_context->split_by == SPLIT_TYPE_MATERIAL) {
 			i16_array_t *posa0;
@@ -88,6 +64,8 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 			i16_array_t *texa1;
 			u32_array_t *inda0;
 			u32_array_t *inda1;
+			i16_array_t *tilea0;
+			i16_array_t *tilea1;
 			// Merge to single object per material
 			for (i32 i = 0; i < parts->length; ++i) {
 				i32 j = i + 1;
@@ -103,6 +81,8 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 						texa1        = parts->buffer[j]->texa != NULL ? parts->buffer[j]->texa : NULL;
 						inda0        = parts->buffer[i]->inda;
 						inda1        = parts->buffer[j]->inda;
+						tilea0       = parts->buffer[i]->tilea;
+						tilea1       = parts->buffer[j]->tilea;
 						size_t voff0 = posa0->length / 4;
 						size_t voff1 = posa1->length / 4;
 						// Repack merged positions
@@ -150,6 +130,21 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 							memcpy(texa->buffer + texa0->length, texa1->buffer, texa1->length * sizeof(i16));
 						}
 
+						// Udim tiles, a part with none is in 1001
+						i16_array_t *tilea = NULL;
+						if (texa != NULL && (tilea0 != NULL || tilea1 != NULL)) {
+							i32 vc0 = texa0->length / 2;
+							tilea   = i16_array_create(vc0 + texa1->length / 2);
+							for (i32 k = 0; tilea0 != NULL && k < tilea0->length; ++k) {
+								tilea->buffer[k] = tilea0->buffer[k];
+							}
+							for (i32 k = 0; tilea1 != NULL && k < tilea1->length; ++k) {
+								tilea->buffer[k + vc0] = tilea1->buffer[k];
+							}
+						}
+						array_delete(tilea0);
+						array_delete(tilea1);
+
 						memcpy(inda->buffer, inda0->buffer, inda0->length * sizeof(u32));
 						for (size_t k = 0; k < inda1->length; ++k) {
 							inda->buffer[k + inda0->length] = inda1->buffer[k] + (u32)voff0;
@@ -184,6 +179,7 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 						parts->buffer[i]->posa      = posa;
 						parts->buffer[i]->nora      = nora;
 						parts->buffer[i]->texa      = texa;
+						parts->buffer[i]->tilea     = tilea;
 						parts->buffer[i]->inda      = inda;
 						parts->buffer[i]->scale_pos = scale_pos;
 						array_splice(parts, j, 1);
@@ -217,6 +213,8 @@ void import_obj_parse(buffer_t *b, bool replace_existing) {
 			}
 			array_free(d->inda);
 			free(d->inda);
+			array_delete(d->uva);
+			array_delete(d->tilea);
 			free(d->name);
 			free(d);
 		}

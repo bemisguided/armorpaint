@@ -101,6 +101,7 @@ void project_cleanup() {
 		}
 		util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
 	}
+	meta_objects_reset();
 
 	if (g_context->paint_object != NULL) {
 		util_mesh_delete_data_uncache(g_context->paint_object->data);
@@ -133,14 +134,27 @@ void project_new_resize_layers(void *_) {
 	layers_resize();
 }
 
+// Every id change of a paint object goes through here, object ids are part of the util_mesh_version key
+void project_set_object_id(mesh_object_t *o, i32 id) {
+	o->paint_id = id;
+	util_mesh_changed();
+}
+
+// Every new paint object gets a fresh id, ids are never reused within a project
+void project_assign_object_id(mesh_object_t *o) {
+	project_set_object_id(o, ++g_project->_->next_object_id);
+}
+
 void project_new(bool reset_layers) {
 	util_version_graph_bump(NULL); // New canvases, material ids start over
+	asset_selection_clear();
 	if (g_context->paint_object != NULL) {
 		project_cleanup();
 		g_project->_->filepath = "";
 	}
 	g_project->stages          = NULL;
 	g_project->_->translucency = false;
+	util_udim_set_tiles(NULL); // {1001}
 	project_scripts_trusted    = true;
 
 	if (g_project->_->layers->length == 0) {
@@ -149,7 +163,8 @@ void project_new(bool reset_layers) {
 	}
 
 	g_context->layer_preview_dirty = true;
-	g_context->layer_filter        = 0;
+	g_context->layer_filter_object = 0;
+	g_context->layer_filter_tile   = 0;
 	g_context->texture             = NULL;
 	g_project->mesh_assets         = any_array_create_from_raw((void *[]){}, 0);
 
@@ -185,6 +200,8 @@ void project_new(bool reset_layers) {
 	        g_context->paint_object,
 	    },
 	    1);
+	g_project->_->next_object_id = 0;
+	project_assign_object_id(g_context->paint_object);
 	g_context->paint_object = context_main_object();
 	context_select_paint_object(context_main_object());
 
@@ -236,8 +253,8 @@ void project_new(bool reset_layers) {
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 
 	if (reset_layers) {
-		bool res_changed = g_project->_->layers->buffer[0]->texpaint->width != config_get_texture_res_x() ||
-		                   g_project->_->layers->buffer[0]->texpaint->height != config_get_texture_res_y();
+		bool res_changed =
+		    g_project->_->layers->buffer[0]->texpaint->width != config_get_texture_res_x() || g_project->_->layers->buffer[0]->texpaint->height != config_get_texture_res_y();
 		while (g_project->_->layers->length > 0) {
 			slot_layer_unload(array_pop(g_project->_->layers));
 		}
@@ -563,6 +580,7 @@ void project_reimport_texture_load(char *path, asset_t *asset) {
 	array_splice(g_project->_->assets, i, 1);
 	import_texture_run(asset->file, true);
 	array_insert(g_project->_->assets, i, array_pop(g_project->_->assets));
+	g_project->_->assets->buffer[i]->meta = old_asset->meta;
 
 	if (g_context->texture == old_asset) {
 		g_context->texture = g_project->_->assets->buffer[i];
@@ -592,56 +610,6 @@ gpu_texture_t *project_get_image(asset_t *asset) {
 
 asset_t_array_t *project_get_assets() {
 	return g_project->_->assets;
-}
-
-string_array_t *project_get_used_atlases() {
-	if (g_project->atlas_objects == NULL) {
-		return NULL;
-	}
-
-	static i32_array_t    used = {0};
-	static string_array_t res  = {0};
-	used.length                = 0;
-	for (i32 i = 0; i < g_project->atlas_objects->length; ++i) {
-		i32 ao = g_project->atlas_objects->buffer[i];
-		if (i32_array_index_of(&used, ao) == -1) {
-			i32_array_push(&used, ao);
-		}
-	}
-	if (used.length > 1) {
-		res.length = 0;
-		for (i32 i = 0; i < used.length; ++i) {
-			string_array_push(&res, g_project->atlas_names->buffer[used.buffer[i]]);
-		}
-		return &res;
-	}
-	return NULL;
-}
-
-bool project_is_atlas_object(mesh_object_t *p) {
-	if (g_context->layer_filter <= g_project->_->paint_objects->length) {
-		return false;
-	}
-	char *atlas_name = project_get_used_atlases()->buffer[g_context->layer_filter - g_project->_->paint_objects->length - 1];
-	i32   atlas_i    = string_array_index_of(g_project->atlas_names, atlas_name);
-	return atlas_i == g_project->atlas_objects->buffer[array_index_of(g_project->_->paint_objects, p)];
-}
-
-mesh_object_t_array_t *project_get_atlas_objects(i32 object_mask) {
-	string_array_t *atlases = project_get_used_atlases();
-	i32             i       = object_mask - g_project->_->paint_objects->length - 1;
-	if (atlases == NULL || i >= atlases->length) {
-		return g_project->_->paint_objects;
-	}
-	char                  *atlas_name = atlases->buffer[i];
-	i32                    atlas_i    = string_array_index_of(g_project->atlas_names, atlas_name);
-	mesh_object_t_array_t *visibles   = any_array_create_from_raw((void *[]){}, 0);
-	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
-		if (g_project->atlas_objects->buffer[i] == atlas_i) {
-			any_array_push(visibles, g_project->_->paint_objects->buffer[i]);
-		}
-	}
-	return visibles;
 }
 
 bool project_packed_asset_exists(packed_asset_t_array_t *packed_assets, char *name) {

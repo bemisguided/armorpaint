@@ -1307,8 +1307,8 @@ static gpu_texture_t *tab_timeline_tex_from_buffer(buffer_t *buf, bool is_bgra) 
 }
 
 static gpu_texture_t *tab_timeline_sculpt_from_buffer(buffer_t *buf) {
-	i32            w      = config_get_texture_res_x();
-	i32            h      = config_get_texture_res_y();
+	i32            w      = config_get_tile_res_x(); // Sculpt textures are per vertex, not atlas sized
+	i32            h      = config_get_tile_res_y();
 	buffer_t      *pixels = lz4_decode(buf, w * h * 4 * 4);
 	gpu_texture_t *tmp    = gpu_create_texture_from_bytes_raw(pixels, w, h, GPU_TEXTURE_FORMAT_RGBA128);
 	array_free(pixels);

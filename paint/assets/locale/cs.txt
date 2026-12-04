@@ -18,16 +18,19 @@ Přidat animaci
 Přidat vzorek
 Přidat nový vzorek
 Přidat vybranou barvu do vzorků
+
 Vše
 Veškeré zpracování probíhá lokálně na zařízení
 Povolit převrácenou kameru
 Alfa
 Zahodit alfa
+
 Množství
 Úhel
 Odmítnout úhel
 Animace
 Anizotropie
+
 Připojit
 Použít
 Použít posunutí
@@ -42,8 +45,6 @@ Arktangens 2
 Arktangens
 Pole
 Asset
-Atlas
-Atlasy
 Atribut
 Automaticky
 Průměr
@@ -53,6 +54,7 @@ Zadní
 Zapékat
 Zapékat materiál...
 Zapékání textury
+
 Zapékat do textur
 
 
@@ -190,6 +192,8 @@ Cíl
 Detail
 Drsnost detailu
 Měřítko detailu
+
+
 Diagonála
 Rozdíl
 Rozšířit poloměr
@@ -223,6 +227,7 @@ Duplikovat vrstvu
 Duplikovat materiál
 Duplikovat vzorek
 Upravit
+
 Upravit obrázek
 Upravit uzly
 Upravit skript
@@ -234,6 +239,7 @@ Upravit v záložce skriptu
 Upravit v textovém editoru
 Emise
 Prázdný
+
 Koncový snímek
 Okolí
 Úhel okolí
@@ -448,6 +454,7 @@ Zrcadlit
 Smíchat
 Smíchat barvu
 Smíchat normálovou mapu
+
 Mobilní
 Režim
 Model
@@ -548,7 +555,7 @@ Pozastavit
 Pero
 Tužka
 Na objekt
-Na UDIM dlaždici
+
 Perspektiva
 Fáze
 Posun fáze
@@ -607,6 +614,7 @@ Znovu importovat síť
 Znovu importovat textury
 Relativní posun
 Odstranit
+
 Přejmenovat vrstvu
 Renderovací engine
 Přeorientováno
@@ -679,7 +687,6 @@ Nastavení
 Shader
 Tvar
 Sdílet odkaz na přehrávač
-Sdílené
 Zobrazit 2D pohled
 Zobrazit názvy assetů
 Zobrazit mřížku
@@ -697,6 +704,7 @@ Přihlašování...
 Sinus
 Velikost
 Slot
+
 Vyhladit
 Rozmazat
 Přichytit
@@ -733,6 +741,8 @@ Supersampling
 Vzorky
 Vzorky...
 Symetrie
+
+
 Tangenta
 Cíl
 Šablona
@@ -791,7 +801,6 @@ Důvěřovat skriptům projektu?
 Prolnutí
 Zkroutit
 Typ
-UDIM dlaždice
 Měřítko rozhraní
 UV
 UV ostrov
@@ -802,6 +811,7 @@ UV mapa
 Nelze zkontrolovat aktualizace.\nNavštivte prosím {url}.
 Kroky zpět
 Zpět {step}
+
 Rozbalit
 Rozbalit síť
 Rozbalování sítě
@@ -876,4 +886,55 @@ trojúhelníky
 typ
 bez názvu
 x
+
 {shortcut} a pohyb myší
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

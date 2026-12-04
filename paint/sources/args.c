@@ -496,7 +496,7 @@ void args_run_on_next_frame(void *_) {
 			iron_log(tr("Invalid texture type"));
 		}
 
-		g_context->layers_export = EXPORT_MODE_VISIBLE;
+		g_context->layers_export = export_texture_default_mode();
 
 		// Get export preset from args, falling back to generic
 		char     *file = string("export_presets/%s.json", args_export_textures_preset);

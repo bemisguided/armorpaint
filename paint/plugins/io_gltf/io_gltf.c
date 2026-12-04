@@ -1094,6 +1094,15 @@ static void gltf_node_world(const gltf_t *g, int idx, float *m) {
 static gltf_t *active_gltf      = NULL;
 static size_t  active_gltf_size = 0;
 static int     current_node     = 0;
+static bool    udim_tiles       = false; // Udim tiles for the loaded scene, decided over all of its meshes
+
+void util_udim_scan_begin();
+void util_udim_scan(float *uv, int corners);
+bool util_udim_scan_end();
+void util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
+bool util_udim_has_tiles(mesh_data_t *md);
+void util_udim_ensure(mesh_data_t *md);
+void util_udim_vertex_uv(mesh_data_t *md, int i, float *u, float *v);
 
 static bool gltf_node_has_mesh(const gltf_t *g, int idx) {
 	int mi = g->nodes[idx].mesh;
@@ -1108,6 +1117,74 @@ static bool gltf_node_has_mesh(const gltf_t *g, int idx) {
 		}
 	}
 	return false;
+}
+
+// Per corner uvs of the triangles of every primitive of a mesh (v up as the obj importer, glTF has v down), three corners per
+// triangle. NULL without uvs. The caller frees it.
+static float *io_gltf_corner_uvs(const gltf_t *g, const gltf_mesh_t *mesh, int *corners) {
+	size_t cap = 0;
+	for (int i = 0; i < mesh->prims_count; i++) {
+		const gltf_prim_t *p = &mesh->prims[i];
+		if (p->pos >= 0 && p->pos < g->accessors_count) {
+			cap += (p->indices >= 0 && p->indices < g->accessors_count) ? g->accessors[p->indices].count : g->accessors[p->pos].count;
+		}
+	}
+	*corners  = 0;
+	float *uv = NULL;
+	size_t c  = 0;
+	for (int i = 0; i < mesh->prims_count; i++) {
+		const gltf_prim_t *p = &mesh->prims[i];
+		if (p->pos < 0 || p->pos >= g->accessors_count || g->accessors[p->pos].count == 0 || p->tex < 0 || p->tex >= g->accessors_count) {
+			continue;
+		}
+		size_t vc = g->accessors[p->pos].count;
+		size_t ic = (p->indices >= 0 && p->indices < g->accessors_count) ? g->accessors[p->indices].count : vc;
+		if (g->accessors[p->tex].count < vc) {
+			continue;
+		}
+		float    *tex = (float *)calloc(vc * 2, sizeof(float));
+		uint32_t *ind = (uint32_t *)malloc(sizeof(uint32_t) * (ic > 0 ? ic : 1));
+		gltf_read_floats(g, p->tex, 0, vc, tex, 2);
+		if (p->indices >= 0 && p->indices < g->accessors_count) {
+			if (!gltf_read_indices(g, p->indices, ind, 0)) {
+				memset(ind, 0, ic * sizeof(uint32_t));
+			}
+		}
+		else {
+			for (size_t k = 0; k < ic; k++) {
+				ind[k] = (uint32_t)k;
+			}
+		}
+		if (uv == NULL) {
+			uv = (float *)malloc(sizeof(float) * (cap > 0 ? cap : 1) * 2);
+		}
+		for (size_t k = 0; k < ic / 3 * 3; k++, c++) {
+			uint32_t v   = ind[k] < vc ? ind[k] : 0;
+			uv[c * 2]     = tex[v * 2];
+			uv[c * 2 + 1] = 1.0f - tex[v * 2 + 1];
+		}
+		free(tex);
+		free(ind);
+	}
+	*corners = (int)c;
+	return uv;
+}
+
+// Udim tiles of the scene: any triangle of any mesh with uvs in a tile other than 1001
+static bool io_gltf_udim_decide(const gltf_t *g) {
+	util_udim_scan_begin();
+	for (int i = 0; i < g->nodes_count; i++) {
+		if (!gltf_node_has_mesh(g, i)) {
+			continue;
+		}
+		int    corners;
+		float *uv = io_gltf_corner_uvs(g, &g->meshes[g->nodes[i].mesh], &corners);
+		if (uv != NULL) {
+			util_udim_scan(uv, corners);
+			free(uv);
+		}
+	}
+	return util_udim_scan_end();
 }
 
 static void io_gltf_parse_mesh(raw_mesh_t *raw, const gltf_t *g, const gltf_mesh_t *mesh, const float *m) {
@@ -1166,6 +1243,30 @@ static void io_gltf_parse_mesh(raw_mesh_t *raw, const gltf_t *g, const gltf_mesh
 		}
 		voff += vc;
 		ioff += ic;
+	}
+
+	// Udim tiles are per triangle: every corner gets its own vertex so a position shared by triangles of two tiles can be in both
+	if (udim_tiles && texa32 != NULL) {
+		size_t corners = total_i / 3 * 3;
+		float *pos     = (float *)malloc(sizeof(float) * (corners > 0 ? corners : 1) * 3);
+		float *nor     = nora32 != NULL ? (float *)malloc(sizeof(float) * (corners > 0 ? corners : 1) * 3) : NULL;
+		float *tex     = (float *)malloc(sizeof(float) * (corners > 0 ? corners : 1) * 2);
+		for (size_t i = 0; i < corners; ++i) {
+			size_t k = inda[i] < total_v ? inda[i] : 0;
+			memcpy(pos + i * 3, posa32 + k * 3, sizeof(float) * 3);
+			if (nor != NULL) {
+				memcpy(nor + i * 3, nora32 + k * 3, sizeof(float) * 3);
+			}
+			memcpy(tex + i * 2, texa32 + k * 2, sizeof(float) * 2);
+			inda[i] = (uint32_t)i;
+		}
+		free(posa32);
+		free(nora32);
+		free(texa32);
+		posa32  = pos;
+		nora32  = nor;
+		texa32  = tex;
+		total_v = total_i = corners;
 	}
 
 	int   vc = (int)total_v, ic = (int)total_i;
@@ -1258,7 +1359,15 @@ static void io_gltf_parse_mesh(raw_mesh_t *raw, const gltf_t *g, const gltf_mesh
 	raw->nora                               = (i16_array_t *)malloc(sizeof(i16_array_t));
 	raw->nora->buffer                       = nora;
 	raw->nora->length = raw->nora->capacity = vc * 2;
-	if (texa32 != NULL) {
+	if (texa32 != NULL && udim_tiles) {
+		// Tile-local uvs and the tile of each vertex, in the convention of the obj importer
+		for (int i = 0; i < vc; i++) {
+			texa32[i * 2 + 1] = 1.0f - texa32[i * 2 + 1];
+		}
+		util_udim_split_raw(raw, texa32, vc, true);
+		free(texa32);
+	}
+	else if (texa32 != NULL) {
 		short *texa = (short *)malloc(sizeof(short) * (size_t)vc * 2);
 		for (int i = 0; i < vc * 2; i++) {
 			texa[i] = (short)(texa32[i] * 32767.0f);
@@ -1291,6 +1400,7 @@ void *io_gltf_parse(char *buf, size_t size, const char *path) {
 		}
 		active_gltf_size = size;
 		current_node     = 0;
+		udim_tiles       = io_gltf_udim_decide(active_gltf);
 	}
 	else if (active_gltf->has_bin && active_gltf->buffers_count > 0 && active_gltf->buffers[0].is_glb) {
 		active_gltf->buffers[0].data = (uint8_t *)buf + active_gltf->bin_offset;
@@ -1620,8 +1730,14 @@ void export_glb_run(char *path, any_array_t *paint_objects, any_array_t *texture
 			bin_push(&bin, &bin_len, &bin_cap, v, 12);
 		}
 		tex_off[oi] = (uint32_t)bin_len;
+		util_udim_ensure(mesh); // Udim uvs from the tile-local uvs, never the runtime tex
+		bool udim = util_udim_has_tiles(mesh);
 		for (int i = 0; i < vc; i++) {
 			float uv[2] = {texa->buffer[i * 2] * inv, texa->buffer[i * 2 + 1] * inv};
+			if (udim) {
+				util_udim_vertex_uv(mesh, i, &uv[0], &uv[1]);
+				uv[1] = 1.0f - uv[1];
+			}
 			bin_push(&bin, &bin_len, &bin_cap, uv, 8);
 		}
 		idx_off[oi] = (uint32_t)bin_len;

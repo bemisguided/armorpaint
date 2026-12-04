@@ -77,10 +77,25 @@ static mesh_data_t_array_t *import_arm_get_mesh_datas(project_t *project, string
 	return mesh_datas;
 }
 
+// Layer image into the layer being drawn, a saved atlas bigger than the atlas side limit lets the project open smaller
+static void import_arm_draw_layer_image(gpu_texture_t *image) {
+	i32 w = config_get_texture_res_x();
+	i32 h = config_get_texture_res_y();
+	if (image->width == w && image->height == h) {
+		draw_image(image, 0, 0);
+	}
+	else {
+		draw_scaled_image(image, 0, 0, w, h);
+	}
+}
+
 void import_arm_run_mesh(project_t *raw) {
-	g_project->_->paint_objects = any_array_create_from_raw((void *[]){}, 0);
+	g_project->_->paint_objects  = any_array_create_from_raw((void *[]){}, 0);
+	g_project->_->next_object_id = 0;
+	any_array_t *imported        = any_array_create(0);
 	for (i32 i = 0; i < raw->mesh_datas->length; ++i) {
-		mesh_data_t   *md     = mesh_data_create(raw->mesh_datas->buffer[i]);
+		mesh_data_t *md = mesh_data_create(raw->mesh_datas->buffer[i]);
+		any_array_push(imported, md);
 		mesh_object_t *object = NULL;
 		if (i == 0) {
 			mesh_object_set_data(g_context->paint_object, md);
@@ -93,17 +108,36 @@ void import_arm_run_mesh(project_t *raw) {
 		object->base->transform->scale = (vec4_t){1, 1, 1, 1.0};
 		transform_build_matrix(object->base->transform);
 		object->base->name = md->name;
+		project_assign_object_id(object);
 		any_array_push(g_project->_->paint_objects, object);
 		util_mesh_merge(NULL);
 		viewport_scale_to_bounds(2.0);
+	}
+	util_udim_import_meshes(imported, false, false); // Mesh only files have no tiles, the meshes go to 1001
+	array_delete(imported);
+	if (util_udim_active()) { // The layout moved the mesh uvs after the merges above
+		util_mesh_merge(NULL);
+		util_uv_uvmap_cached       = false;
+		util_uv_trianglemap_cached = false;
+		util_uv_seammap_cached     = false;
+		util_uv_dilatemap_cached   = false;
 	}
 	sys_notify_on_next_frame(&import_arm_run_mesh_on_next_frame, NULL);
 	history_reset();
 }
 
+// 0xdf map, i32 count, 0xdb string, i32 len, then the first key, 'v' of "version" when the file has one
+#define ARM_VERSION_OFFSET 10
+
 project_t *import_arm_decode_project(buffer_t *b) {
+	if (b == NULL || b->length <= ARM_VERSION_OFFSET) { // Missing or too short to be an arm file
+		return NULL;
+	}
 	if (!import_arm_has_version(b)) { // Mesh only
-		scene_t   *scene = armpack_decode(b);
+		scene_t *scene = armpack_decode(b);
+		if (scene == NULL) { // Damaged data
+			return NULL;
+		}
 		project_t *proj  = calloc(1, sizeof(project_t));
 		proj->mesh_datas = scene->mesh_datas;
 		return proj;
@@ -111,7 +145,7 @@ project_t *import_arm_decode_project(buffer_t *b) {
 	if (import_arm_is_old(b)) {
 		return import_arm_from_old(b);
 	}
-	return armpack_decode(b);
+	return project_format_decode(b);
 }
 
 static bool import_arm_is_selected(i32_array_t *selected, i32 i) {
@@ -477,7 +511,12 @@ static void import_arm_upload_layer_job(import_arm_layer_job_t *job, uint8_t *pi
 	gpu_texture_t *temp = gpu_create_texture_from_bytes_raw(&b, job->res, job->res, job->format);
 	draw_begin(job->target, false, 0);
 	draw_set_pipeline(job->is_sculpt ? pipes_copy128 : g_project->is_bgra ? pipes_copy_bgra : pipes_copy);
-	draw_image(temp, 0, 0);
+	if (job->is_sculpt) {
+		draw_image(temp, 0, 0);
+	}
+	else {
+		import_arm_draw_layer_image(temp);
+	}
 	draw_set_pipeline(NULL);
 	draw_end();
 	gpu_delete_texture(temp);
@@ -761,7 +800,11 @@ static i32_array_t *import_arm_import_referenced_assets(project_t *project, char
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
 		}
+		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, false);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
+		}
 		for (i32 j = 0; j < g_project->_->assets->length; ++j) {
 			if (string_equals(g_project->_->assets->buffer[j]->file, abs)) {
 				src_to_dest->buffer[i] = j;
@@ -863,7 +906,8 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 		}
 		ui_node_canvas_t *c = util_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
 		import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
-		g_context->material = slot_material_create(m0, c);
+		g_context->material       = slot_material_create(m0, c);
+		g_context->material->meta = project_format_load_meta(project, META_CATEGORY_MATERIAL, i);
 		if (project->material_datas != NULL && i < project->material_datas->length) {
 			material_data2_t *md              = project->material_datas->buffer[i];
 			g_context->material->paint_base   = md->paint_base;
@@ -908,6 +952,8 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 	mesh_data_t_array_t   *mesh_datas       = import_arm_get_mesh_datas(project, mesh_names);
 	i32_array_t           *src_to_dest_obj  = i32_array_create(mesh_datas->length);
 	mesh_object_t_array_t *appended_objects = any_array_create(mesh_datas->length);
+	project_format_load_append_tiles(project, (any_array_t *)mesh_datas);
+	any_array_t *imported = any_array_create(0); // Appended mesh datas, their tiles join the project list
 
 	i32            appended = 0;
 	bool           assigned = false;
@@ -922,6 +968,9 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 		mesh_data_t   *md     = mesh_datas->buffer[i];
 		mesh_object_t *object = scene_add_mesh_object(md, g_context->paint_object->material, NULL);
 		object->base->name    = mesh_names->buffer[i];
+		if (array_index_of(imported, md) < 0) {
+			any_array_push(imported, md);
+		}
 
 		if (project->mesh_transforms != NULL && i < project->mesh_transforms->length) {
 			transform_set_matrix(object->base->transform, import_arm_mesh_world_matrix(project, i));
@@ -931,6 +980,7 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 			transform_build_matrix(object->base->transform);
 		}
 
+		project_assign_object_id(object);
 		any_array_push(g_project->_->paint_objects, object);
 		src_to_dest_obj->buffer[i]  = g_project->_->paint_objects->length - 1;
 		appended_objects->buffer[i] = object;
@@ -955,8 +1005,11 @@ static void import_arm_run_mesh_append_from_project(project_t *project, char *pa
 	if (appended == 0) {
 		array_delete(src_to_dest_obj);
 		array_delete(appended_objects);
+		array_delete(imported);
 		return;
 	}
+	util_udim_import_meshes(imported, false, false);
+	array_delete(imported);
 
 	if (project->mesh_nodes != NULL && project->mesh_nodes_objects != NULL) {
 		ui_node_canvas_t_array_t *mesh_roots        = any_array_create(0);
@@ -1042,10 +1095,15 @@ void import_arm_run_mesh_append(char *path) {
 	bool      mapped;
 	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
+		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project = import_arm_decode_project(b);
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	import_arm_run_mesh_append_from_project(project, path, NULL, NULL);
 }
 
@@ -1126,28 +1184,44 @@ void import_arm_run_project(char *path) {
 	bool keep_script_trust       = import_arm_keep_script_trust;
 	bool was_trusted             = project_scripts_trusted;
 	import_arm_keep_script_trust = false;
+	project_format_reset_tile_layers(); // Set again when this file is an upstream name based udim project
 	ui_header_draw_progress(0.0);
 	bool      mapped;
 	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
 		console_error(string("Could not open file %s.", path));
+		ui_header_draw_progress(1.0);
+		return;
+	}
+	if (b->length <= ARM_VERSION_OFFSET) { // Too short to be an arm file
+		console_error(string("Unsupported project version in %s.", path));
+		import_arm_close_blob(path, b, mapped);
+		ui_header_draw_progress(1.0);
 		return;
 	}
 	project_t *project;
 	bool       import_as_mesh = false;
 	if (!import_arm_has_version(b)) {
-		import_as_mesh      = true;
-		scene_t *scene_raw  = armpack_decode(b);
-		project             = calloc(1, sizeof(project_t));
-		project->mesh_datas = scene_raw->mesh_datas;
+		import_as_mesh     = true;
+		scene_t *scene_raw = armpack_decode(b);
+		project            = NULL;
+		if (scene_raw != NULL) {
+			project             = calloc(1, sizeof(project_t));
+			project->mesh_datas = scene_raw->mesh_datas;
+		}
 	}
 	else if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
 	}
 	else {
-		project = armpack_decode(b);
+		project = project_format_decode(b);
 	}
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
+		console_error(import_as_mesh ? string("Could not read %s.", path) : string("Unsupported project version in %s.", path));
+		ui_header_draw_progress(1.0);
+		return;
+	}
 
 	if (project->version != NULL && project->layer_datas == NULL) {
 		// Import as material
@@ -1166,10 +1240,11 @@ void import_arm_run_project(char *path) {
 	}
 
 	g_context->layers_preview_dirty = true;
-	g_context->layer_filter         = 0;
+	g_context->layer_filter_object  = 0;
+	g_context->layer_filter_tile    = 0;
 	ui_header_draw_progress(0.1);
 
-	i32 progress_assets = project->assets->length + (project->sound_assets != NULL ? project->sound_assets->length : 0);
+	i32 progress_assets = (project->assets != NULL ? project->assets->length : 0) + (project->sound_assets != NULL ? project->sound_assets->length : 0);
 	i32 progress_loaded = 0;
 	u64 progress_bytes  = 1;
 	if (project->packed_assets != NULL) {
@@ -1217,10 +1292,9 @@ void import_arm_run_project(char *path) {
 	else {
 		import_arm_check_scripts(project, path, true);
 	}
-	layer_data_t *l0                     = g_project->layer_datas->buffer[0];
-	base_res                             = config_get_texture_res_pos(l0->res);
-	base_res_x                           = (f32)l0->res;
-	base_res_y                           = (f32)l0->res;
+	layer_data_t *l0 = g_project->layer_datas->buffer[0];
+	project_format_load_tiles(g_project, l0->res); // Sets base_res, base_res_x/y to the per tile resolution
+	util_udim_warn_clamped();
 	texture_bits_t bits_pos              = l0->bpp == 8 ? TEXTURE_BITS_BITS8 : TEXTURE_BITS_BITS16;
 	base_bits                            = bits_pos;
 	i32                  bytes_per_pixel = math_floor(l0->bpp / 8.0);
@@ -1302,7 +1376,11 @@ void import_arm_run_project(char *path) {
 			import_arm_make_pink(abs);
 		}
 		bool hdr_as_envmap = path_has_ext(abs, "hdr") && g_project->envmap != NULL && string_equals(g_project->envmap, path_normalize(abs));
+		i32  assets_before = g_project->_->assets->length;
 		import_texture_run(abs, hdr_as_envmap);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(g_project, META_CATEGORY_TEXTURE, i);
+		}
 		progress_loaded++;
 		ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
 	}
@@ -1319,7 +1397,7 @@ void import_arm_run_project(char *path) {
 			// Convert font path from relative to absolute
 			char *abs = data_is_abs(file) ? file : string("%s%s", base, file);
 			if (iron_file_exists(abs)) {
-				import_font_run(abs);
+				import_font_run_meta(abs, project_format_load_meta(g_project, META_CATEGORY_FONT, i));
 			}
 		}
 	}
@@ -1339,7 +1417,11 @@ void import_arm_run_project(char *path) {
 				import_arm_unpack_sound(g_project, abs, file, false);
 			}
 			if (iron_file_exists(abs) || (data_cached_sounds != NULL && any_map_get(data_cached_sounds, abs) != NULL)) {
+				i32 sounds_before = g_project->_->sounds->length;
 				import_sound_run(abs);
+				if (g_project->_->sounds->length > sounds_before) {
+					g_project->_->sounds->buffer[sounds_before]->meta = project_format_load_meta(g_project, META_CATEGORY_SOUND, i);
+				}
 			}
 			progress_loaded++;
 			ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
@@ -1367,6 +1449,9 @@ void import_arm_run_project(char *path) {
 		object->base->name    = mesh_names->buffer[i];
 		any_array_push(g_project->_->paint_objects, object);
 	}
+	project_format_load_object_ids(g_project);
+	project_format_load_mesh_tiles(g_project);
+	util_udim_apply_layout_loaded(); // Saved uvs are tile-local, the list and per tile resolution are set above
 
 	transform_set_matrix(g_context->paint_object->base->transform, mat4_from_f32_array(g_project->mesh_transforms->buffer[0], 0));
 	for (i32 i = 1; i < g_project->mesh_datas->length; ++i) {
@@ -1432,15 +1517,17 @@ void import_arm_run_project(char *path) {
 				if (ld->texpaint_sculpt != NULL) {
 					render_target_t *t = render_target_create();
 					t->name            = string("texpaint_sculpt%s", l->ext);
-					t->width           = ld->res;
-					t->height          = ld->res;
+					// Sculpt textures are per vertex at the per tile resolution, not atlas sized like the layer textures
+					i32 sculpt_res     = config_get_tile_res_x();
+					t->width           = sculpt_res;
+					t->height          = sculpt_res;
 					t->format          = "RGBA128";
 					l->texpaint_sculpt = render_path_create_render_target(t)->_image;
 
-					u32 ssz                 = (u32)ld->res * ld->res * 4 * 4;
+					u32 ssz                 = (u32)sculpt_res * sculpt_res * 4 * 4;
 					layer_jobs[job_count++] = (import_arm_layer_job_t){.compressed = ld->texpaint_sculpt,
 					                                                   .target     = l->texpaint_sculpt,
-					                                                   .res        = ld->res,
+					                                                   .res        = sculpt_res,
 					                                                   .size       = ssz,
 					                                                   .format     = GPU_TEXTURE_FORMAT_RGBA128,
 					                                                   .is_sculpt  = true};
@@ -1460,8 +1547,7 @@ void import_arm_run_project(char *path) {
 			if (i == 0 && l->mask_opacity < 1.0) {
 				g_project->_->translucency = true;
 			}
-			l->object_mask = ld->object_mask;
-			l->blending    = ld->blending;
+			l->blending = ld->blending;
 
 			l->paint_base         = ld->paint_base;
 			l->paint_opac         = ld->paint_opac;
@@ -1495,12 +1581,14 @@ void import_arm_run_project(char *path) {
 			g_project->_->layers->buffer[i]->parent = g_project->_->layers->buffer[ld->parent];
 		}
 	}
+	project_format_load_layer_metas(g_project);
+	project_format_load_tile_layers(g_project); // Upstream tile-local layers move into their atlas slot
 
 	// Layer
 	g_context->layer        = g_project->_->layers->buffer[0];
 	ui_view2d_hwnd->redraws = 2;
-	if (slot_layer_get_object_mask(g_context->layer) > 0 || g_context->layer_filter > 0) {
-		layers_set_object_mask();
+	if (layer_is_restricted(g_context->layer) || g_context->layer_filter_object > 0) {
+		layers_update_paint_set();
 	}
 	make_material_parse_mesh_material();
 
@@ -1522,6 +1610,7 @@ void import_arm_run_project(char *path) {
 		g_context->material->paint_height = md->paint_height;
 		g_context->material->paint_emis   = md->paint_emis;
 		g_context->material->paint_subs   = md->paint_subs;
+		g_context->material->meta         = project_format_load_meta(g_project, META_CATEGORY_MATERIAL, i);
 
 		any_array_push(g_project->_->materials, g_context->material);
 	}
@@ -1556,7 +1645,8 @@ void import_arm_run_project(char *path) {
 	for (i32 i = 0; i < g_project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *n = g_project->brush_nodes->buffer[i];
 		import_arm_init_nodes(n->nodes);
-		g_context->brush = slot_brush_create(n);
+		g_context->brush       = slot_brush_create(n);
+		g_context->brush->meta = project_format_load_meta(g_project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		make_material_parse_brush();
 		brush_output_node_parse_inputs();
@@ -1564,6 +1654,8 @@ void import_arm_run_project(char *path) {
 			util_render_make_brush_preview();
 		}
 	}
+	project_format_load_objects(g_project);
+	g_project->metas = NULL; // The entries point into the file blob
 
 	// Fill layers and path layers materials
 	for (i32 i = 0; i < g_project->layer_datas->length; ++i) {
@@ -1640,8 +1732,8 @@ void import_arm_run_project(char *path) {
 	if (g_context->merged_object == NULL) {
 		util_mesh_merge(NULL);
 	}
-	if (slot_layer_get_object_mask(g_context->layer) > 0 || g_context->layer_filter > 0) {
-		layers_set_object_mask();
+	if (layer_is_restricted(g_context->layer) || g_context->layer_filter_object > 0) {
+		layers_update_paint_set();
 	}
 	else {
 		context_select_paint_object(context_main_object());
@@ -1664,6 +1756,7 @@ void import_arm_run_material(char *path) {
 	bool      mapped;
 	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
+		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project;
@@ -1671,10 +1764,14 @@ void import_arm_run_material(char *path) {
 		project = import_arm_from_old(b);
 	}
 	else {
-		project = armpack_decode(b);
+		project = project_format_decode(b);
 	}
 	import_arm_close_blob(path, b, mapped);
 
+	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
+		console_error(string("Unsupported project version in %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
@@ -1685,10 +1782,15 @@ void import_arm_run_brush(char *path) {
 	bool      mapped;
 	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
+		console_error(string("Could not open file %s.", path));
 		return;
 	}
-	project_t *project = armpack_decode(b);
+	project_t *project = import_arm_is_old(b) ? import_arm_from_old(b) : project_format_decode(b); // Old layouts end before the fork fields
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Unknown version, a fork file of an earlier build, or damaged data
+		console_error(string("Unsupported project version in %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
@@ -1713,7 +1815,11 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
 		}
+		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, true);
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
+			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
+		}
 	}
 
 	slot_brush_t_array_t *imported = any_array_create_from_raw((void *[]){}, 0);
@@ -1721,7 +1827,8 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 	for (i32 i = 0; i < project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *c = util_clone_canvas(project->brush_nodes->buffer[i]);
 		import_arm_init_nodes(c->nodes);
-		g_context->brush = slot_brush_create(c);
+		g_context->brush       = slot_brush_create(c);
+		g_context->brush->meta = project_format_load_meta(project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
 		any_array_push(imported, g_context->brush);
 		make_material_parse_brush();
@@ -1737,10 +1844,15 @@ void import_arm_run_swatches(char *path, bool replace_existing) {
 	bool      mapped;
 	buffer_t *b = import_arm_open_blob(path, &mapped);
 	if (b == NULL) {
+		console_error(string("Could not open file %s.", path));
 		return;
 	}
 	project_t *project = armpack_decode(b);
 	import_arm_close_blob(path, b, mapped);
+	if (project == NULL) { // Damaged data
+		console_error(string("Could not read %s.", path));
+		return;
+	}
 	if (project->version == NULL) {
 		return;
 	}
@@ -1748,6 +1860,6 @@ void import_arm_run_swatches(char *path, bool replace_existing) {
 }
 
 bool import_arm_has_version(buffer_t *b) {
-	bool has_version = b->buffer[10] == 118; // 'v';
+	bool has_version = b->length > ARM_VERSION_OFFSET && b->buffer[ARM_VERSION_OFFSET] == 118; // 'v';
 	return has_version;
 }

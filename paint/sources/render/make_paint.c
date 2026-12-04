@@ -242,16 +242,19 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 	char *tex_nor_link  = accum ? "_texpaint_nor_ref" : "_texpaint_nor_undo";
 	char *tex_pack_link = accum ? "_texpaint_pack_ref" : "_texpaint_pack_undo";
 
-	char *tuv  = g_context->layer->uv_map == 1 ? "input.tex1" : "input.tex";
-	bool  udim = !is_atlas && util_mesh_udim_layer(g_context->layer);
-	if (is_atlas || udim) {
-		node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");
-		node_shader_write_vert(kong, string_tmp("float2 atlas_uv = %s * constants.atlas_transform.z + constants.atlas_transform.xy;", tuv));
-		tuv = "atlas_uv";
-	}
+	char *tuv = g_context->layer->uv_map == 1 ? "input.tex1" : "input.tex"; // Mesh uvs are in atlas space
 	node_shader_write_vert(kong, string_tmp("float2 tpos = float2(%s.x * 2.0 - 1.0, (1.0 - %s.y) * 2.0 - 1.0);", tuv, tuv));
 
 	node_shader_write_vert(kong, is_atlas ? "output.pos = float4(tpos, 0.5, 1.0);" : "output.pos = float4(tpos, 0.0, 1.0);");
+
+	// Texels on tiles the layer leaves out are not painted, the tile comes from the primary uv even on uv map 1.
+	// Previews, the material bake export and the Bake Texture node (bake_to_target) paint every tile.
+	if (!g_context->material_preview && !util_udim_paint_all_tiles && !bake_texture_node_baking && layer_tiles_tested(g_context->layer)) {
+		node_shader_add_out(kong, "float2 udim_uv");
+		node_shader_write_vert(kong, "output.udim_uv = input.tex;");
+		util_udim_write_slot(kong, "input.udim_uv");
+		layer_write_tile_discard(kong, g_context->layer);
+	}
 
 	if (g_context->tool == TOOL_TYPE_BLUR) {
 		node_shader_add_out(kong, "float2 blur_uv");
@@ -359,7 +362,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 
 	if (g_context->colorid_picked || face_fill || uv_island_fill) {
 		node_shader_add_out(kong, "float2 tex_coord_pick");
-		node_shader_write_vert(kong, udim ? "output.tex_coord_pick = atlas_uv;" : "output.tex_coord_pick = input.tex;");
+		node_shader_write_vert(kong, "output.tex_coord_pick = input.tex;");
 		if (g_context->colorid_picked) {
 			make_discard_color_id(kong, "tex_coord_pick");
 		}
@@ -381,19 +384,8 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 
 	make_texcoord_run(kong, is_atlas);
 
-	// Cpu baked maps keep every udim tile in its own atlas slot
-	bool atlas_uv = !is_atlas && util_mesh_udim_active();
-	if (atlas_uv) {
-		if (!udim) {
-			node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");
-			node_shader_write_vert(kong, "float2 atlas_uv = input.tex * constants.atlas_transform.z + constants.atlas_transform.xy;");
-		}
-		node_shader_add_out(kong, "float2 tex_coord_atlas");
-		node_shader_write_vert(kong, "output.tex_coord_atlas = atlas_uv;");
-		node_shader_write_attrib_frag(kong, "float2 tex_coord_atlas = input.tex_coord_atlas;");
-	}
-
 	bool atlas_opaque = false;
+
 	if (g_context->tool == TOOL_TYPE_CLONE || g_context->tool == TOOL_TYPE_BLUR) {
 		node_shader_add_texture(kong, "gbuffer2", NULL);
 		node_shader_add_constant(kong, "float2 gbuffer_size", "_gbuffer_size");
@@ -425,9 +417,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 		parser_material_triplanar          = uv_type == UV_TYPE_TRIPLANAR && !decal;
 		parser_material_sample_keep_aspect = decal;
 		parser_material_sample_uv_scale    = is_atlas ? "1.0" : "constants.brush_scale";
-		parser_material_atlas_uv           = atlas_uv;
 		shader_out_t *sout                 = parser_material_parse(g_context->material->canvas, con_paint, kong);
-		parser_material_atlas_uv           = false;
 		parser_material_parse_emission     = false;
 		parser_material_parse_subsurface   = false;
 		parser_material_parse_height       = false;
@@ -725,6 +715,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 	parser_material_finalize(con_paint);
 	parser_material_triplanar          = false;
 	parser_material_sample_keep_aspect = false;
+	parser_material_tex_coord_atlas    = NULL;
 
 	if (is_atlas) {
 		// UV-only override materials can be baked with a single UV quad; 3D-dependent ones use early-Z to avoid UV overdraw

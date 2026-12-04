@@ -8,6 +8,10 @@ i32 uniforms_ext_i32_link(object_t *object, shader_data_t *mat, char *link) {
 	else if (string_equals(link, "_sculpt_vertex_offset")) {
 		return sculpt_object_vertex_offset(object->ext);
 	}
+	else if (string_equals(link, "_object_pid")) {
+		bool mesh = object->ext != NULL && string_equals(object->ext_type, "mesh_object_t");
+		return mesh ? ((mesh_object_t *)object->ext)->paint_id : 0;
+	}
 	return INT_MAX;
 }
 
@@ -97,24 +101,13 @@ f32 uniforms_ext_f32_link(object_t *object, shader_data_t *mat, char *link) {
 		return val;
 	}
 	else if (string_equals(link, "_atlas_stride")) {
-		return util_mesh_udim_active() ? util_mesh_atlas_stride() : 1.0;
+		return util_udim_stride();
 	}
 	else if (string_equals(link, "_object_id")) {
 		return array_index_of(g_project->_->paint_objects, object->ext);
 	}
-	else if (string_equals(link, "_sculpt_mask_offset")) {
-		i32 om = slot_layer_get_object_mask(g_context->layer);
-		if (om <= 0 || om > g_project->_->paint_objects->length) {
-			return 0;
-		}
-		return sculpt_object_texel_offset(om - 1);
-	}
-	else if (string_equals(link, "_sculpt_mask_count")) {
-		i32 om = slot_layer_get_object_mask(g_context->layer);
-		if (om <= 0 || om > g_project->_->paint_objects->length) {
-			return config_get_texture_res_x() * config_get_texture_res_y();
-		}
-		return sculpt_object_texel_count(om - 1);
+	else if (string_equals(link, "_sculpt_coverage_on")) {
+		return layer_is_restricted(g_context->layer) ? 1.0 : 0.0;
 	}
 	else if (string_equals(link, "_sculpt_cloth_drag")) {
 		return sculpt_get_cloth_drag();
@@ -219,17 +212,6 @@ vec4_t uniforms_ext_vec3_link(object_t *object, shader_data_t *mat, char *link) 
 		g_context->prev_paint_vec_x = g_context->last_paint_vec_x;
 		g_context->prev_paint_vec_y = g_context->last_paint_vec_y;
 		return v;
-	}
-	else if (string_equals(link, "_atlas_transform")) {
-		if (!util_mesh_udim_active() || render_path_raytrace_override_pass) {
-			return (vec4_t){0.0, 0.0, 1.0, 1.0};
-		}
-		i32 stride = util_mesh_atlas_stride();
-		i32 slot   = util_mesh_atlas_slot(object);
-		if (slot < 0) {
-			return (vec4_t){0.0, 0.0, 1.0, 1.0};
-		}
-		return (vec4_t){(slot % stride) / (f32)stride, (slot / stride) / (f32)stride, 1.0 / stride, 1.0};
 	}
 	else if (string_equals(link, "_decal_layer_loc")) {
 		v = (vec4_t){g_context->layer->decal_mat.m30, g_context->layer->decal_mat.m31, g_context->layer->decal_mat.m32, 1.0};
@@ -430,6 +412,11 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 	else if (string_equals(link, "_sculpt_adj1")) {
 		return sculpt_get_adj_texture(1);
 	}
+	else if (string_equals(link, "_sculpt_coverage")) {
+		// Not read for an unrestricted layer, a missing texture leaves every texel uncovered
+		gpu_texture_t *image = layer_is_restricted(g_context->layer) ? sculpt_get_coverage_texture() : NULL;
+		return image != NULL ? image : ((render_target_t *)any_map_get(render_path_render_targets, "empty_black"))->_image;
+	}
 	else if (string_equals(link, "_texviewport")) {
 		gpu_texture_t *image = g_context->viewport_texture;
 		return image != NULL ? image : ((render_target_t *)any_map_get(render_path_render_targets, "empty_black"))->_image;
@@ -544,6 +531,9 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 			image               = rt->_image;
 		}
 		return image;
+	}
+	if (starts_with(link, "_texslot_")) {
+		return texture_slot_resolve(parse_int(link + 9));
 	}
 	if (starts_with(link, "_texbake_")) {
 		char *id = link + 9;

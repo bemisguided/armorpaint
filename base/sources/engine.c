@@ -1192,6 +1192,10 @@ void mesh_data_ensure_chunks(mesh_data_t *raw) {
 void mesh_data_delete(mesh_data_t *raw) {
 	gpu_delete_buffer(raw->_->vertex_buffer);
 	gpu_delete_buffer(raw->_->index_buffer);
+	array_delete(raw->_->udim_tex); // Always owned, also for armpack meshes
+	array_delete(raw->_->udim_tile);
+	raw->_->udim_tex  = NULL;
+	raw->_->udim_tile = NULL;
 	free(raw->_->chunk_bounds);
 	raw->_->chunk_bounds = NULL;
 	raw->_->chunk_count  = 0;

@@ -302,7 +302,7 @@ void ui_menubar_draw_category_items() {
 		if (ui_menu_sub_button(tr("Export"))) {
 			ui_menu_sub_begin(4);
 			if (ui_menu_button(tr("Textures..."), any_map_get(g_keymap, "file_export_textures_as"), ICON_IMAGE)) {
-				g_context->layers_export = EXPORT_MODE_VISIBLE;
+				g_context->layers_export = export_texture_default_mode();
 				box_export_tab           = 0;
 				box_export_show_textures();
 			}
@@ -362,7 +362,7 @@ void ui_menubar_draw_category_items() {
 		ui_menu_separator();
 
 		// History steps
-		i32  history_max     = g_config->undo_steps + 1;
+		i32  history_max     = history_steps->length > g_config->undo_steps + 1 ? history_steps->length : g_config->undo_steps + 1; // Groups hold several steps
 		i32  history_active  = history_steps->length - 1 - history_redos;
 		i32  history_index   = history_active;
 		bool history_changed = false;
@@ -378,14 +378,16 @@ void ui_menubar_draw_category_items() {
 			history_changed |= ui_item_changed();
 		}
 		if (history_changed) {
-			i32 diff = history_index - history_active;
-			while (diff > 0) {
-				diff--;
-				history_redo();
+			// One undo or redo can move over several entries (steps done together), so walk until the clicked entry is reached
+			if (history_index > history_active) {
+				while (history_redos > 0 && history_steps->length - 1 - history_redos < history_index) {
+					history_redo();
+				}
 			}
-			while (diff < 0) {
-				diff++;
-				history_undo();
+			else {
+				while (history_undos > 0 && history_steps->length - 1 - history_redos > history_index) {
+					history_undo();
+				}
 			}
 			ui_menu_keep_open = true;
 		}

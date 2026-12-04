@@ -266,15 +266,7 @@ static void tab_meshes_collect_children(mesh_object_t_array_t *objects, mesh_obj
 	}
 }
 
-static i32 tab_meshes_remapped_mask(mesh_object_t **old_order, i32 length, i32 mask) {
-	if (mask < 1 || mask > length) {
-		return mask;
-	}
-	i32 index = array_index_of(g_project->_->paint_objects, old_order[mask - 1]);
-	return index >= 0 ? index + 1 : mask;
-}
-
-static void tab_meshes_sort_hierarchy_from(mesh_object_t **old_order) {
+static void tab_meshes_sort_hierarchy_objects() {
 	mesh_object_t_array_t *objects = g_project->_->paint_objects;
 	i32                    length  = objects->length;
 	mesh_object_t        **sorted  = calloc(length, sizeof(mesh_object_t *));
@@ -297,26 +289,7 @@ static void tab_meshes_sort_hierarchy_from(mesh_object_t **old_order) {
 
 	memcpy(objects->buffer, sorted, length * sizeof(mesh_object_t *));
 	free(sorted);
-
-	bool changed = false;
-	for (i32 i = 0; i < length; ++i) {
-		if (old_order[i] != objects->buffer[i]) {
-			changed = true;
-			break;
-		}
-	}
-	sculpt_sync_objects();
-	if (!changed) {
-		return;
-	}
-
-	if (g_project->_->layers != NULL) {
-		for (i32 i = 0; i < g_project->_->layers->length; ++i) {
-			slot_layer_t *l = g_project->_->layers->buffer[i];
-			l->object_mask  = tab_meshes_remapped_mask(old_order, length, l->object_mask);
-		}
-	}
-	g_context->layer_filter = tab_meshes_remapped_mask(old_order, length, g_context->layer_filter);
+	sculpt_sync_objects(); // Layer coverage is by persistent id, the order does not matter
 }
 
 void tab_meshes_sort_hierarchy() {
@@ -325,10 +298,7 @@ void tab_meshes_sort_hierarchy() {
 		sculpt_sync_objects();
 		return;
 	}
-	mesh_object_t **old_order = malloc(objects->length * sizeof(mesh_object_t *));
-	memcpy(old_order, objects->buffer, objects->length * sizeof(mesh_object_t *));
-	tab_meshes_sort_hierarchy_from(old_order);
-	free(old_order);
+	tab_meshes_sort_hierarchy_objects();
 }
 
 static int tab_meshes_sort_by_name_compare(const void *pa, const void *pb) {
@@ -342,12 +312,9 @@ void tab_meshes_sort_by_name() {
 	if (objects == NULL || objects->length < 2) {
 		return;
 	}
-	mesh_object_t **old_order = malloc(objects->length * sizeof(mesh_object_t *));
-	memcpy(old_order, objects->buffer, objects->length * sizeof(mesh_object_t *));
 	// Siblings keep the sorted order when regrouped under parents
 	array_sort((any_array_t *)objects, &tab_meshes_sort_by_name_compare);
-	tab_meshes_sort_hierarchy_from(old_order);
-	free(old_order);
+	tab_meshes_sort_hierarchy_objects();
 	tab_timeline_sync();
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -368,14 +335,11 @@ void tab_meshes_accept_mesh_drop(mesh_object_t *mesh) {
 	if (dest == pos || dest == pos + 1) {
 		return;
 	}
-	mesh_object_t_array_t *objects   = g_project->_->paint_objects;
-	mesh_object_t        **old_order = malloc(objects->length * sizeof(mesh_object_t *));
-	memcpy(old_order, objects->buffer, objects->length * sizeof(mesh_object_t *));
+	mesh_object_t_array_t *objects = g_project->_->paint_objects;
 	array_remove(objects, mesh);
 	i32 new_pos = dest > pos ? dest - 1 : dest;
 	array_insert(objects, new_pos, mesh);
-	tab_meshes_sort_hierarchy_from(old_order);
-	free(old_order);
+	tab_meshes_sort_hierarchy_objects();
 	tab_timeline_sync();
 }
 
@@ -418,6 +382,7 @@ void tab_meshes_set_override_data(mesh_object_t *o, i32 mat_index, shader_data_t
 	if (old != o->material) {
 		tab_meshes_delete_override_material(old);
 	}
+	util_mesh_changed(); // Objects with an override are not painted
 }
 
 void tab_meshes_set_override(mesh_object_t *o, i32 mat_index) {
@@ -425,6 +390,7 @@ void tab_meshes_set_override(mesh_object_t *o, i32 mat_index) {
 }
 
 void tab_meshes_reset_overrides() {
+	util_mesh_changed();
 	shader_data_t *def = g_project->_->materials->buffer[0]->data;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *o   = g_project->_->paint_objects->buffer[i];
@@ -606,6 +572,7 @@ static mesh_object_t *tab_meshes_select_after_delete() {
 }
 
 void tab_meshes_draw_context_menu_delete_next_frame(mesh_object_t *o) {
+	i32 paint_id = o->paint_id;
 	util_mesh_remove_merged();
 	i32 pending = tab_meshes_pending_data != NULL ? array_index_of(tab_meshes_pending_data, o->data) : -1;
 	if (pending >= 0) {
@@ -616,6 +583,12 @@ void tab_meshes_draw_context_menu_delete_next_frame(mesh_object_t *o) {
 	tab_stages_prune();
 	g_context->paint_object = tab_meshes_select_after_delete();
 	util_mesh_merge(NULL);
+	// Layers keep the deleted id, those left with no live object cover nothing
+	if (g_context->layer_filter_object == paint_id) {
+		tab_layers_apply_filter(0);
+	}
+	layers_update_paint_set();
+	make_material_parse_mesh_material();
 	g_context->ddirty = 2;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -659,6 +632,7 @@ void tab_meshes_draw_context_menu_delete(mesh_object_t *o) {
 	}
 
 	array_remove(g_project->_->paint_objects, o);
+	meta_object_set(o, NULL);
 	tab_timeline_on_mesh_deleted(mesh_name);
 	nodes_mesh_remove(o);
 
@@ -1268,10 +1242,15 @@ mesh_object_t *tab_meshes_append_data(mesh_data_t *md) {
 	mo->base->name = string_copy(_import_mesh_unique_name(md->name));
 
 	mo->base->transform->has_dim = true; // Keeps the default 2 unit bounds, never measured
+	project_assign_object_id(mo);
 	any_array_push(g_project->_->paint_objects, mo);
 	tab_stages_add_object(mo->base->name);
 	g_context->paint_object = mo;
 	sculpt_sync_objects();
+	any_array_t *added = any_array_create(0);
+	any_array_push(added, md);
+	util_udim_import_meshes(added, false, false); // New shapes have 0..1 uvs, in a udim project they go to tile 1001
+	array_delete(added);
 	util_mesh_merge(NULL);
 	return mo;
 }
@@ -1450,6 +1429,30 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 
 	make_material_parse_mesh_material();
 	g_context->ddirty = _ddirty > 0 ? _ddirty : 0;
+}
+
+// Tile ids the object has vertices on, ascending
+static i32_array_t *tab_meshes_object_tiles(mesh_object_t *o) {
+	i32_array_t *tiles = i32_array_create(0);
+	util_udim_ensure(o->data);
+	if (!util_udim_has_tiles(o->data)) {
+		i32_array_push(tiles, 1001);
+		return tiles;
+	}
+	bool *seen = calloc(util_udim_count(), sizeof(bool));
+	for (i32 i = 0; i < (i32)o->data->_->udim_tile->length; ++i) {
+		i32 slot = util_udim_slot(o->data->_->udim_tile->buffer[i] + 1001);
+		if (slot >= 0) {
+			seen[slot] = true;
+		}
+	}
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		if (seen[i]) {
+			i32_array_push(tiles, util_udim_tile(i));
+		}
+	}
+	free(seen);
+	return tiles;
 }
 
 static char *tab_meshes_mesh_info(mesh_object_t *o, i32 i) {
@@ -1713,11 +1716,146 @@ void tab_meshes_reveal_slot(mesh_object_t *o) {
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
 
+// Paint objects per project tile slot and whether the tile is in use at all, refreshed when the meshes or the tile list change
+static i32          tab_meshes_tiles_version = -1;
+static i32          tab_meshes_tiles_key     = 0;
+static i32_array_t *tab_meshes_tiles_objects = NULL;
+static i32_array_t *tab_meshes_tiles_used    = NULL;
+
+static i32 tab_meshes_tiles_key_get() {
+	i32 key = g_project->_->paint_objects->length;
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		key = key * 31 + util_udim_tile(i);
+	}
+	return key;
+}
+
+static void tab_meshes_tiles_refresh() {
+	i32 key = tab_meshes_tiles_key_get();
+	if (tab_meshes_tiles_objects != NULL && tab_meshes_tiles_version == util_mesh_version && tab_meshes_tiles_key == key) {
+		return;
+	}
+	tab_meshes_tiles_version = util_mesh_version;
+	tab_meshes_tiles_key     = key;
+	array_delete(tab_meshes_tiles_objects);
+	array_delete(tab_meshes_tiles_used);
+	tab_meshes_tiles_objects = i32_array_create(util_udim_count());
+	tab_meshes_tiles_used    = i32_array_create(util_udim_count());
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		tab_meshes_tiles_objects->buffer[i] = 0;
+		tab_meshes_tiles_used->buffer[i]    = 0;
+	}
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		i32_array_t *tiles = tab_meshes_object_tiles(g_project->_->paint_objects->buffer[i]);
+		for (i32 j = 0; j < tiles->length; ++j) {
+			i32 slot = util_udim_slot(tiles->buffer[j]);
+			if (slot >= 0) {
+				tab_meshes_tiles_objects->buffer[slot]++;
+			}
+		}
+		array_delete(tiles);
+	}
+	// Tiles no paint object uses may still be held by meshes of mesh nodes
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		tab_meshes_tiles_used->buffer[i] = tab_meshes_tiles_objects->buffer[i] > 0 || util_udim_tile_used(util_udim_tile(i)) ? 1 : 0;
+	}
+}
+
+// Whether a mesh has vertices on the tile, cached
+bool tab_meshes_tile_used(i32 tile) {
+	tab_meshes_tiles_refresh();
+	i32 slot = util_udim_slot(tile);
+	return slot < 0 || tab_meshes_tiles_used->buffer[slot] != 0;
+}
+
+static i32 tab_meshes_tile_remove_id = 0;
+
+static void tab_meshes_tile_remove_next_frame(void *_) {
+	util_udim_tile_remove(tab_meshes_tile_remove_id);
+	tab_meshes_tiles_version = -1;
+	ui_dock_redraw(TAB_AREA_SIDEBAR0);
+}
+
+static void tab_meshes_tile_remove_box_draw() {
+	any_map_t *vars = any_map_create();
+	any_map_set(vars, "id", string_tmp("%d", tab_meshes_tile_remove_id));
+	ui_text(vtr("Remove tile {id}? Its pixels are deleted and undo history is cleared.", vars), UI_ALIGN_LEFT, 0x00000000);
+	map_free(vars);
+	ui_row2();
+	if (ui_icon_button(tr("Cancel"), ICON_CLOSE, UI_ALIGN_CENTER)) {
+		ui_box_hide();
+	}
+	// Return confirms like the other boxes (Append, Import, New project), Escape and a click outside cancel
+	if (ui_icon_button(tr("Remove"), ICON_CHECK, UI_ALIGN_CENTER) || g_ui->is_return_down) {
+		ui_box_hide();
+		sys_notify_on_next_frame(&tab_meshes_tile_remove_next_frame, NULL);
+	}
+}
+
+// Objects or Tiles view, the toggle only shows with more than one tile, kept for the session
+static i32 tab_meshes_view = 0;
+#define TAB_MESHES_VIEW_OBJECTS 0
+#define TAB_MESHES_VIEW_TILES   1
+
+// Project tiles with the paint objects using each, the per tile resolution and Remove for tiles no mesh uses.
+// Clicking a row filters the layers to the tile, clicking the filtered row again clears the filter.
+static void tab_meshes_draw_tiles() {
+	tab_meshes_tiles_refresh();
+	for (i32 i = 0; i < util_udim_count(); ++i) {
+		i32  tile     = util_udim_tile(i);
+		bool filtered = g_context->layer_filter_tile == tile;
+		if (filtered) {
+			ui_fill(0, 1, g_ui->_w / (float)UI_SCALE() - 2, UI_ELEMENT_H() / (float)UI_SCALE(), g_theme->HIGHLIGHT_COL);
+		}
+		f32_array_t *row = f32_array_create_from_raw_tmp(
+		    (f32[]){
+		        0.2,
+		        0.25,
+		        0.3,
+		        0.25,
+		    },
+		    4);
+		ui_row(row);
+		g_ui->is_hovered = false; // ui_text leaves it unchanged for rows out of view
+		bool clicked     = ui_text(string_tmp("%d", tile), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
+		bool hovered     = g_ui->is_hovered;
+		g_ui->is_hovered = false;
+		clicked |= ui_text(string_tmp("%d %s", tab_meshes_tiles_objects->buffer[i], tr("objects")), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
+		hovered |= g_ui->is_hovered;
+		g_ui->is_hovered = false;
+		clicked |= ui_text(string_tmp("%d x %d", util_udim_tile_res_x(), util_udim_tile_res_y()), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
+		hovered |= g_ui->is_hovered;
+		if (tab_meshes_tiles_used->buffer[i] == 0 && util_udim_count() > 1) {
+			if (ui_button(tr("Remove"), UI_ALIGN_CENTER, "")) {
+				tab_meshes_tile_remove_id = tile;
+				ui_box_show_custom(&tab_meshes_tile_remove_box_draw, 640, 160, NULL, true, tr("Remove tile"));
+			}
+		}
+		else {
+			ui_end_element();
+		}
+		if (hovered) {
+			ui_tooltip(tr("Show only the layers that cover this tile"));
+		}
+		if (clicked) {
+			tab_layers_apply_tile_filter(filtered ? 0 : tile);
+			ui_dock_redraw(-1); // The layers tab may be docked anywhere
+		}
+	}
+}
+
 void tab_meshes_draw(i32 *htab) {
 	if (ui_tab(htab, tr("Meshes"), false, -1, false) && g_ui->_window_h > ui_statusbar_default_h * UI_SCALE()) {
 
+		// Back to the objects when the project has one tile again
+		bool tiles_view = util_udim_count() > 1;
+		if (!tiles_view) {
+			tab_meshes_view = TAB_MESHES_VIEW_OBJECTS;
+		}
+		bool objects = tab_meshes_view == TAB_MESHES_VIEW_OBJECTS;
+
 		bool in_window = ui_input_in_rect(g_ui->_window_x, g_ui->_window_y, g_ui->_window_w, g_ui->_window_h);
-		if (in_window && g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
+		if (objects && in_window && g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
 			tab_meshes_search_show  = true;
 			tab_meshes_search_focus = true;
 			g_ui->is_key_pressed    = false;
@@ -1747,7 +1885,22 @@ void tab_meshes_draw(i32 *htab) {
 			ui_menu_draw(&tab_meshes_draw_edit, -1, -1);
 		}
 
-		if (tab_meshes_search_show) {
+		if (tiles_view) {
+			string_array_t *views = any_array_create_from_raw_tmp(
+			    (void *[]){
+			        tr("Objects"),
+			        tr("Tiles"),
+			    },
+			    2);
+			i32 view = tab_meshes_view;
+			ui_inline_radio(&view, views, UI_ALIGN_LEFT);
+			if (ui_item_changed() && (view == TAB_MESHES_VIEW_OBJECTS || view == TAB_MESHES_VIEW_TILES)) {
+				tab_meshes_view = view;
+				objects         = view == TAB_MESHES_VIEW_OBJECTS;
+			}
+		}
+
+		if (objects && tab_meshes_search_show) { // The search only filters objects
 			bool search_selected = g_ui->text_selected_id == ui_widget_id(&tab_meshes_search, UI_ID_TEXT);
 			ui_text_input(&tab_meshes_search, tr("Search"), UI_ALIGN_LEFT, true, true);
 			if (g_ui->is_hovered) {
@@ -1768,9 +1921,16 @@ void tab_meshes_draw(i32 *htab) {
 		ui_end_sticky();
 		g_ui->_y += 2;
 
-		tab_meshes_highlight_odd_lines();
-
 		tab_meshes_material_drop_index = -1;
+
+		if (!objects) {
+			tab_meshes_reveal_pending = NULL; // Revealing a mesh scrolls the objects view only
+			tab_meshes_draw_tiles();
+			ui_node_params_draw(CANVAS_TYPE_MESH, &g_config->mesh_params);
+			return;
+		}
+
+		tab_meshes_highlight_odd_lines();
 
 		tab_meshes_validate_selected();
 		if (in_window && !g_ui->is_typing && g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_A) {

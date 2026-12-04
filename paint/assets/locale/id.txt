@@ -18,16 +18,19 @@ Tambah Animasi
 Tambah Contoh Warna
 Tambah contoh warna baru
 Tambah warna yang dipilih ke contoh warna
+
 Semua
 Semua pemrosesan dilakukan secara lokal di perangkat
 Izinkan Kamera Terbalik
 Alfa
 Buang Alfa
+
 Jumlah
 Sudut
 Tolak Sudut
 Animasi
 Anisotropi
+
 Tambahkan
 Terapkan
 Terapkan Perpindahan
@@ -42,8 +45,6 @@ Arktangen2
 Arkutangen
 Array
 Aset
-Atlas
-Atlas
 Atribut
 Otomatis
 Rata-rata
@@ -53,6 +54,7 @@ Belakang
 Bake
 Bake Material...
 Bake Tekstur
+
 Bake ke Tekstur
 
 
@@ -190,6 +192,8 @@ Tujuan
 Detail
 Kekasaran Detail
 Skala Detail
+
+
 Diagonal
 Perbedaan
 Perluas Radius
@@ -223,6 +227,7 @@ Duplikat Lapisan
 Duplikat Material
 Duplikat Contoh Warna
 Sunting
+
 Sunting Gambar
 Sunting Node
 Sunting Skrip
@@ -234,6 +239,7 @@ Sunting di Tab Skrip
 Sunting di Editor Teks
 Emisi
 Kosong
+
 Bingkai Akhir
 Lingkungan
 Sudut Lingkungan
@@ -448,6 +454,7 @@ Cermin
 Campur
 Campur Warna
 Campur Peta Normal
+
 Seluler
 Mode
 Model
@@ -548,7 +555,7 @@ Jeda
 Pena
 Pensil
 Per Objek
-Per Tile UDIM
+
 Perspektif
 Fase
 Ofset Fase
@@ -607,6 +614,7 @@ Impor Ulang Mesh
 Impor Ulang Tekstur
 Offset Relatif
 Hapus
+
 Ganti Nama Lapisan
 Renderer
 Diorientasi Ulang
@@ -679,7 +687,6 @@ Pengaturan
 Shader
 Bentuk
 Bagikan Tautan Pemutar
-Berbagi
 Tampilkan Tampilan 2D
 Tampilkan Nama Aset
 Tampilkan Grid
@@ -697,6 +704,7 @@ Sedang masuk...
 Sinus
 Ukuran
 Slot
+
 Haluskan
 Oleskan
 Snap
@@ -733,6 +741,8 @@ Super Sampel
 Contoh Warna
 Contoh Warna...
 Simetri
+
+
 Tangen
 Target
 Templat
@@ -791,7 +801,6 @@ Percayai skrip proyek?
 Tween
 Puntir
 Jenis
-Tile UDIM
 Skala UI
 UV
 Pulau UV
@@ -802,6 +811,7 @@ Peta UV
 Tidak dapat memeriksa pembaruan.\nSilakan kunjungi {url}.
 Langkah Batal
 Batal {step}
+
 Buka Lipatan
 Buka Lipatan Mesh
 Membuka lipatan mesh
@@ -876,4 +886,55 @@ segitiga
 jenis
 tanpa judul
 x
+
 {shortcut} dan gerakkan mouse
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

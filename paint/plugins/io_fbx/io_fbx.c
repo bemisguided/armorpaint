@@ -9,12 +9,15 @@
 #include <string.h>
 
 #define MAT_SPLIT_MAX  64
-#define MAX_UDIM_TILES 100
 #define MAX_UV_SETS    4
 #define FBX_KTIME_SEC  46186158000.0
 #define FBX_DEG2RAD    0.017453292519943295769
 
 extern int plugins_split_by;
+void       util_udim_scan_begin();
+void       util_udim_scan(float *uv, int corners);
+bool       util_udim_scan_end();
+void       util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
 buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
 raw_mesh_t *util_skin_raw_mesh(buffer_t *blob);
@@ -2028,6 +2031,7 @@ static fbx_scene_t *fbx_load(const uint8_t *buf, size_t size, bool need_skin) {
 static fbx_scene_t *active_scene      = NULL;
 static size_t       active_scene_size = 0;
 static bool         active_skinned = false, active_tex1 = false;
+static bool         udim_tiles = false; // Udim tiles for the loaded scene, decided over all of its meshes
 static int          current_node = 0, mat_split_count = 0, mat_split_idx = 0;
 static raw_mesh_t **mat_split_meshes = NULL;
 
@@ -2054,6 +2058,10 @@ static void reset_active(void) {
 			if (m->texa) {
 				free(m->texa->buffer);
 				free(m->texa);
+			}
+			if (m->tilea) {
+				free(m->tilea->buffer);
+				free(m->tilea);
 			}
 			if (m->inda) {
 				free(m->inda->buffer);
@@ -2133,18 +2141,54 @@ static inline void fbuf_push(fbuf_t *b, const float *v, int n) {
 		b->data[b->count++] = v[i];
 }
 
-static void build_split(fbx_scene_t *sc, bool is_udim) {
-	int         max_b = is_udim ? MAX_UDIM_TILES : MAT_SPLIT_MAX, nb = 0, max_fv = 4;
-	char       *names[MAX_UDIM_TILES] = {0};
-	int         tids[MAX_UDIM_TILES]  = {0};
-	fbuf_t      pf[MAX_UDIM_TILES] = {0}, nf[MAX_UDIM_TILES] = {0}, tf[MAX_UDIM_TILES] = {0};
-	bool        b_tex[MAX_UDIM_TILES] = {0}, any_tex = false;
-	const char *base = "Mesh";
+// Per corner uvs of every mesh in the scene, scanned for udim tiles
+static bool udim_decide(fbx_scene_t *sc) {
+	util_udim_scan_begin();
+	int max_fv = 4;
+	for (int ni = 0; ni < sc->node_count; ++ni) {
+		if (valid_mesh_node(sc, ni) && sc->geoms[sc->nodes[ni].geom].max_face_verts > max_fv)
+			max_fv = sc->geoms[sc->nodes[ni].geom].max_face_verts;
+	}
+	uint32_t *tidx = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)(max_fv - 2) * 3);
 	for (int ni = 0; ni < sc->node_count; ++ni) {
 		if (!valid_mesh_node(sc, ni))
 			continue;
-		if (is_udim && strcmp(base, "Mesh") == 0 && sc->nodes[ni].name[0])
-			base = sc->nodes[ni].name;
+		fbx_geom_t *g = &sc->geoms[sc->nodes[ni].geom];
+		if (g->uv_count <= 0)
+			continue;
+		float      *uvs = (float *)malloc(sizeof(float) * (size_t)g->num_tris * 3 * 2);
+		int         c   = 0;
+		const void *pvi = arr_ptr(sc, &g->pvi);
+		for (int k = 0, fs = 0, fi = 0; k < g->pvi.count; ++k) {
+			if (rd_i32_u(pvi, k) >= 0)
+				continue;
+			int flen = k - fs + 1;
+			if (flen >= 3) {
+				int nt = triangulate_face(sc, g, NULL, 0, pvi, fs, flen, tidx);
+				for (int vi = 0; vi < nt * 3 && c < g->num_tris * 3; ++vi, ++c) {
+					uint32_t pv   = tidx[vi];
+					int      pv_i = rd_i32_u(pvi, (int)pv), cp = pv_i < 0 ? ~pv_i : pv_i;
+					read_vec(sc, &g->uvs[0].data, layer_idx(sc, &g->uvs[0], cp, (int)pv, fi), 2, uvs + c * 2);
+				}
+			}
+			fi++;
+			fs = k + 1;
+		}
+		util_udim_scan(uvs, c);
+		free(uvs);
+	}
+	free(tidx);
+	return util_udim_scan_end();
+}
+
+static void build_split(fbx_scene_t *sc) {
+	int    max_b = MAT_SPLIT_MAX, nb = 0, max_fv = 4;
+	char  *names[MAT_SPLIT_MAX] = {0};
+	fbuf_t pf[MAT_SPLIT_MAX] = {0}, nf[MAT_SPLIT_MAX] = {0}, tf[MAT_SPLIT_MAX] = {0};
+	bool   b_tex[MAT_SPLIT_MAX] = {0}, any_tex = false;
+	for (int ni = 0; ni < sc->node_count; ++ni) {
+		if (!valid_mesh_node(sc, ni))
+			continue;
 		fbx_geom_t *g = &sc->geoms[sc->nodes[ni].geom];
 		if (g->max_face_verts > max_fv)
 			max_fv = g->max_face_verts;
@@ -2175,7 +2219,7 @@ static void build_split(fbx_scene_t *sc, bool is_udim) {
 				float fn[3] = {0, 0, 1};
 				if (!has_nor)
 					face_flat_normal(sc, g, pvi, fs, flen, fn);
-				if (!is_udim) {
+				{
 					int         mi = (g->mat.map != MAP_NONE && g->mat.data.count > 0) ? layer_idx(sc, &g->mat, 0, fs, fi) : 0;
 					const char *mn = (mi >= 0 && mi < n->mat_count) ? sc->mats[n->mats[mi]].name : n->name;
 					for (int b = 0; b < nb; ++b)
@@ -2190,29 +2234,7 @@ static void build_split(fbx_scene_t *sc, bool is_udim) {
 					}
 				}
 				for (int tri = 0; tri < nt; ++tri) {
-					int b = mat_b, tu = 0, tv = 0;
-					if (is_udim) {
-						if (has_tex) {
-							float uvs[3][2];
-							for (int v = 0; v < 3; ++v) {
-								uint32_t a    = tidx[tri * 3 + v];
-								int      pv_i = rd_i32_u(pvi, (int)a), cp = pv_i < 0 ? ~pv_i : pv_i;
-								read_vec(sc, &g->uvs[0].data, layer_idx(sc, &g->uvs[0], cp, (int)a, fi), 2, uvs[v]);
-							}
-							tu = (int)((uvs[0][0] + uvs[1][0] + uvs[2][0]) / 3.0f);
-							tv = (int)((uvs[0][1] + uvs[1][1] + uvs[2][1]) / 3.0f);
-						}
-						int tid = 1000 + tv * 10 + tu + 1;
-						for (int t = 0; t < nb; ++t)
-							if (tids[t] == tid) {
-								b = t;
-								break;
-							}
-						if (b < 0 && nb < max_b) {
-							b       = nb++;
-							tids[b] = tid;
-						}
-					}
+					int b = mat_b;
 					if (b < 0)
 						continue;
 					if (has_tex)
@@ -2235,8 +2257,6 @@ static void build_split(fbx_scene_t *sc, bool is_udim) {
 						if (any_tex) {
 							if (has_tex) {
 								read_vec(sc, &g->uvs[0].data, layer_idx(sc, &g->uvs[0], cp, (int)pv, fi), 2, uv);
-								uv[0] -= (float)tu;
-								uv[1] -= (float)tv;
 							}
 							fbuf_push(&tf[b], uv, 2);
 						}
@@ -2263,7 +2283,7 @@ static void build_split(fbx_scene_t *sc, bool is_udim) {
 		if (sp == 0)
 			sp = 1;
 		float     inv  = 32767.0f / sp;
-		short    *posa = (short *)malloc(sizeof(short) * (size_t)vc * 4), *nora = (short *)malloc(sizeof(short) * (size_t)vc * 2), *texa = NULL;
+		short    *posa = (short *)malloc(sizeof(short) * (size_t)vc * 4), *nora = (short *)malloc(sizeof(short) * (size_t)vc * 2);
 		uint32_t *inda = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)vc);
 		for (int i = 0; i < vc; ++i) {
 			posa[i * 4]     = (short)(pf[b].data[i * 3] * inv);
@@ -2274,17 +2294,10 @@ static void build_split(fbx_scene_t *sc, bool is_udim) {
 			nora[i * 2 + 1] = pack_i16(nf[b].data[i * 3 + 1]);
 			inda[i]         = (uint32_t)i;
 		}
+		mat_split_meshes[b] = finish_raw(names[b], posa, nora, NULL, NULL, NULL, inda, vc, sp);
 		if (b_tex[b]) {
-			texa = (short *)malloc(sizeof(short) * (size_t)vc * 2);
-			for (int i = 0; i < vc; ++i) {
-				texa[i * 2]     = pack_i16(tf[b].data[i * 2]);
-				texa[i * 2 + 1] = pack_i16(1.0f - tf[b].data[i * 2 + 1]);
-			}
+			util_udim_split_raw(mat_split_meshes[b], tf[b].data, vc, udim_tiles);
 		}
-		char tn[256];
-		if (is_udim)
-			snprintf(tn, sizeof(tn), "%s.%d", base, tids[b]);
-		mat_split_meshes[b] = finish_raw(is_udim ? tn : names[b], posa, nora, texa, NULL, NULL, inda, vc, sp);
 		free(names[b]);
 		free(pf[b].data);
 		free(nf[b].data);
@@ -2336,7 +2349,8 @@ static raw_mesh_t *build_node_mesh(fbx_scene_t *sc, int ni, bool force_tex, bool
 	if (sp == 0.0f)
 		sp = 1.0f;
 	float  inv_sp = 32767.0f / sp;
-	short *cp_p16 = (short *)malloc(sizeof(short) * (size_t)nv * 3), *cp_n16 = NULL, *cp_t16 = NULL;
+	short *cp_p16 = (short *)malloc(sizeof(short) * (size_t)nv * 3), *cp_n16 = NULL;
+	float *cp_t32 = NULL;
 	for (int i = 0; i < nv * 3; ++i)
 		cp_p16[i] = (short)(cp_f[i] * inv_sp);
 	free(cp_f);
@@ -2353,18 +2367,15 @@ static raw_mesh_t *build_node_mesh(fbx_scene_t *sc, int ni, bool force_tex, bool
 		}
 	}
 	if (has_tex && g->uvs[0].map == MAP_VERT && !g->uvs[0].indexed && g->uvs[0].data.count >= nv * 2) {
-		cp_t16 = (short *)malloc(sizeof(short) * (size_t)nv * 2);
+		cp_t32 = (float *)malloc(sizeof(float) * (size_t)nv * 2);
 		for (int i = 0; i < nv; ++i) {
-			float uv[2];
-			read_vec(sc, &g->uvs[0].data, i, 2, uv);
-			cp_t16[i * 2]     = pack_i16(uv[0]);
-			cp_t16[i * 2 + 1] = pack_i16(1.0f - uv[1]);
+			read_vec(sc, &g->uvs[0].data, i, 2, cp_t32 + i * 2);
 		}
 	}
 
 	int         vc = g->num_tris * 3, o = 0;
 	short      *posa = (short *)malloc(sizeof(short) * (size_t)vc * 4), *nora = (short *)malloc(sizeof(short) * (size_t)vc * 2);
-	short      *texa  = (has_tex || force_tex) ? (short *)calloc((size_t)vc * 2, sizeof(short)) : NULL;
+	float      *texf  = (has_tex || force_tex) ? (float *)calloc((size_t)vc * 2, sizeof(float)) : NULL;
 	short      *texa1 = has_tex1 ? (short *)calloc((size_t)vc * 2, sizeof(short)) : NULL;
 	short      *cola  = (has_col || force_col) ? (short *)calloc((size_t)vc * 4, sizeof(short)) : NULL;
 	uint32_t   *inda  = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)vc);
@@ -2414,19 +2425,12 @@ static raw_mesh_t *build_node_mesh(fbx_scene_t *sc, int ni, bool force_tex, bool
 					nora[o * 2 + 1] = pack_i16(on[1]);
 					posa[o * 4 + 3] = pack_i16(on[2]);
 				}
-				if (cp_t16 && cp >= 0 && cp < nv) {
-					texa[o * 2]     = cp_t16[cp * 2];
-					texa[o * 2 + 1] = cp_t16[cp * 2 + 1];
+				if (cp_t32 && cp >= 0 && cp < nv) {
+					texf[o * 2]     = cp_t32[cp * 2];
+					texf[o * 2 + 1] = cp_t32[cp * 2 + 1];
 				}
 				else if (has_tex) {
-					float uv[2];
-					read_vec(sc, &g->uvs[0].data, layer_idx(sc, &g->uvs[0], cp, (int)pv, fi), 2, uv);
-					texa[o * 2]     = pack_i16(uv[0]);
-					texa[o * 2 + 1] = pack_i16(1.0f - uv[1]);
-				}
-				else if (force_tex) {
-					texa[o * 2]     = 0;
-					texa[o * 2 + 1] = 32767;
+					read_vec(sc, &g->uvs[0].data, layer_idx(sc, &g->uvs[0], cp, (int)pv, fi), 2, texf + o * 2);
 				}
 				if (has_tex1) {
 					float uv[2];
@@ -2450,8 +2454,13 @@ static raw_mesh_t *build_node_mesh(fbx_scene_t *sc, int ni, bool force_tex, bool
 	free(cp_raw);
 	free(cp_p16);
 	free(cp_n16);
-	free(cp_t16);
-	return finish_raw(n->name, posa, nora, texa, texa1, cola, inda, o, sp);
+	free(cp_t32);
+	raw_mesh_t *raw = finish_raw(n->name, posa, nora, NULL, texa1, cola, inda, o, sp);
+	if (texf != NULL) {
+		util_udim_split_raw(raw, texf, o, udim_tiles);
+		free(texf);
+	}
+	return raw;
 }
 
 void *io_fbx_parse(char *buf, size_t size) {
@@ -2476,13 +2485,14 @@ void *io_fbx_parse(char *buf, size_t size) {
 			reset_active();
 			return NULL;
 		}
-		if (plugins_split_by == 1 || plugins_split_by == 2)
-			build_split(active_scene, plugins_split_by == 2);
+		udim_tiles = udim_decide(active_scene);
+		if (plugins_split_by == 1)
+			build_split(active_scene);
 	}
 	else
 		active_scene->src = (const uint8_t *)buf;
 
-	if (plugins_split_by == 1 || plugins_split_by == 2) {
+	if (plugins_split_by == 1) {
 		if (mat_split_idx >= mat_split_count) {
 			reset_active();
 			return NULL;

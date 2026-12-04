@@ -1,6 +1,19 @@
 
 #pragma once
 
+// Saved in project files: never renumber
+typedef enum {
+	META_CATEGORY_NONE     = -1,
+	META_CATEGORY_TEXTURE  = 0,
+	META_CATEGORY_MATERIAL = 1,
+	META_CATEGORY_BRUSH    = 2,
+	META_CATEGORY_FONT     = 3,
+	META_CATEGORY_SOUND    = 4,
+	META_CATEGORY_LAYER    = 5,
+	META_CATEGORY_OBJECT   = 6,
+	META_CATEGORY_COUNT    = 7,
+} meta_category_t;
+
 typedef enum {
 	SHORTCUT_TYPE_STARTED,
 	SHORTCUT_TYPE_REPEAT,
@@ -36,8 +49,13 @@ typedef enum {
 typedef enum {
 	SPLIT_TYPE_OBJECT   = 0,
 	SPLIT_TYPE_MATERIAL = 1,
-	SPLIT_TYPE_UDIM     = 2,
 } split_type_t;
+
+typedef enum {
+	UDIM_IMPORT_AUTO = 0, // Tiles when the uvs use more than one tile and no triangle crosses a tile border
+	UDIM_IMPORT_ON   = 1,
+	UDIM_IMPORT_OFF  = 2, // Uvs above 1 wrap into 0..1
+} udim_import_t;
 
 typedef enum {
 	BAKE_AXIS_XYZ = 0,
@@ -111,6 +129,7 @@ typedef enum {
 	EXPORT_MODE_SELECTED      = 1,
 	EXPORT_MODE_PER_OBJECT    = 2,
 	EXPORT_MODE_PER_UDIM_TILE = 3,
+	EXPORT_MODE_PER_OBJECT_TILE = 4,
 } export_mode_t;
 
 typedef enum {
@@ -584,7 +603,7 @@ typedef enum {
 	HISTORY_ACTION_DUPLICATE_MATERIAL,
 	HISTORY_ACTION_LAYER_VISIBLE,
 	HISTORY_ACTION_LAYER_NAME,
-	HISTORY_ACTION_LAYER_OBJECT,
+	HISTORY_ACTION_LAYER_COVERAGE,
 	HISTORY_ACTION_LAYER_SCALE,
 	HISTORY_ACTION_LAYER_ANGLE,
 	HISTORY_ACTION_LAYER_UV_TYPE,
@@ -597,6 +616,8 @@ typedef enum {
 	HISTORY_ACTION_REPLACE_SWATCHES,
 	HISTORY_ACTION_EDIT_SWATCH,
 	HISTORY_ACTION_OBJECT_TRANSFORM,
+	HISTORY_ACTION_RENAME_ASSET,
+	HISTORY_ACTION_EDIT_META,
 } history_action_t;
 
 // Image node colors (rule in specs/image-nodes/IMAGE_NODES.md, section Colour).
@@ -608,3 +629,50 @@ typedef enum {
 #define NODES_MATERIAL_RGBA_COLOR 0xffc7c729
 #define NODES_MATERIAL_VALUE_COLOR 0xffa1a1a1
 #define NODES_MATERIAL_VECTOR_COLOR 0xff6363c7
+typedef enum {
+	LAYER_COVERAGE_SOME,
+	LAYER_COVERAGE_OBJECTS_DELETED, // Every object of the stored list was deleted
+	LAYER_COVERAGE_NO_OBJECTS,      // The list (or its intersection with a group's) is empty
+	LAYER_COVERAGE_NO_TILES,
+} layer_coverage_empty_t;
+
+// Keys of meta_t, saved in project files: explicit numbers, never renumber or reuse. Unknown ids are kept as they are.
+// Asset bake keys, all i32: bake type (bake_type_persistent_t), encoding (asset_encoding_t), object (mesh paint_id), tile (udim id, absent = any).
+// Layer coverage (util_layer_coverage.c): all objects (bool, absent = true), objects (i32 array of paint ids, absent = empty),
+// all tiles (bool, absent = true), tiles (i32 array of udim tile ids, absent = empty).
+typedef enum {
+	META_BAKE_TYPE   = 0,
+	META_ENCODING    = 1,
+	META_OBJECT      = 2,
+	META_TILE        = 3,
+	META_ALL_OBJECTS = 4,
+	META_OBJECTS     = 5,
+	META_ALL_TILES   = 6,
+	META_TILES       = 7,
+} meta_key_t;
+
+typedef enum {
+	AE_NONE   = 0,
+	AE_COLOR  = 1,
+	AE_LINEAR = 2,
+	AE_NORMAL = 3,
+} asset_encoding_t;
+
+// Saved in project files, not the order of bake_type_t
+typedef enum {
+	BTP_NONE          = 0,
+	BTP_AO            = 1,
+	BTP_CURVATURE     = 2,
+	BTP_NORMAL        = 3,
+	BTP_NORMAL_OBJECT = 4,
+	BTP_HEIGHT        = 5,
+	BTP_DERIVATIVE    = 6,
+	BTP_POSITION      = 7,
+	BTP_TEXCOORD      = 8,
+	BTP_MATERIAL_ID   = 9,
+	BTP_OBJECT_ID     = 10,
+	BTP_VERTEX_COLOR  = 11,
+	BTP_LIGHTMAP      = 12,
+	BTP_BENT_NORMAL   = 13,
+	BTP_THICKNESS     = 14,
+} bake_type_persistent_t;

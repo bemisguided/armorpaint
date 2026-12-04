@@ -613,7 +613,7 @@ typedef struct {
 	int              ntasks;
 	uint32_t         total_corners;
 	char             split_code;
-	bool             udim, has_uv, has_nor;
+	bool             raw_uv, has_uv, has_nor;
 	volatile int32_t next;
 	float            scale_pos[OBJ_MAX_THREADS];
 	uint32_t         min_pi[OBJ_MAX_THREADS];
@@ -821,7 +821,7 @@ static void obj_parse_worker(void *vctx, int tid, int nthreads) {
 					float u = obj_parse_float(&p, safe_end, end);
 					p       = skip_ws(p, end);
 					float v = obj_parse_float(&p, safe_end, end);
-					if (ctx->udim) {
+					if (ctx->raw_uv) {
 						OBJ_ENSURE(ch->vt_buf, 2);
 						ch->vt_buf.data[ch->vt_buf.len++] = u;
 						ch->vt_buf.data[ch->vt_buf.len++] = v;
@@ -880,7 +880,7 @@ static void obj_merge_attr_worker(void *vctx, int tid, int nthreads) {
 		if (ch->v_buf.len) {
 			memcpy(pos_temp.data + ctx->v_off[t], ch->v_buf.data, (size_t)ch->v_buf.len * sizeof(float));
 		}
-		if (ctx->udim) {
+		if (ctx->raw_uv) {
 			if (ch->vt_buf.len) {
 				memcpy(uv_temp.data + ctx->vt_off[t], ch->vt_buf.data, (size_t)ch->vt_buf.len * sizeof(float));
 			}
@@ -1367,74 +1367,165 @@ static void obj_write_inda_worker(void *vctx, int tid, int nthreads) {
 	}
 }
 
-// ---- UDIM tile splitting helper ----
-
-static inline int obj_get_tile(const float *uv, int32_t i1, int32_t i2, int32_t i3, int tu) {
-	int u = (int)((uv[(size_t)i1 * 2] + uv[(size_t)i2 * 2] + uv[(size_t)i3 * 2]) / 3);
-	int v = (int)((uv[(size_t)i1 * 2 + 1] + uv[(size_t)i2 * 2 + 1] + uv[(size_t)i3 * 2 + 1]) / 3);
-	return u + v * tu;
+static void obj_shrink(i16_array_t *a, int length) {
+	a->length = a->capacity = length;
+	a->buffer               = realloc(a->buffer, length * sizeof(int16_t));
 }
 
-static void obj_process_udim(raw_mesh_t *part, const int32_t *uv_flat, uint32_t total_corners) {
-	int tu = 1, tv = 1;
-	for (uint32_t i = 0; i < uv_temp.len / 2; ++i) {
-		while (uv_temp.data[i * 2] > tu)
-			tu++;
-		while (uv_temp.data[i * 2 + 1] > tv)
-			tv++;
+// Merges vertices with equal position, normal, uv and udim tile, so vertices on a tile border stay split
+void obj_weld(raw_mesh_t *part) {
+	int n = part->vertex_count;
+	if (n == 0) {
+		return;
 	}
-	uint32_t  ntris = total_corners / 3;
-	int      *ttile = malloc((size_t)ntris * sizeof(int));
-	uint32_t *num   = calloc((size_t)tu * tv, sizeof(uint32_t));
-	for (uint32_t i = 0; i < ntris; ++i) {
-		int tile = obj_get_tile(uv_temp.data, uv_flat[i * 3], uv_flat[i * 3 + 1], uv_flat[i * 3 + 2], tu);
-		ttile[i] = tile;
-		num[tile] += 3;
+	int16_t  *pa  = part->posa->buffer;
+	int16_t  *na  = part->nora->buffer;
+	int16_t  *ta  = part->texa != NULL ? part->texa->buffer : NULL;
+	int16_t  *ga  = part->tilea != NULL ? part->tilea->buffer : NULL;
+	uint32_t *ind = part->inda->buffer;
+
+	uint32_t cap = 1;
+	while (cap < (uint32_t)n * 2) {
+		cap <<= 1;
 	}
-	part->udims   = any_array_create((uint32_t)(tu * tv));
-	part->udims_u = tu;
-	part->udims_v = tv;
-	for (int i = 0; i < tu * tv; ++i) {
-		part->udims->buffer[i] = u32_array_create(num[i]);
-		num[i]                 = 0;
+	int32_t *table = malloc(cap * sizeof(int32_t));
+	memset(table, -1, cap * sizeof(int32_t));
+	uint32_t *remap = malloc(n * sizeof(uint32_t));
+	int       count = 0;
+	for (int i = 0; i < n; ++i) {
+		uint64_t p;
+		uint32_t q;
+		uint32_t t = 0;
+		uint16_t g = ga != NULL ? (uint16_t)ga[i] : 0;
+		memcpy(&p, pa + i * 4, 8);
+		memcpy(&q, na + i * 2, 4);
+		if (ta != NULL) {
+			memcpy(&t, ta + i * 2, 4);
+		}
+		uint64_t h = p * 0x9E3779B97F4A7C15ull ^ (((uint64_t)q << 32) | t) * 0xC2B2AE3D27D4EB4Full ^ (uint64_t)g * 0x165667B19E3779F9ull;
+		h ^= h >> 29;
+		uint32_t s = (uint32_t)h & (cap - 1);
+		while (true) {
+			int32_t e = table[s];
+			if (e < 0) {
+				table[s] = count;
+				memmove(pa + count * 4, pa + i * 4, 8);
+				memmove(na + count * 2, na + i * 2, 4);
+				if (ta != NULL) {
+					memmove(ta + count * 2, ta + i * 2, 4);
+				}
+				if (ga != NULL) {
+					ga[count] = ga[i];
+				}
+				remap[i] = count++;
+				break;
+			}
+			uint64_t p2;
+			uint32_t q2;
+			uint32_t t2 = 0;
+			uint16_t g2 = ga != NULL ? (uint16_t)ga[e] : 0;
+			memcpy(&p2, pa + e * 4, 8);
+			memcpy(&q2, na + e * 2, 4);
+			if (ta != NULL) {
+				memcpy(&t2, ta + e * 2, 4);
+			}
+			if (p2 == p && q2 == q && t2 == t && g2 == g) {
+				remap[i] = e;
+				break;
+			}
+			s = (s + 1) & (cap - 1);
+		}
 	}
-	int16_t *uvt = calloc(uv_temp.len, sizeof(int16_t));
-	for (uint32_t i = 0; i < ntris; ++i) {
-		uint32_t     i1 = i * 3, i2 = i1 + 1, i3 = i1 + 2;
-		int          tile = ttile[i], tile_u = tile % tu, tile_v = tile / tu;
-		u32_array_t *a               = part->udims->buffer[tile];
-		uint32_t     w               = num[tile];
-		a->buffer[w]                 = i1;
-		a->buffer[w + 1]             = i2;
-		a->buffer[w + 2]             = i3;
-		num[tile]                    = w + 3;
-		uvt[(size_t)uv_flat[i1] * 2] = uvt[(size_t)uv_flat[i2] * 2] = uvt[(size_t)uv_flat[i3] * 2] = (int16_t)tile_u;
-		uvt[(size_t)uv_flat[i1] * 2 + 1] = uvt[(size_t)uv_flat[i2] * 2 + 1] = uvt[(size_t)uv_flat[i3] * 2 + 1] = (int16_t)tile_v;
+	free(table);
+
+	for (int i = 0; i < part->inda->length; ++i) {
+		ind[i] = remap[ind[i]];
 	}
-	for (uint32_t i = 0; i < uv_temp.len; ++i) {
-		uv_temp.data[i] -= uvt[i];
+	free(remap);
+
+	part->vertex_count = count;
+	obj_shrink(part->posa, count * 4);
+	obj_shrink(part->nora, count * 2);
+	if (ta != NULL) {
+		obj_shrink(part->texa, count * 2);
 	}
-	free(uvt);
-	free(ttile);
-	free(num);
-	uint32_t nuv = uv_temp.len / 2;
-	if (uv_q_temp.cap < nuv) {
-		obj_grow((void **)&uv_q_temp.data, &uv_q_temp.cap, nuv, sizeof(obj_i16x2_t));
+	if (ga != NULL) {
+		obj_shrink(part->tilea, count);
 	}
-	uv_q_temp.len = nuv;
-	for (uint32_t i = 0; i < nuv; ++i) {
-		uv_q_temp.data[i] = quantize_uv(uv_temp.data[i * 2], uv_temp.data[i * 2 + 1]);
+}
+
+// Packs every corner as its own vertex (no welding) and keeps the raw uvs per corner in part->uva, the caller welds after the udim tiles are known
+static void obj_pack_unwelded(raw_mesh_t *part, obj_chunk_t *chunks, int nchunks, const uint32_t *corner_base, uint32_t total_corners, bool has_nor, bool has_uv,
+                              const int32_t *uv_flat, float inv) {
+	bool yz = obj_parse_y_to_z_up;
+	part->vertex_count = (int)total_corners;
+	part->index_count  = (int)total_corners;
+	part->posa         = calloc(1, sizeof(i16_array_t));
+	part->posa->length = part->posa->capacity = (size_t)total_corners * 4;
+	part->posa->buffer                        = malloc((size_t)total_corners * 4 * sizeof(int16_t));
+	part->nora                                = calloc(1, sizeof(i16_array_t));
+	part->nora->length = part->nora->capacity = (size_t)total_corners * 2;
+	part->nora->buffer                        = malloc((size_t)total_corners * 2 * sizeof(int16_t));
+	part->inda                                = calloc(1, sizeof(u32_array_t));
+	part->inda->length = part->inda->capacity = total_corners;
+	part->inda->buffer                        = malloc((size_t)total_corners * sizeof(uint32_t));
+	if (has_uv) {
+		part->uva         = f32_array_create(total_corners * 2);
+		for (uint32_t i = 0; i < total_corners; ++i) {
+			part->uva->buffer[i * 2]     = uv_temp.data[(size_t)uv_flat[i] * 2];
+			part->uva->buffer[i * 2 + 1] = uv_temp.data[(size_t)uv_flat[i] * 2 + 1];
+		}
+	}
+	const float       *pos_buf = pos_temp.data;
+	const obj_i16x3_t *nor_buf = nor_temp.data;
+	for (int c = 0; c < nchunks; ++c) {
+		uint32_t       base = corner_base[c];
+		uint32_t       cnt  = chunks[c].f_pos.len;
+		const int32_t *fp   = chunks[c].f_pos.data;
+		const int32_t *fn   = has_nor ? chunks[c].f_nor.data : NULL;
+		for (uint32_t i = 0; i < cnt; ++i) {
+			uint32_t    g  = base + i;
+			obj_i16x3_t pq = obj_quant_pos(pos_buf + (size_t)fp[i] * 3, inv, yz);
+			int16_t    *pa = part->posa->buffer + (size_t)g * 4;
+			int16_t    *na = part->nora->buffer + (size_t)g * 2;
+			pa[0]          = pq.x;
+			pa[1]          = pq.y;
+			pa[2]          = pq.z;
+			if (fn) {
+				obj_i16x3_t nr = nor_buf[fn[i]];
+				pa[3]          = yz ? nr.y : nr.z;
+				na[0]          = nr.x;
+				na[1]          = yz ? (int16_t)-nr.z : nr.y;
+			}
+			part->inda->buffer[g] = g;
+		}
+		if (!fn) {
+			for (uint32_t i = 0; i + 2 < cnt; i += 3) {
+				int16_t *p0 = part->posa->buffer + (size_t)(base + i) * 4;
+				int16_t *p1 = p0 + 4;
+				int16_t *p2 = p1 + 4;
+				float    nx, ny, nz;
+				calc_normal_f3(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], &nx, &ny, &nz);
+				for (uint32_t k = 0; k < 3; ++k) {
+					int16_t *pa = part->posa->buffer + (size_t)(base + i + k) * 4;
+					int16_t *na = part->nora->buffer + (size_t)(base + i + k) * 2;
+					pa[3]       = (int16_t)(int)(nz * 32767);
+					na[0]       = (int16_t)(int)(nx * 32767);
+					na[1]       = (int16_t)(int)(ny * 32767);
+				}
+			}
+		}
 	}
 }
 
 // 'o' for object split, 'g' for groups, 'u'semtl for materials
-raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos, bool udim) {
+// keep_uvs: store per corner uvs in uva and leave texa and welding to the caller (texa from uva, then obj_weld)
+raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos, bool keep_uvs) {
 	const uint8_t *bytes = file_bytes->buffer;
 	size_t         blen  = file_bytes->length;
 
 	raw_mesh_t *part = calloc(1, sizeof(raw_mesh_t));
 	part->scale_pos = part->scale_tex = 1.0f;
-	part->udims_u = part->udims_v = 1;
 	part->name                    = string_copy(str);
 	if (start_pos == 0) {
 		free_temp_buffers();
@@ -1455,7 +1546,7 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 	obj_warg_t pargs[OBJ_MAX_THREADS];
 	bool       pool_live = false;
 
-	if (!udim && start_pos == 0) {
+	if (start_pos == 0) {
 		if (blen >= OBJ_MIN_PAR_BYTES && hw > 1) {
 			obj_pool_start(&pool, pargs, hw);
 			pool_live = true;
@@ -1465,13 +1556,13 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 
 	uint64_t part_end = blen;
 	bool     has_next = false;
-	if (!udim && cached_parts && cached_bytes == bytes && cached_len == blen && cached_split == split_code && cached_idx < cached_count &&
+	if (cached_parts && cached_bytes == bytes && cached_len == blen && cached_split == split_code && cached_idx < cached_count &&
 	    cached_parts[cached_idx].start == start_pos) {
 		part_end = cached_parts[cached_idx].end;
 		has_next = cached_parts[cached_idx].has_next;
 		cached_idx++;
 	}
-	else if (!udim) {
+	else {
 		// Fallback for non-sequential start_pos calls
 		const uint8_t *p = bytes + start_pos, *end = bytes + blen;
 		bool           ro = false, rf = false;
@@ -1526,7 +1617,7 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 	pctx.chunks     = chunks;
 	pctx.ntasks     = nchunks;
 	pctx.split_code = split_code;
-	pctx.udim       = udim;
+	pctx.raw_uv     = keep_uvs;
 	pctx.starts[0]  = start_pos;
 	for (int t = 1; t < nchunks; ++t) {
 		uint64_t       off = start_pos + (psize * (uint64_t)t / (uint64_t)nchunks);
@@ -1547,14 +1638,14 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 	}
 
 	// Phase 2a: Merge v / vt / vn and free per-chunk attribute buffers
-	uint32_t vt_tot = udim ? uv_temp.len : uv_q_temp.len, v_tot = pos_temp.len, vn_tot = nor_temp.len;
+	uint32_t vt_tot = keep_uvs ? uv_temp.len : uv_q_temp.len, v_tot = pos_temp.len, vn_tot = nor_temp.len;
 	uint32_t tf_uv = 0, tf_nor = 0;
 	bool     saw_zero_uv = false, has_fixups = false;
 	for (int t = 0; t < nchunks; ++t) {
 		pctx.v_off[t] = v_tot;
 		v_tot += chunks[t].v_buf.len;
 		pctx.vt_off[t] = vt_tot;
-		vt_tot += udim ? chunks[t].vt_buf.len : chunks[t].vt_q_buf.len;
+		vt_tot += keep_uvs ? chunks[t].vt_buf.len : chunks[t].vt_q_buf.len;
 		pctx.vn_off[t] = vn_tot;
 		vn_tot += chunks[t].vn_buf.len;
 		tf_uv += chunks[t].f_uv.len;
@@ -1570,7 +1661,7 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 		obj_grow((void **)&pos_temp.data, &pos_temp.cap, v_tot, sizeof(float));
 	}
 	pos_temp.len = v_tot;
-	if (udim) {
+	if (keep_uvs) {
 		if (vt_tot > uv_temp.cap) {
 			obj_grow((void **)&uv_temp.data, &uv_temp.cap, vt_tot, sizeof(float));
 		}
@@ -1590,7 +1681,7 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 	pctx.next = 0;
 	obj_pool_run(&pool, obj_merge_attr_worker, &pctx);
 
-	bool has_uv  = (udim ? uv_temp.len > 0 : uv_q_temp.len > 0) && tf_uv > 0;
+	bool has_uv  = (keep_uvs ? uv_temp.len > 0 : uv_q_temp.len > 0) && tf_uv > 0;
 	bool has_nor = nor_temp.len > 0 && tf_nor > 0;
 	if (has_uv && saw_zero_uv) {
 		console_info("Warning: Mesh is not fully UV unwrapped");
@@ -1631,7 +1722,7 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 	float inv       = 32767 * (1 / part->scale_pos);
 
 	int32_t *uv_flat = NULL;
-	if (has_uv && (tf_uv < total_corners || udim)) {
+	if (has_uv && (tf_uv < total_corners || keep_uvs)) {
 		uint32_t missing = tf_uv < total_corners ? (total_corners - tf_uv) : 0;
 		uv_flat          = malloc((size_t)total_corners * 4);
 		if (missing) {
@@ -1644,9 +1735,6 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 				dst += chunks[t].f_uv.len;
 			}
 		}
-		if (udim) {
-			obj_process_udim(part, uv_flat, total_corners);
-		}
 	}
 
 	// Phase 3: Unified bucketed pack & weld (1 bucket / 1 slice for small parts, 64-128 buckets for large parts)
@@ -1654,6 +1742,15 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 		part->posa = calloc(1, sizeof(i16_array_t));
 		part->nora = calloc(1, sizeof(i16_array_t));
 		part->inda = calloc(1, sizeof(u32_array_t));
+		free(uv_flat);
+	}
+	else if (keep_uvs) {
+		obj_pack_unwelded(part, chunks, nchunks, pctx.corner_base, total_corners, has_nor, has_uv, uv_flat, inv);
+		for (int t = 0; t < nchunks; ++t) {
+			OBJ_FREE(chunks[t].f_pos);
+			OBJ_FREE(chunks[t].f_uv);
+			OBJ_FREE(chunks[t].f_nor);
+		}
 		free(uv_flat);
 	}
 	else {
@@ -1749,15 +1846,6 @@ raw_mesh_t *obj_parse(buffer_t *file_bytes, char split_code, uint64_t start_pos,
 		}
 		free(wctx->bucket_of);
 		free(wctx);
-
-		if (part->udims) {
-			for (uint32_t i = 0; i < part->udims->length; ++i) {
-				u32_array_t *a = part->udims->buffer[i];
-				for (uint32_t j = 0; j < a->length; ++j) {
-					a->buffer[j] = part->inda->buffer[a->buffer[j]];
-				}
-			}
-		}
 	}
 
 	if (pool_live) {

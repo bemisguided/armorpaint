@@ -4,6 +4,12 @@
 i16_array_t *util_mesh_va0;
 
 static mesh_object_t_array_t *util_mesh_merged_objects = NULL;
+static i32                    util_mesh_merged_version = -1; // util_mesh_version the merged mesh was built at
+
+// Paint objects changed (geometry, uvs, names, materials, objects added or replaced), a merged mesh built before is not reused
+void util_mesh_changed() {
+	util_mesh_version++;
+}
 
 void util_mesh_remove_merged() {
 	if (util_mesh_merged_objects != NULL) {
@@ -136,23 +142,7 @@ bool util_mesh_link_parse(char *name, i32 *source_index, char **object_name) {
 	return true;
 }
 
-#define ATLAS_MAX_STRIDE 8
-#define ATLAS_MAX_SLOTS  (ATLAS_MAX_STRIDE * ATLAS_MAX_STRIDE)
-
-static i32 _util_mesh_atlas_stride_for(i32 count) {
-	i32 stride = 1;
-	while (stride * stride < count && stride < ATLAS_MAX_STRIDE) {
-		stride++;
-	}
-	return stride;
-}
-
-static i32  util_mesh_atlas_stride_merged = 1;
-static i32  util_mesh_udim_tiles[ATLAS_MAX_SLOTS]; // Sorted tile ids, one atlas slot per tile
-static i32  util_mesh_udim_tile_count  = 0;
-static bool util_mesh_udim_tiles_spent = false;
-
-// Tile id from the ".1001" name suffix given by udim import, -1 if none
+// Tile id from the ".1001" name suffix of upstream name based udim objects, -1 if none (legacy migration only)
 i32 util_mesh_udim_tile(char *name) {
 	if (name == NULL) {
 		return -1;
@@ -169,82 +159,6 @@ i32 util_mesh_udim_tile(char *name) {
 		id = id * 10 + (name[i] - '0');
 	}
 	return id > 1000 ? id : -1;
-}
-
-static void _util_mesh_udim_build_tiles() {
-	mesh_object_t_array_t *paint_objects = g_project->_->paint_objects;
-	util_mesh_udim_tile_count            = 0;
-	util_mesh_udim_tiles_spent           = false;
-	for (i32 i = 0; i < paint_objects->length; ++i) {
-		i32 id = util_mesh_udim_tile(paint_objects->buffer[i]->base->name);
-		if (id < 0) {
-			continue;
-		}
-		i32 pos = 0;
-		while (pos < util_mesh_udim_tile_count && util_mesh_udim_tiles[pos] < id) {
-			pos++;
-		}
-		if (pos < util_mesh_udim_tile_count && util_mesh_udim_tiles[pos] == id) {
-			continue;
-		}
-		if (util_mesh_udim_tile_count == ATLAS_MAX_SLOTS) {
-			util_mesh_udim_tiles_spent = true;
-			continue;
-		}
-		for (i32 j = util_mesh_udim_tile_count; j > pos; --j) {
-			util_mesh_udim_tiles[j] = util_mesh_udim_tiles[j - 1];
-		}
-		util_mesh_udim_tiles[pos] = id;
-		util_mesh_udim_tile_count++;
-	}
-}
-
-// Shared layers of a mesh split by udim tile keep every tile in its own atlas slot
-bool util_mesh_udim_active() {
-	return util_mesh_udim_tile_count > 1;
-}
-
-i32 util_mesh_udim_slot(i32 tile) {
-	for (i32 i = 0; i < util_mesh_udim_tile_count; ++i) {
-		if (util_mesh_udim_tiles[i] == tile) {
-			return i;
-		}
-	}
-	return util_mesh_udim_tiles_spent ? ATLAS_MAX_SLOTS - 1 : 0;
-}
-
-bool util_mesh_udim_layer(slot_layer_t *l) {
-	if (!util_mesh_udim_active() || l == NULL || l->uv_map == 1) {
-		return false;
-	}
-	i32 mask = slot_layer_get_object_mask(l);
-	return mask == 0 || mask > g_project->_->paint_objects->length;
-}
-
-static i32 _util_mesh_atlas_slot_for_object(mesh_object_t *o) {
-	if (util_mesh_udim_active()) {
-		return util_mesh_udim_slot(util_mesh_udim_tile(o->base->name));
-	}
-	return 0;
-}
-
-static void _util_mesh_atlas_build_slots() {
-	_util_mesh_udim_build_tiles();
-	util_mesh_atlas_stride_merged = util_mesh_udim_active() ? _util_mesh_atlas_stride_for(util_mesh_udim_tile_count) : 1;
-}
-
-i32 util_mesh_atlas_stride() {
-	return util_mesh_atlas_stride_merged;
-}
-
-i32 util_mesh_atlas_slot(object_t *object) {
-	mesh_object_t_array_t *paint_objects = g_project->_->paint_objects;
-	for (i32 i = 0; i < paint_objects->length; ++i) {
-		if (paint_objects->buffer[i]->base == object) {
-			return _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
-		}
-	}
-	return -1; // Merged object or 2d plane, uvs already in atlas space
 }
 
 void util_mesh_delete_data_uncache(void *data) {
@@ -296,6 +210,7 @@ mesh_data_t *util_mesh_data_duplicate(mesh_data_t *source) {
 	md->_->owns_arrays = true;
 	md->_->skin_blob   = source->_->skin_blob;
 	md->_->skin_frame  = -1;
+	util_udim_copy(md, source);
 	return md;
 }
 
@@ -401,7 +316,6 @@ typedef struct {
 	u32                   *ia;
 	i32                    tex1i;
 	i32                    coli;
-	i32                    atlas_stride;
 	f32                    max_scale;
 	size_t                 vstart;
 	size_t                 vend;
@@ -440,21 +354,7 @@ static void util_mesh_merge_worker(void *param) {
 				}
 			}
 			memcpy(job->va1 + (voff + lo) * 2, nor + lo * 2, (hi - lo) * 2 * sizeof(i16));
-			if (job->atlas_stride == 1) {
-				memcpy(job->va2 + (voff + lo) * 2, tex + lo * 2, (hi - lo) * 2 * sizeof(i16));
-			}
-			else {
-				i32  slot      = _util_mesh_atlas_slot_for_object(o);
-				f32  tile_step = 32767.0f / job->atlas_stride;
-				f32  tile_x    = (slot % job->atlas_stride) * tile_step;
-				f32  tile_y    = (slot / job->atlas_stride) * tile_step;
-				f32  inv_s     = 1.0f / (float)job->atlas_stride;
-				i16 *dst       = job->va2 + voff * 2;
-				for (size_t j = lo; j < hi; ++j) {
-					dst[j * 2]     = tex[j * 2] * inv_s + tile_x;
-					dst[j * 2 + 1] = tex[j * 2 + 1] * inv_s + tile_y;
-				}
-			}
+			memcpy(job->va2 + (voff + lo) * 2, tex + lo * 2, (hi - lo) * 2 * sizeof(i16));
 			if (job->vatex1 != NULL) {
 				memcpy(job->vatex1 + (voff + lo) * 2, vas->buffer[job->tex1i]->values->buffer + lo * 2, (hi - lo) * 2 * sizeof(i16));
 			}
@@ -509,9 +409,6 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 	i32          coli   = vatex1 != NULL ? 4 : 3;
 	u32_array_t *ia     = u32_array_create(ilen);
 
-	_util_mesh_atlas_build_slots();
-	i32 atlas_stride = util_mesh_atlas_stride_merged;
-
 	if (all_ident) {
 		if (max_scale <= 0.0f) {
 			max_scale = 1.0f;
@@ -533,7 +430,6 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 			    ia->buffer,
 			    tex1i,
 			    coli,
-			    atlas_stride,
 			    max_scale,
 			    (size_t)vlen * ti / threads,
 			    (size_t)vlen * (ti + 1) / threads,
@@ -559,21 +455,8 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 			vertex_array_t_array_t *vas = paint_objects->buffer[i]->data->vertex_arrays;
 			u32_array_t            *ias = paint_objects->buffer[i]->data->index_array;
 
-			// Tex
-			if (atlas_stride == 1) {
-				memcpy(va2->buffer + (size_t)voff * 2, vas->buffer[2]->values->buffer, (size_t)vas->buffer[2]->values->length * sizeof(i16));
-			}
-			else {
-				i32 slot      = _util_mesh_atlas_slot_for_object(paint_objects->buffer[i]);
-				f32 tile_step = 32767.0f / atlas_stride;
-				f32 tile_x    = (slot % atlas_stride) * tile_step;
-				f32 tile_y    = (slot / atlas_stride) * tile_step;
-				f32 inv_s     = 1.0f / (float)atlas_stride;
-				for (i32 j = 0; j < vas->buffer[2]->values->length / 2; ++j) {
-					va2->buffer[j * 2 + voff * 2]     = vas->buffer[2]->values->buffer[j * 2] * inv_s + tile_x;
-					va2->buffer[j * 2 + 1 + voff * 2] = vas->buffer[2]->values->buffer[j * 2 + 1] * inv_s + tile_y;
-				}
-			}
+			// Tex, already in atlas space
+			memcpy(va2->buffer + (size_t)voff * 2, vas->buffer[2]->values->buffer, (size_t)vas->buffer[2]->values->length * sizeof(i16));
 			// Tex1
 			if (vatex1 != NULL) {
 				memcpy(vatex1->buffer + (size_t)voff * 2, vas->buffer[tex1i]->values->buffer, (size_t)vas->buffer[tex1i]->values->length * sizeof(i16));
@@ -622,7 +505,8 @@ static mesh_data_t *util_mesh_build_merged_data(mesh_object_t_array_t *paint_obj
 	return raw;
 }
 
-static mesh_object_t_array_t *util_mesh_paintable(mesh_object_t_array_t *objects) {
+// Objects without an override material, caller frees
+mesh_object_t_array_t *util_mesh_paintable(mesh_object_t_array_t *objects) {
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < objects->length; ++i) {
 		if (tab_meshes_get_linked_override(objects->buffer[i]) < 0) {
@@ -633,6 +517,10 @@ static mesh_object_t_array_t *util_mesh_paintable(mesh_object_t_array_t *objects
 }
 
 static void util_mesh_merged_toggled() {
+	// Uv maps are drawn from the merged mesh or the object, rebuilt for the one shown now
+	util_uv_uvmap_cached       = false;
+	util_uv_trianglemap_cached = false;
+	util_uv_dilatemap_cached   = false;
 	if (g_context->layer != NULL) {
 		context_select_paint_object(g_context->paint_object);
 	}
@@ -646,7 +534,7 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 	if (paint_objects->length == 0) {
 		return;
 	}
-	g_context->merged_object_is_atlas = paint_objects->length < g_project->_->paint_objects->length;
+	g_context->merged_object_is_subset = paint_objects->length < g_project->_->paint_objects->length;
 
 	// Meshes rendered with an override material are not painted
 	mesh_object_t_array_t *paintable = paintable_only ? util_mesh_paintable(paint_objects) : NULL;
@@ -657,6 +545,7 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 		if (g_context->merged_object != NULL) {
 			util_mesh_remove_merged();
 			util_mesh_merged_toggled();
+			util_uv_dilatemap_cached = false;
 		}
 		util_mesh_merged_stale = false;
 		array_delete(paintable);
@@ -669,7 +558,9 @@ static void _util_mesh_merge(mesh_object_t_array_t *paint_objects, bool paintabl
 	mesh_data_t *raw            = util_mesh_build_merged_data(paint_objects, g_context->paint_object->base->name, parent);
 
 	util_mesh_remove_merged();
-	util_mesh_merged_stale = false;
+	util_mesh_merged_stale   = false;
+	util_mesh_merged_version = util_mesh_version;
+	util_uv_dilatemap_cached = false;
 	if (util_mesh_merged_objects == NULL) {
 		util_mesh_merged_objects = any_array_create(0);
 	}
@@ -698,13 +589,13 @@ mesh_object_t_array_t *util_mesh_get_merged_objects() {
 }
 
 bool util_mesh_merged_partial() {
-	if (util_mesh_merged_objects == NULL) {
+	if (!g_context->merged_object_is_subset || util_mesh_merged_objects == NULL) {
 		return false;
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *po     = g_project->_->paint_objects->buffer[i];
 		bool           merged = array_index_of(util_mesh_merged_objects, po) >= 0;
-		if (po->base->visible ? !merged && g_context->merged_object_is_atlas : merged) {
+		if (po->base->visible ? !merged && g_context->merged_object_is_subset : merged) {
 			return true;
 		}
 	}
@@ -713,6 +604,39 @@ bool util_mesh_merged_partial() {
 
 void util_mesh_merge(mesh_object_t_array_t *paint_objects) {
 	_util_mesh_merge(paint_objects, true);
+}
+
+static i32_array_t *_util_mesh_sorted_ids(mesh_object_t_array_t *objects) {
+	i32_array_t *ids = i32_array_create(objects->length);
+	for (i32 i = 0; i < objects->length; ++i) {
+		ids->buffer[i] = objects->buffer[i]->paint_id;
+	}
+	i32_array_sort(ids, util_udim_compare_i32);
+	return ids;
+}
+
+// Same as util_mesh_merge, but keeps the merged mesh when it already holds these objects and no paint object changed since.
+// Returns whether the merged mesh was rebuilt.
+bool util_mesh_merge_if_changed(mesh_object_t_array_t *paint_objects) {
+	mesh_object_t_array_t *requested = paint_objects != NULL ? paint_objects : g_project->_->paint_objects;
+	if (g_context->merged_object != NULL && util_mesh_merged_objects != NULL && !util_mesh_merged_stale && util_mesh_merged_version == util_mesh_version) {
+		mesh_object_t_array_t *paintable = util_mesh_paintable(requested);
+		i32_array_t           *want      = _util_mesh_sorted_ids(paintable);
+		i32_array_t           *have      = _util_mesh_sorted_ids(util_mesh_merged_objects);
+		bool                   same      = want->length == have->length;
+		for (i32 i = 0; same && i < want->length; ++i) {
+			same = want->buffer[i] == have->buffer[i] && array_index_of(util_mesh_merged_objects, paintable->buffer[i]) >= 0;
+		}
+		array_delete(paintable);
+		array_delete(want);
+		array_delete(have);
+		if (same) {
+			g_context->merged_object_is_subset = requested->length < g_project->_->paint_objects->length;
+			return false;
+		}
+	}
+	util_mesh_merge(paint_objects);
+	return true;
 }
 
 void util_mesh_merge_all() {
@@ -783,6 +707,9 @@ void util_mesh_visibility_changed() {
 	mesh_object_t_array_t *visibles = util_mesh_get_visible();
 	util_mesh_merge(visibles);
 	array_delete(visibles);
+	if (g_context->layer != NULL && layer_is_restricted(g_context->layer)) {
+		layers_update_paint_set(); // Merged objects stay limited to the layer coverage
+	}
 	util_uv_uvmap_cached       = false;
 	util_uv_trianglemap_cached = false;
 	util_uv_seammap_cached     = false;
@@ -916,13 +843,17 @@ static void util_mesh_join_geometry(mesh_object_t_array_t *objects) {
 
 	mesh_data_t *md    = mesh_data_create(raw);
 	md->_->owns_arrays = true;
+	util_udim_concat(md, objects); // Same vertex order as the merged build
 	sys_notify_on_next_frame(&util_mesh_delete_data_uncache, main_object->data);
 	mesh_object_set_data(main_object, md);
+	util_mesh_changed();
 	transform_build_matrix(main_object->base->transform);
 }
 
 static void util_mesh_geometry_joined() {
 	util_mesh_merge(NULL);
+	layers_update_paint_set();
+	make_material_parse_mesh_material(); // Coverage ids changed
 	util_uv_uvmap_cached       = false;
 	util_uv_trianglemap_cached = false;
 	util_uv_seammap_cached     = false;
@@ -943,6 +874,7 @@ void util_mesh_merge_geometry() {
 	string_array_t *merged_names = string_array_create(0);
 	for (i32 i = 1; i < objects->length; ++i) {
 		mesh_object_t *o = objects->buffer[i];
+		layers_coverage_add_alias(o->paint_id, main_object->paint_id);
 		string_array_push(merged_names, string_copy(o->base->name));
 		object_set_parent(o->base, NULL);
 		util_mesh_delete_data_uncache(o->data);
@@ -960,10 +892,7 @@ void util_mesh_merge_geometry() {
 		tab_timeline_on_mesh_deleted(merged_names->buffer[i]);
 	}
 
-	for (i32 i = 0; i < g_project->_->layers->length; ++i) {
-		g_project->_->layers->buffer[i]->object_mask = 0;
-	}
-	g_context->layer_filter = 0;
+	g_context->layer_filter_object = 0;
 	tab_stages_prune();
 	tab_meshes_reset_preview_map();
 	util_mesh_geometry_joined();
@@ -986,9 +915,8 @@ void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 
 	string_array_t *merged_names = string_array_create(0);
 	for (i32 k = 1; k < merged->length; ++k) {
-		mesh_object_t *o          = merged->buffer[k];
-		i32            main_index = array_index_of(objects, main_object);
-		i32            index      = array_index_of(objects, o);
+		mesh_object_t *o     = merged->buffer[k];
+		i32            index = array_index_of(objects, o);
 
 		while (o->base->children->length > 0) {
 			object_t *child  = o->base->children->buffer[0];
@@ -999,24 +927,17 @@ void util_mesh_merge_geometry_objects(mesh_object_t_array_t *merged) {
 			transform_set_matrix(child->transform, mat4_mult_mat(world, mat4_inv(parent_world)));
 		}
 
+		// The joined geometry stays covered wherever the removed object was
+		layers_coverage_add_alias(o->paint_id, main_object->paint_id);
+		if (g_context->layer_filter_object == o->paint_id) {
+			g_context->layer_filter_object = main_object->paint_id;
+		}
+
 		string_array_push(merged_names, string_copy(o->base->name));
 		array_splice(objects, index, 1);
-		if (g_project->atlas_objects != NULL && index < g_project->atlas_objects->length) {
-			i32_array_splice(g_project->atlas_objects, index, 1);
-		}
 		object_set_parent(o->base, NULL);
 		util_mesh_delete_data_uncache(o->data);
 		mesh_object_remove(o);
-
-		i32 merged_mask = index + 1;
-		i32 new_mask    = (main_index < index ? main_index : main_index - 1) + 1;
-		for (i32 i = 0; i < g_project->_->layers->length; ++i) {
-			slot_layer_t *l = g_project->_->layers->buffer[i];
-			l->object_mask  = l->object_mask == merged_mask ? new_mask : l->object_mask > merged_mask ? l->object_mask - 1 : l->object_mask;
-		}
-		g_context->layer_filter = g_context->layer_filter == merged_mask  ? new_mask
-		                          : g_context->layer_filter > merged_mask ? g_context->layer_filter - 1
-		                                                                  : g_context->layer_filter;
 	}
 
 	tab_meshes_sort_hierarchy();
@@ -1074,6 +995,7 @@ void util_mesh_flip_normals(mesh_object_t_array_t *objects) {
 		}
 		mesh_data_t *g = o->data;
 		mesh_data_build_vertices(g->_->vertex_buffer, vas);
+		util_mesh_changed();
 	}
 	render_path_raytrace_ready = false;
 }
@@ -1199,6 +1121,7 @@ void util_mesh_calc_normals(mesh_object_t_array_t *objects, bool smooth) {
 		}
 
 		mesh_data_build_vertices(g->_->vertex_buffer, o->data->vertex_arrays);
+		util_mesh_changed();
 	}
 
 	util_mesh_merge(NULL);
@@ -1296,6 +1219,7 @@ void util_mesh_to_origin(mesh_object_t_array_t *objects) {
 		}
 
 		mesh_data_build_vertices(g->_->vertex_buffer, o->data->vertex_arrays);
+		util_mesh_changed();
 
 		for (i32 j = 0; j < g_project->_->paint_objects->length; ++j) {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[j];
@@ -1343,6 +1267,7 @@ void util_mesh_origin_to_geometry(mesh_object_t_array_t *objects) {
 		}
 		g->scale_pos = max_scale;
 		mesh_data_build_vertices(g->_->vertex_buffer, g->vertex_arrays);
+		util_mesh_changed();
 
 		// Every object using this data moves by the offset, its children move back
 		for (i32 j = 0; j < g_project->_->paint_objects->length; ++j) {
@@ -1455,6 +1380,7 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 		md->vertex_arrays->buffer[1]->values = new_nora;
 		md->vertex_arrays->buffer[2]->values = new_texa;
 		md->index_array                      = new_inda;
+		util_udim_unwrapped(md); // Unwrapped uvs are in 1001
 
 		if (md->_->owns_arrays) {
 			array_free(old_posa);
@@ -1485,6 +1411,7 @@ void util_mesh_uv_unwrap(mesh_object_t_array_t *objects) {
 
 	util_mesh_merge(NULL);
 	util_uv_uvmap_cached = false;
+	util_udim_unwrap_done();
 	layers_update_all_fill_layers();
 }
 
@@ -2972,20 +2899,6 @@ void util_mesh_subdivide(mesh_object_t_array_t *objects) {
 	_util_mesh_modifier_end(objects, false);
 }
 
-static void _util_mesh_shift_object_masks(i32 from) {
-	if (g_project->_->layers != NULL) {
-		for (i32 i = 0; i < g_project->_->layers->length; ++i) {
-			slot_layer_t *l = g_project->_->layers->buffer[i];
-			if (l->object_mask >= from) {
-				++l->object_mask;
-			}
-		}
-	}
-	if (g_context->layer_filter >= from) {
-		++g_context->layer_filter;
-	}
-}
-
 mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 	// Mesh
 	if (so == NULL) {
@@ -2995,12 +2908,12 @@ mesh_object_t *util_mesh_duplicate_object(mesh_object_t *so) {
 	mesh_data_t   *data = so->data;
 	mesh_object_t *dup  = scene_add_mesh_object(data, so->material, so->base->parent);
 	transform_set_matrix(dup->base->transform, so->base->transform->local);
+	project_assign_object_id(dup);
 
 	// Insert below the original
 	i32 index = array_index_of(g_project->_->paint_objects, so);
 	i32 at    = index < 0 ? g_project->_->paint_objects->length : index + 1;
 	array_insert((any_array_t *)g_project->_->paint_objects, at, dup);
-	_util_mesh_shift_object_masks(at + 1);
 
 	// Ensure unique name
 	dup->base->name = string_copy(_import_mesh_unique_name(so->base->name));
@@ -3037,6 +2950,7 @@ void util_mesh_duplicate() {
 	                         ? (rig_duplicate(rig_index_of_object(g_context->paint_object)), g_context->paint_object)
 	                         : util_mesh_duplicate_object(g_context->paint_object);
 	if (dup != NULL) {
+		meta_object_set(dup, meta_copy_or_null(meta_object(g_context->paint_object)));
 		g_context->paint_object   = dup;
 		ui_header_handle->redraws = 2;
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -3209,6 +3123,23 @@ void util_mesh_split(mesh_object_t *o) {
 		i32 c                                     = island[_util_mesh_bevel_find(uf, v)];
 		raws[c]->index_array->buffer[icount[c]++] = remap[v];
 	}
+	// Udim tile data follows its vertices into the parts
+	bool          udim  = util_udim_has_tiles(g);
+	i16_array_t **utex  = udim ? malloc(count * sizeof(i16_array_t *)) : NULL;
+	i16_array_t **utile = udim ? malloc(count * sizeof(i16_array_t *)) : NULL;
+	for (i32 c = 0; udim && c < count; ++c) {
+		utex[c]  = i16_array_create(vcount[c] * 2);
+		utile[c] = i16_array_create(vcount[c]);
+	}
+	for (i32 v = 0; udim && v < num_verts; ++v) {
+		if (remap[v] < 0) {
+			continue;
+		}
+		i32 c                             = island[_util_mesh_bevel_find(uf, v)];
+		utex[c]->buffer[remap[v] * 2]     = g->_->udim_tex->buffer[v * 2];
+		utex[c]->buffer[remap[v] * 2 + 1] = g->_->udim_tex->buffer[v * 2 + 1];
+		utile[c]->buffer[remap[v]]        = g->_->udim_tile->buffer[v];
+	}
 	free(uf);
 	free(island);
 	free(remap);
@@ -3222,6 +3153,10 @@ void util_mesh_split(mesh_object_t *o) {
 	mesh_data_t *md    = mesh_data_create(raws[0]);
 	md->_->owns_arrays = true;
 	md->_->skin_frame  = -1;
+	if (udim) {
+		md->_->udim_tex  = utex[0];
+		md->_->udim_tile = utile[0];
+	}
 	mesh_object_set_data(o, md);
 	if (!shared) {
 		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, g);
@@ -3240,13 +3175,18 @@ void util_mesh_split(mesh_object_t *o) {
 		md                 = mesh_data_create(raws[c]);
 		md->_->owns_arrays = true;
 		md->_->skin_frame  = -1;
+		if (udim) {
+			md->_->udim_tex  = utex[c];
+			md->_->udim_tile = utile[c];
+		}
 
 		mesh_object_t *p = scene_add_mesh_object(md, o->material, o->base->parent);
 		p->base->name    = string_copy(name);
 		p->base->visible = o->base->visible;
 		transform_set_matrix(p->base->transform, o->base->transform->local);
+		project_assign_object_id(p);
 		array_insert((any_array_t *)objects, index + c, p);
-		_util_mesh_shift_object_masks(index + 2);
+		layers_coverage_add_alias(o->paint_id, p->paint_id); // Same geometry as before the split
 		tab_stages_add_object(p->base->name);
 
 		if (mat_index >= 0) {
@@ -3257,6 +3197,8 @@ void util_mesh_split(mesh_object_t *o) {
 		}
 	}
 	free(raws);
+	free(utex);
+	free(utile);
 
 	if (mat_index >= 0) {
 		g_project->mesh_materials = i32_array_create(0);
@@ -3309,6 +3251,7 @@ void util_mesh_rename(mesh_object_t *o, char *name) {
 	name = string_copy(name);
 	tab_stages_rename_object(o->base->name, name);
 	o->base->name = name;
+	util_mesh_changed();
 	// Mesh data shared by linked duplicates is named after the object holding it
 	if (o->data != NULL && util_mesh_data_owner(o->data) == array_index_of(g_project->_->paint_objects, o)) {
 		o->data->name = string_copy(name);

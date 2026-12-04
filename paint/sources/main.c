@@ -24,6 +24,7 @@
 #include "io/import_text.c"
 #include "io/import_texture.c"
 #include "io/import_theme.c"
+#include "io/project_format.c"
 
 #include "nodes_brush/boolean_node.c"
 #include "nodes_brush/brush_output_node.c"
@@ -91,6 +92,7 @@
 #include "nodes_material/sky_texture_node.c"
 #include "nodes_material/terrain_node.c"
 #include "nodes_material/text_texture_node.c"
+#include "nodes_material/texture_slot_node.c"
 #include "nodes_material/texture_coordinate_node.c"
 #include "nodes_material/tilesheet_animation_node.c"
 #include "nodes_material/tilesheet_node.c"
@@ -159,6 +161,7 @@
 #include "render/make_particle.c"
 #include "render/make_picking.c"
 #include "render/make_sculpt.c"
+#include "render/make_sculpt_coverage.c"
 #include "render/make_texcoord.c"
 #include "render/render_compass.c"
 #include "render/render_envsphere.c"
@@ -175,6 +178,7 @@
 #include "render/render_pathsphere.c"
 
 #include "ui/box_append.c"
+#include "ui/box_asset_details.c"
 #include "ui/box_export.c"
 #include "ui/box_import_mesh.c"
 #include "ui/box_new_project.c"
@@ -194,6 +198,7 @@
 #include "ui/tab_swatches.c"
 #include "ui/tab_textures.c"
 #include "ui/tab_timeline.c"
+#include "ui/ui_asset_tags.c"
 #include "ui/ui_base.c"
 #include "ui/ui_box.c"
 #include "ui/ui_dock.c"
@@ -208,6 +213,8 @@
 #include "ui/ui_view2d.c"
 
 #include "util/edit_uvmap.c"
+#include "util/util_asset_selection.c"
+#include "util/util_asset_tray.c"
 #include "util/util_brush.c"
 #include "util/util_clone.c"
 #include "util/util_csg.c"
@@ -217,7 +224,9 @@
 #include "util/util_env.c"
 #include "util/util_geom.c"
 #include "util/util_layer.c"
+#include "util/util_layer_coverage.c"
 #include "util/util_mesh.c"
+#include "util/util_meta.c"
 #include "util/util_nodes.c"
 #include "util/util_particle.c"
 #include "util/util_path.c"
@@ -235,9 +244,12 @@
 #include "util/util_stencil.c"
 #include "util/util_text_tool.c"
 #include "util/util_texture.c"
+#include "util/util_texture_slot.c"
 #include "util/util_touch.c"
+#include "util/util_udim.c"
 #include "util/util_ui.c"
 #include "util/util_uv.c"
+#include "util/util_uv_overlap.c"
 #include "util/util_uv_unwrap.c"
 #include "util/util_version.c"
 
@@ -355,6 +367,7 @@ void _kickstart() {
 
 	g_project                     = calloc(1, sizeof(project_t));
 	g_project->_                  = calloc(1, sizeof(project_runtime_t));
+	util_udim_set_tiles(NULL);
 	g_project->_->filepath        = "";
 	g_project->_->assets          = any_array_create_from_raw((void *[]){}, 0);
 	g_project->mesh_assets        = any_array_create_from_raw((void *[]){}, 0);

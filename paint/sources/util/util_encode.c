@@ -40,7 +40,7 @@ void util_encode_mesh_datas(mesh_data_t_array_t *datas) {
 			armpack_encode_string("data");
 			armpack_encode_string(datas->buffer[i]->vertex_arrays->buffer[j]->data);
 			armpack_encode_string("values");
-			armpack_encode_array_i16(datas->buffer[i]->vertex_arrays->buffer[j]->values);
+			armpack_encode_array_i16(project_format_mesh_values(datas->buffer[i], datas->buffer[i]->vertex_arrays->buffer[j]));
 		}
 		armpack_encode_string("index_array");
 		armpack_encode_array_i32(datas->buffer[i]->index_array);
@@ -207,14 +207,14 @@ buffer_t *util_encode_project(project_t *raw) {
 	                    util_encode_buffers_size(raw->material_icons) + util_encode_buffers_size(raw->mesh_icons) + util_encode_buffers_size(raw->mesh_skins) +
 	                    util_encode_f32_arrays_size(raw->mesh_transforms) + util_encode_f32_arrays_size(raw->mesh_paths) +
 	                    util_encode_timeline_layers_size(raw->timeline_layers) + util_encode_timeline_meshes_size(raw->timeline_meshes) +
-	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0);
+	                    (raw->rigs != NULL ? ((buffer_t *)raw->rigs)->length : 0) + project_format_encode_size(raw);
 	buffer_t *encoded = malloc(sizeof(buffer_t));
 	encoded->buffer   = malloc(size);
 	encoded->length   = size;
 	encoded->capacity = size;
 
 	armpack_encode_start(encoded->buffer);
-	armpack_encode_map(47);
+	armpack_encode_map(50);
 
 	armpack_encode_string("version");
 	armpack_encode_string(raw->version);
@@ -509,10 +509,6 @@ buffer_t *util_encode_project(project_t *raw) {
 		armpack_encode_null();
 	}
 
-	armpack_encode_string("atlas_objects");
-	armpack_encode_array_i32(raw->atlas_objects);
-	armpack_encode_string("atlas_names");
-	armpack_encode_array_string(raw->atlas_names);
 	armpack_encode_string("script_datas");
 	armpack_encode_array_string(raw->script_datas);
 	armpack_encode_string("script_names");
@@ -632,6 +628,8 @@ buffer_t *util_encode_project(project_t *raw) {
 	else {
 		armpack_encode_null();
 	}
+
+	project_format_encode_project(raw);
 
 	armpack_encode_string("rigs");
 	if (raw->rigs != NULL) {

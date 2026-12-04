@@ -26,6 +26,7 @@ void export_arm_run_mesh(char *path, mesh_object_t_array_t *paint_objects) {
 	mesh_data_t_array_t *mesh_datas = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < paint_objects->length; ++i) {
 		mesh_object_t *p = paint_objects->buffer[i];
+		util_udim_ensure(p->data); // Tile-local uvs are written, the tiles themselves are not (mesh only file)
 		any_array_push(mesh_datas, export_arm_named_mesh_data(p));
 	}
 
@@ -369,7 +370,6 @@ buffer_t *export_arm_encode_project(char *path) {
 		d->decal_mat          = l->uv_type == UV_TYPE_PROJECT ? mat4_to_f32_array(l->decal_mat) : NULL;
 		d->opacity_mask       = l->mask_opacity;
 		d->fill_material      = l->fill_material != NULL ? array_index_of(g_project->_->materials, l->fill_material) : -1;
-		d->object_mask        = l->object_mask;
 		d->blending           = l->blending;
 		d->parent             = l->parent != NULL ? array_index_of(g_project->_->layers, l->parent) : -1;
 		d->visible            = l->visible;
@@ -443,6 +443,7 @@ buffer_t *export_arm_encode_project(char *path) {
 		any_array_push(mesh_transforms, ar);
 	}
 	g_project->mesh_transforms = mesh_transforms;
+	project_format_save_prep(g_project);
 	util_path_tool_export();
 
 	// Source mesh bytes
@@ -513,6 +514,7 @@ buffer_t *export_arm_encode_project(char *path) {
 
 	export_arm_progress(0.8);
 	buffer_t *buffer = util_encode_project(g_project);
+	project_format_save_done(g_project);
 	nodes_mesh_export_end();
 	sim_world_export_end();
 
@@ -620,13 +622,25 @@ packed_asset_t_array_t *export_arm_get_packed_assets(char *project_path, string_
 	return packed_assets;
 }
 
+static meta_t_array_t *export_arm_metas(asset_t_array_t *assets, meta_category_t category, meta_t *item) {
+	meta_t_array_t *metas = any_array_create(0);
+	for (i32 i = 0; i < assets->length; ++i) {
+		project_format_add_entry(metas, assets->buffer[i]->meta, META_CATEGORY_TEXTURE, i);
+	}
+	project_format_add_entry(metas, item, category, 0);
+	return metas;
+}
+
 void export_arm_run_material(char *path) {
+	export_arm_material(g_context->material, path);
+}
+
+void export_arm_material(slot_material_t *m, char *path) {
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
 	}
 	ui_node_canvas_t_array_t *mnodes  = any_array_create_from_raw((void *[]){}, 0);
 	ui_node_canvas_t_array_t *mgroups = NULL;
-	slot_material_t          *m       = g_context->material;
 	ui_node_canvas_t         *c       = util_clone_canvas(m->canvas);
 	asset_t_array_t          *assets  = any_array_create_from_raw((void *[]){}, 0);
 	if (ui_nodes_has_group(c)) {
@@ -680,6 +694,7 @@ void export_arm_run_material(char *path) {
 	raw->material_datas  = mdata2;
 	raw->assets          = texture_files;
 	raw->packed_assets   = packed_assets;
+	raw->metas           = export_arm_metas(assets, META_CATEGORY_MATERIAL, m->meta);
 
 	if (g_context->write_icon_on_export) { // Separate icon files
 		buffer_t *buf = buffer_half_to_u8(gpu_get_texture_pixels(m->image));
@@ -698,11 +713,14 @@ void export_arm_run_material(char *path) {
 }
 
 void export_arm_run_brush(char *path) {
+	export_arm_brush(g_context->brush, path);
+}
+
+void export_arm_brush(slot_brush_t *b, char *path) {
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
 	}
 	ui_node_canvas_t_array_t *bnodes = any_array_create_from_raw((void *[]){}, 0);
-	slot_brush_t             *b      = g_context->brush;
 	ui_node_canvas_t         *c      = util_clone_canvas(b->canvas);
 	asset_t_array_t          *assets = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < c->nodes->length; ++i) {
@@ -730,6 +748,7 @@ void export_arm_run_brush(char *path) {
 	raw->brush_icons   = bicons;
 	raw->assets        = texture_files;
 	raw->packed_assets = packed_assets;
+	raw->metas         = export_arm_metas(assets, META_CATEGORY_BRUSH, b->meta);
 
 	if (g_context->write_icon_on_export) { // Separate icon files
 		buffer_t *buf = gpu_get_texture_pixels(b->image);

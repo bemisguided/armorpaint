@@ -27,7 +27,7 @@ static char *sky_texture_node_sample(ui_node_t *node) {
 			uv_src = string_tmp("(%s).xy", parser_material_parse_vector_input(node->inputs->buffer[0]));
 		}
 		else {
-			uv_src = parser_material_atlas_uv ? "tex_coord_atlas" : "tex_coord";
+			uv_src = "tex_coord";
 		}
 
 		// Equirectangular map wraps horizontally and clamps vertically to avoid pole bleeding

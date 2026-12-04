@@ -57,7 +57,7 @@ char *history_action_to_string(history_action_t action) {
 		return tr("Layer Visibility");
 	case HISTORY_ACTION_LAYER_NAME:
 		return tr("Rename Layer");
-	case HISTORY_ACTION_LAYER_OBJECT:
+	case HISTORY_ACTION_LAYER_COVERAGE:
 		return tr("Layer Object");
 	case HISTORY_ACTION_LAYER_SCALE:
 		return tr("Layer UV Scale");
@@ -83,6 +83,10 @@ char *history_action_to_string(history_action_t action) {
 		return tr("Edit Swatch");
 	case HISTORY_ACTION_OBJECT_TRANSFORM:
 		return tr("Transform Object");
+	case HISTORY_ACTION_RENAME_ASSET:
+		return tr("Rename");
+	case HISTORY_ACTION_EDIT_META:
+		return tr("Edit Details");
 	}
 	return tr("Paint");
 }
@@ -95,7 +99,12 @@ void history_undo_invert_mask(history_step_t *step) {
 static void history_step_free(history_step_t *step) {
 	for (i32 i = 0; step->merge_layers != NULL && i < step->merge_layers->length; ++i) {
 		slot_layer_unload(step->merge_layers->buffer[i]);
+		meta_free(step->merge_layers->buffer[i]->meta); // Saved layers are out of the project, their metadata goes with the step
 	}
+	meta_free(step->layer_meta);
+	meta_free(step->meta);
+	free(step->asset_expected_name);
+	free(step->asset_swap_name);
 	free(step);
 }
 
@@ -175,12 +184,6 @@ void history_update_fill_layer(slot_layer_t *l) {
 	layers_update_fill_layers();
 }
 
-void history_layer_object_clear(slot_layer_t *l) {
-	g_context->material = l->fill_material;
-	slot_layer_clear(l, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
-	layers_update_fill_layers();
-}
-
 void history_swap_layer_props(history_step_t *step) {
 	slot_layer_t *l = g_project->_->layers->buffer[step->layer];
 
@@ -199,18 +202,12 @@ void history_swap_layer_props(history_step_t *step) {
 		step->layer_name = t;
 		context_set_layer(l);
 	}
-	else if (step->action == HISTORY_ACTION_LAYER_OBJECT) {
-		i32 t              = l->object_mask;
-		l->object_mask     = step->layer_object;
-		step->layer_object = t;
+	else if (step->action == HISTORY_ACTION_LAYER_COVERAGE) {
+		meta_t *meta     = l->meta; // Both are owned copies, the swap never shares one
+		l->meta          = step->layer_meta;
+		step->layer_meta = meta;
 		context_set_layer(l);
-		make_material_parse_mesh_material();
-		if (l->fill_material != NULL) {
-			sys_notify_on_next_frame(&history_layer_object_clear, l);
-		}
-		else {
-			layers_set_object_mask();
-		}
+		tab_layers_coverage_changed(l);
 	}
 	else if (step->action == HISTORY_ACTION_LAYER_SCALE) {
 		f32 t             = l->scale;
@@ -238,10 +235,33 @@ void history_swap_layer_props(history_step_t *step) {
 	}
 }
 
+// A removed material or brush slot leaves its metadata in the step
+static void history_new_material_slot(history_step_t *step) {
+	g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
+	array_insert(g_project->_->materials, step->material, g_context->material);
+	g_context->material->canvas = step->canvas;
+	g_context->material->meta   = step->meta;
+	step->meta                  = NULL;
+	ui_nodes_canvas_changed();
+	ui_nodes_hwnd->redraws = 2;
+	// The restored slot has a blank preview and no shader yet
+	tab_materials_update_material();
+}
+
+static void history_delete_material_slot(history_step_t *step) {
+	g_context->material       = g_project->_->materials->buffer[step->material];
+	step->canvas              = g_context->material->canvas;
+	step->meta                = g_context->material->meta;
+	g_context->material->meta = NULL;
+	slot_material_delete(g_context->material);
+}
+
 void history_new_brush_slot(history_step_t *step) {
 	slot_brush_t *b = slot_brush_create(NULL);
 	array_insert(g_project->_->brushes, step->brush, b);
-	b->canvas = step->canvas;
+	b->canvas  = step->canvas;
+	b->meta    = step->meta;
+	step->meta = NULL;
 	context_set_brush(b);
 	ui_nodes_canvas_changed();
 	ui_nodes_hwnd->redraws = 2;
@@ -250,7 +270,9 @@ void history_new_brush_slot(history_step_t *step) {
 }
 
 void history_delete_brush_slot(history_step_t *step) {
-	step->canvas = g_project->_->brushes->buffer[step->brush]->canvas;
+	step->canvas                                     = g_project->_->brushes->buffer[step->brush]->canvas;
+	step->meta                                       = g_project->_->brushes->buffer[step->brush]->meta;
+	g_project->_->brushes->buffer[step->brush]->meta = NULL;
 	if (g_project->_->brushes->length > 1) {
 		context_select_brush(step->brush == g_project->_->brushes->length - 1 ? step->brush - 1 : step->brush + 1);
 	}
@@ -294,6 +316,55 @@ void history_swap_swatch(history_step_t *step) {
 	g_context->picked_color = util_clone_swatch_color(s);
 	ui_dock_redraw(TAB_AREA_STATUS);
 	ui_header_handle->redraws = 2;
+}
+
+static ui_node_canvas_t *history_slot_canvas(meta_category_t category, void *slot) {
+	return category == META_CATEGORY_MATERIAL ? ((slot_material_t *)slot)->canvas : ((slot_brush_t *)slot)->canvas;
+}
+
+static i32 history_asset_index(history_step_t *step) {
+	meta_category_t category = step->asset_category;
+	i32             index    = meta_item_index(category, step->asset_ref);
+	if (index < 0 && (category == META_CATEGORY_MATERIAL || category == META_CATEGORY_BRUSH)) { // The undo of a delete puts a new slot in the list
+		index = step->asset_index;
+		if (!string_equals(meta_item_name(category, index), step->asset_expected_name)) { // Moved in the tray, names are unique
+			for (index = meta_count(category) - 1; index >= 0; --index) {
+				if (string_equals(meta_item_name(category, index), step->asset_expected_name)) {
+					break;
+				}
+			}
+		}
+	}
+	if (index < 0 || !string_equals(meta_item_name(category, index), step->asset_expected_name)) {
+		return -1;
+	}
+	step->asset_ref   = meta_item(category, index);
+	step->asset_index = index;
+	return index;
+}
+
+static void history_swap_asset_name(history_step_t *step) {
+	if (history_asset_index(step) < 0) {
+		return;
+	}
+	ui_node_canvas_t *canvas = history_slot_canvas(step->asset_category, step->asset_ref);
+	char             *name   = canvas->name;
+	canvas->name             = step->asset_swap_name;
+	step->asset_swap_name    = name;
+	free(step->asset_expected_name);
+	step->asset_expected_name = string_copy(canvas->name);
+	ui_nodes_hwnd->redraws    = 2;
+	base_redraw_ui();
+}
+
+static void history_swap_meta(history_step_t *step) {
+	i32 index = history_asset_index(step);
+	if (index < 0) {
+		return;
+	}
+	meta_swap(step->asset_category, index, &step->meta);
+	ui_box_hwnd->redraws = 2;
+	base_redraw_ui();
 }
 
 void history_swap_object_transform(history_step_t *step) {
@@ -513,7 +584,7 @@ void history_undo() {
 			step->layer_blending       = t;
 			make_material_parse_mesh_material();
 		}
-		else if (step->action == HISTORY_ACTION_LAYER_VISIBLE || step->action == HISTORY_ACTION_LAYER_NAME || step->action == HISTORY_ACTION_LAYER_OBJECT ||
+		else if (step->action == HISTORY_ACTION_LAYER_VISIBLE || step->action == HISTORY_ACTION_LAYER_NAME || step->action == HISTORY_ACTION_LAYER_COVERAGE ||
 		         step->action == HISTORY_ACTION_LAYER_SCALE || step->action == HISTORY_ACTION_LAYER_ANGLE || step->action == HISTORY_ACTION_LAYER_UV_TYPE) {
 			history_swap_layer_props(step);
 		}
@@ -538,6 +609,12 @@ void history_undo() {
 		else if (step->action == HISTORY_ACTION_OBJECT_TRANSFORM) {
 			history_swap_object_transform(step);
 		}
+		else if (step->action == HISTORY_ACTION_RENAME_ASSET) {
+			history_swap_asset_name(step);
+		}
+		else if (step->action == HISTORY_ACTION_EDIT_META) {
+			history_swap_meta(step);
+		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
 			node_group_t *ng = calloc(1, sizeof(node_group_t));
 			ng->canvas       = NULL;
@@ -546,21 +623,13 @@ void history_undo() {
 			history_swap_canvas(step);
 		}
 		else if (step->action == HISTORY_ACTION_NEW_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DUPLICATE_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else { // Paint operation
 			history_undo_i    = history_undo_i - 1 < 0 ? g_config->undo_steps - 1 : history_undo_i - 1;
@@ -613,11 +682,24 @@ slot_layer_t *history_undo_slot(i32 i) {
 
 static i32 history_pending_undo_slots = 0; // Undo layers written for the next pushed step
 
-void history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
+// Returns false when the copy was skipped, the caller must then not push a history step
+bool history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 	char *to_id_s   = i32_to_string(to_id);
 	char *from_id_s = i32_to_string(from_id);
 	if (history_undo_layers != NULL && to_id < history_undo_layers->length) {
 		history_undo_slot(to_id);
+	}
+	// A very large layer can fail to allocate its undo textures (out of GPU memory), skip the copy instead of crashing
+	bool  is_sculpt     = !is_mask && g_context->layer->texpaint_sculpt != NULL;
+	char *undo_names[3] = {string_tmp(is_sculpt ? "texpaint_sculpt_undo%s" : "texpaint_undo%s", to_id_s), string_tmp("texpaint_nor_undo%s", to_id_s),
+	                       string_tmp("texpaint_pack_undo%s", to_id_s)};
+	i32   undo_count    = is_mask || is_sculpt ? 1 : 3;
+	for (i32 i = 0; i < undo_count; ++i) {
+		render_target_t *rt = any_map_get(render_path_render_targets, undo_names[i]);
+		if (rt == NULL || rt->_image == NULL) {
+			console_error(tr("Not enough memory for the undo step, lower the resolution"));
+			return false;
+		}
 	}
 	if (is_mask) {
 		render_path_set_target(string_tmp("texpaint_undo%s", to_id_s), NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
@@ -649,13 +731,17 @@ void history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 	}
 	history_undo_i = (history_undo_i + 1) % g_config->undo_steps;
 	history_pending_undo_slots++;
+	return true;
 }
 
-void history_copy_merging_layers2(slot_layer_t_array_t *layers) {
+bool history_copy_merging_layers2(slot_layer_t_array_t *layers) {
 	for (i32 i = 0; i < layers->length; ++i) {
 		slot_layer_t *layer = layers->buffer[i];
-		history_copy_to_undo(layer->id, history_undo_i, slot_layer_is_mask(layer));
+		if (!history_copy_to_undo(layer->id, history_undo_i, slot_layer_is_mask(layer))) {
+			return false;
+		}
 	}
+	return true;
 }
 
 void history_redo_duplicate_layer(void *_) {
@@ -692,6 +778,7 @@ void history_redo() {
 		         step->action == HISTORY_ACTION_NEW_FILL_MASK) {
 			slot_layer_t *parent = step->layer_parent > 0 ? g_project->_->layers->buffer[step->layer_parent - 1] : NULL;
 			slot_layer_t *l      = slot_layer_create("", step->layer_type, parent);
+			l->meta              = meta_copy_or_null(step->layer_meta);
 			array_insert(g_project->_->layers, step->layer, l);
 			if (step->action == HISTORY_ACTION_NEW_BLACK_MASK) {
 				sys_notify_on_next_frame(&history_redo_new_black_mask, l);
@@ -793,7 +880,7 @@ void history_redo() {
 			step->layer_blending       = t;
 			make_material_parse_mesh_material();
 		}
-		else if (step->action == HISTORY_ACTION_LAYER_VISIBLE || step->action == HISTORY_ACTION_LAYER_NAME || step->action == HISTORY_ACTION_LAYER_OBJECT ||
+		else if (step->action == HISTORY_ACTION_LAYER_VISIBLE || step->action == HISTORY_ACTION_LAYER_NAME || step->action == HISTORY_ACTION_LAYER_COVERAGE ||
 		         step->action == HISTORY_ACTION_LAYER_SCALE || step->action == HISTORY_ACTION_LAYER_ANGLE || step->action == HISTORY_ACTION_LAYER_UV_TYPE) {
 			history_swap_layer_props(step);
 		}
@@ -818,28 +905,24 @@ void history_redo() {
 		else if (step->action == HISTORY_ACTION_OBJECT_TRANSFORM) {
 			history_swap_object_transform(step);
 		}
+		else if (step->action == HISTORY_ACTION_RENAME_ASSET) {
+			history_swap_asset_name(step);
+		}
+		else if (step->action == HISTORY_ACTION_EDIT_META) {
+			history_swap_meta(step);
+		}
 		else if (step->action == HISTORY_ACTION_DELETE_NODE_GROUP) {
 			history_swap_canvas(step);
 			array_remove(history_groups(step), history_groups(step)->buffer[step->canvas_group]);
 		}
 		else if (step->action == HISTORY_ACTION_NEW_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DELETE_MATERIAL) {
-			g_context->material = g_project->_->materials->buffer[step->material];
-			step->canvas        = g_context->material->canvas;
-			slot_material_delete(g_context->material);
+			history_delete_material_slot(step);
 		}
 		else if (step->action == HISTORY_ACTION_DUPLICATE_MATERIAL) {
-			g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
-			array_insert(g_project->_->materials, step->material, g_context->material);
-			g_context->material->canvas = step->canvas;
-			ui_nodes_canvas_changed();
-			ui_nodes_hwnd->redraws = 2;
+			history_new_material_slot(step);
 		}
 		else { // Paint operation
 			slot_layer_t *lay = history_undo_slot(history_undo_i);
@@ -873,6 +956,9 @@ void history_redo() {
 	base_redraw_status();
 }
 
+static i32  history_group_depth  = 0;
+static bool history_group_pushed = false;
+
 void history_reset() {
 	if (history_steps != NULL) {
 		for (i32 i = 0; i < history_steps->length; ++i) {
@@ -894,20 +980,40 @@ void history_reset() {
 	history_redos              = 0;
 	history_undo_i             = 0;
 	history_pending_undo_slots = 0;
+	history_group_depth        = 0;
 }
 
-// Keeps at most undo_steps steps, and at most undo_steps undo layers written by them: the undo layers are a ring of that size,
-// a step whose layers were overwritten would undo to the wrong content. The newest step always stays.
+void history_group_begin() {
+	if (history_group_depth++ == 0) {
+		history_group_pushed = false;
+	}
+}
+
+void history_group_end() {
+	if (history_group_depth > 0) {
+		history_group_depth--;
+	}
+}
+
+// Keeps at most undo_steps groups (a step and the with_prev steps after it), old groups go whole. The steps also keep at most undo_steps
+// undo layers: the undo layers are a ring of that size, a step whose layers were overwritten would undo to the wrong content. Only a group
+// writing more layers than that is cut. The newest step always stays.
 static void history_trim() {
 	while (history_steps->length > 2) {
-		i32 slots = 0;
+		i32 groups = 0;
+		i32 slots  = 0;
 		for (i32 i = 1; i < history_steps->length; ++i) {
+			groups += history_steps->buffer[i]->with_prev ? 0 : 1;
 			slots += history_steps->buffer[i]->undo_slots;
 		}
-		if (history_steps->length - 1 <= g_config->undo_steps && slots <= g_config->undo_steps) {
+		if (groups <= g_config->undo_steps && slots <= g_config->undo_steps) {
 			break;
 		}
+		// The first step is the base that is never undone, an older group is dropped as a whole
 		history_step_free(array_shift(history_steps));
+		while (groups > 1 && history_steps->length > 1 && history_steps->buffer[1]->with_prev) {
+			history_step_free(array_shift(history_steps));
+		}
 	}
 	history_undos = history_steps->length - 1;
 }
@@ -950,11 +1056,15 @@ history_step_t *history_push(history_action_t action) {
 	step->material       = mpos;
 	step->brush          = bpos;
 	step->layer_opacity  = g_context->layer->mask_opacity;
-	step->layer_object   = g_context->layer->object_mask;
 	step->layer_blending = g_context->layer->blending;
 
 	step->undo_slots           = history_pending_undo_slots;
 	history_pending_undo_slots = 0;
+
+	if (history_group_depth > 0) {
+		step->with_prev      = history_group_pushed;
+		history_group_pushed = true;
+	}
 
 	any_array_push(history_steps, step);
 	history_trim();
@@ -970,9 +1080,13 @@ void history_edit_nodes(ui_node_canvas_t *canvas, i32 canvas_type, i32 canvas_gr
 
 void history_paint() {
 	bool is_mask = slot_layer_is_mask(g_context->layer);
-	history_copy_to_undo(g_context->layer->id, history_undo_i, is_mask);
+	bool copied  = history_copy_to_undo(g_context->layer->id, history_undo_i, is_mask);
 
-	history_push_undo    = false;
+	history_push_undo = false;
+	if (!copied) {
+		return; // No undo textures, paint without a history step
+	}
+
 	history_step_t *step = history_push(HISTORY_ACTION_PAINT);
 	step->name           = tr(ui_toolbar_tool_names->buffer[g_context->tool]);
 
@@ -983,7 +1097,8 @@ void history_paint() {
 }
 
 void history_new_layer() {
-	history_push(HISTORY_ACTION_NEW_LAYER);
+	history_step_t *step = history_push(HISTORY_ACTION_NEW_LAYER);
+	step->layer_meta     = meta_copy_or_null(g_context->layer->meta); // Coverage from the layer filter, the redo creates a fresh layer
 }
 
 void history_new_black_mask() {
@@ -1090,7 +1205,9 @@ void history_apply_mask() {
 		slot_layer_t         *group  = g_context->layer->parent;
 		slot_layer_t_array_t *layers = slot_layer_get_children(group);
 		array_insert(layers, 0, g_context->layer);
-		history_copy_merging_layers2(layers);
+		if (!history_copy_merging_layers2(layers)) {
+			return;
+		}
 	}
 	else {
 		slot_layer_t_array_t *layers = any_array_create_from_raw(
@@ -1099,7 +1216,9 @@ void history_apply_mask() {
 		        g_context->layer->parent,
 		    },
 		    2);
-		history_copy_merging_layers2(layers);
+		if (!history_copy_merging_layers2(layers)) {
+			return;
+		}
 	}
 	history_push(HISTORY_ACTION_APPLY_MASK);
 }
@@ -1109,22 +1228,30 @@ void history_invert_mask() {
 }
 
 void history_to_fill_layer() {
-	history_copy_to_undo(g_context->layer->id, history_undo_i, false);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
+		return;
+	}
 	history_push(HISTORY_ACTION_TO_FILL_LAYER);
 }
 
 void history_to_fill_mask() {
-	history_copy_to_undo(g_context->layer->id, history_undo_i, true);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
+		return;
+	}
 	history_push(HISTORY_ACTION_TO_FILL_MASK);
 }
 
 void history_to_paint_layer() {
-	history_copy_to_undo(g_context->layer->id, history_undo_i, false);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
+		return;
+	}
 	history_push(HISTORY_ACTION_TO_PAINT_LAYER);
 }
 
 void history_to_paint_mask() {
-	history_copy_to_undo(g_context->layer->id, history_undo_i, true);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
+		return;
+	}
 	history_push(HISTORY_ACTION_TO_PAINT_MASK);
 }
 
@@ -1151,8 +1278,9 @@ void history_layer_name(slot_layer_t *l, char *prev_name) {
 	g_context->layer     = prev;
 }
 
-void history_layer_object() {
-	history_push(HISTORY_ACTION_LAYER_OBJECT);
+void history_layer_coverage() {
+	history_step_t *step = history_push(HISTORY_ACTION_LAYER_COVERAGE);
+	step->layer_meta     = g_context->layer->meta != NULL ? meta_copy(g_context->layer->meta) : NULL; // Swapped back by undo and redo
 }
 
 void history_layer_scale() {
@@ -1177,9 +1305,11 @@ void history_new_brush() {
 }
 
 void history_delete_brush() {
-	history_step_t *step = history_push(HISTORY_ACTION_DELETE_BRUSH);
-	step->canvas_type    = CANVAS_TYPE_BRUSH;
-	step->canvas         = util_clone_canvas(g_context->brush->canvas);
+	history_step_t *step   = history_push(HISTORY_ACTION_DELETE_BRUSH);
+	step->canvas_type      = CANVAS_TYPE_BRUSH;
+	step->canvas           = util_clone_canvas(g_context->brush->canvas);
+	step->meta             = g_context->brush->meta; // The brush is removed right after
+	g_context->brush->meta = NULL;
 }
 
 void history_duplicate_brush() {
@@ -1200,6 +1330,24 @@ void history_object_transform(mesh_object_t *o, vec4_t loc, quat_t rot, vec4_t s
 	step->object_loc   = loc;
 	step->object_rot   = rot;
 	step->object_scale = scale;
+}
+
+void history_rename_asset(meta_category_t category, void *slot, i32 index, char *prev_name) {
+	history_step_t *step      = history_push(HISTORY_ACTION_RENAME_ASSET);
+	step->asset_category      = category;
+	step->asset_ref           = slot;
+	step->asset_index         = index;
+	step->asset_expected_name = string_copy(history_slot_canvas(category, slot)->name);
+	step->asset_swap_name     = string_copy(prev_name);
+}
+
+void history_edit_meta(meta_category_t category, i32 index, meta_t *prev) {
+	history_step_t *step      = history_push(HISTORY_ACTION_EDIT_META);
+	step->asset_category      = category;
+	step->asset_ref           = meta_item(category, index);
+	step->asset_index         = index;
+	step->asset_expected_name = string_copy(meta_item_name(category, index));
+	step->meta                = prev;
 }
 
 void history_new_swatch() {
@@ -1242,9 +1390,11 @@ void history_new_material() {
 }
 
 void history_delete_material() {
-	history_step_t *step = history_push(HISTORY_ACTION_DELETE_MATERIAL);
-	step->canvas_type    = 0;
-	step->canvas         = util_clone_canvas(g_context->material->canvas);
+	history_step_t *step      = history_push(HISTORY_ACTION_DELETE_MATERIAL);
+	step->canvas_type         = 0;
+	step->canvas              = util_clone_canvas(g_context->material->canvas);
+	step->meta                = g_context->material->meta; // The material is removed right after
+	g_context->material->meta = NULL;
 }
 
 void history_duplicate_material() {
