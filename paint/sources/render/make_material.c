@@ -247,9 +247,6 @@ void make_material_bake_node_preview(ui_node_t *node, ui_node_canvas_t *group, u
 	else if (string_equals(node->type, "TEX_SKY")) {
 		sky_texture_node_bake(node, group, parents, make_material_node_preview_id(node, parents));
 	}
-	else if (make_image_node_type_of(node->type) != NULL) {
-		make_image_node_on_traverse(node, group, parents, make_material_bake_linked);
-	}
 }
 
 void make_material_traverse_nodes(ui_node_t_array_t *nodes, ui_node_canvas_t *group, ui_node_t_array_t *parents) {
