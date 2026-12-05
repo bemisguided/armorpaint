@@ -360,7 +360,14 @@ static i32 import_arm_image_asset_index(ui_node_button_t *but) {
 	return 9999; // Texture deleted, use pink now
 }
 
-void import_arm_init_nodes(ui_node_t_array_t *nodes) {
+// Called for every canvas that is loaded. A material canvas first has its nodes matched to the current node definitions by name
+// (util_node_layout_resolve), the dropped links are reported by util_node_layout_flush at the end of the open. Brush and mesh canvases keep their layout.
+void import_arm_init_nodes(ui_node_canvas_t *canvas, bool material) {
+	if (material) {
+		nodes_material_init();
+		util_node_layout_resolve(canvas, nodes_material_get_node_t);
+	}
+	ui_node_t_array_t *nodes = canvas->nodes;
 	for (i32 i = 0; i < nodes->length; ++i) {
 		ui_node_t *node = nodes->buffer[i];
 		if (string_equals(node->type, "TEX_IMAGE")) {
@@ -816,6 +823,12 @@ static i32_array_t *import_arm_import_referenced_assets(project_t *project, char
 	return src_to_dest;
 }
 
+// A material canvas has its nodes matched to the current node definitions by name, see import_arm_init_nodes
+static void import_arm_resolve_material_layout(ui_node_canvas_t *canvas) {
+	nodes_material_init();
+	util_node_layout_resolve(canvas, nodes_material_get_node_t);
+}
+
 static void import_arm_init_nodes_mapped(project_t *project, ui_node_t_array_t *nodes, i32_array_t *src_to_dest_asset) {
 	for (i32 i = 0; i < nodes->length; ++i) {
 		ui_node_t *node = nodes->buffer[i];
@@ -857,6 +870,9 @@ static void import_arm_import_groups(project_t *project, ui_node_canvas_t_array_
 			char *old_name = c->name;
 			c->name        = string_copy(import_arm_unique_group_name_in(dest_groups, old_name, cloned));
 			import_arm_rename_group_canvases(old_name, c->name, root_canvases, cloned);
+		}
+		if (dest_groups == g_project->_->material_groups) {
+			import_arm_resolve_material_layout(c);
 		}
 		import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
 		if (src_to_dest_obj != NULL) {
@@ -905,6 +921,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 			continue;
 		}
 		ui_node_canvas_t *c = util_clone_canvas(project->material_nodes->buffer[i]); // Project data is temporary
+		import_arm_resolve_material_layout(c);
 		import_arm_init_nodes_mapped(project, c->nodes, src_to_dest_asset);
 		g_context->material       = slot_material_create(m0, c);
 		g_context->material->meta = project_format_load_meta(project, META_CATEGORY_MATERIAL, i);
@@ -941,6 +958,7 @@ static void import_arm_import_materials(project_t *project, char *path, i32_arra
 	if (delete_blob) {
 		data_delete_blob(path);
 	}
+	util_node_layout_flush();
 }
 
 static void import_arm_run_mesh_append_from_project(project_t *project, char *path, i32_array_t *selected, i32_array_t *src_to_dest_mat) {
@@ -1597,7 +1615,7 @@ void import_arm_run_project(char *path) {
 	g_project->_->materials = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->material_nodes->length; ++i) {
 		ui_node_canvas_t *n = g_project->material_nodes->buffer[i];
-		import_arm_init_nodes(n->nodes);
+		import_arm_init_nodes(n, true);
 		g_context->material = slot_material_create(m0, n);
 
 		material_data2_t *md              = g_project->material_datas->buffer[i];
@@ -1622,7 +1640,7 @@ void import_arm_run_project(char *path) {
 	if (g_project->material_groups != NULL) {
 		for (i32 i = 0; i < g_project->material_groups->length; ++i) {
 			ui_node_canvas_t *g = g_project->material_groups->buffer[i];
-			import_arm_init_nodes(g->nodes);
+			import_arm_init_nodes(g, true);
 			node_group_t *ng = calloc(1, sizeof(node_group_t));
 			ng->canvas       = g;
 			ng->nodes        = ui_nodes_create();
@@ -1644,7 +1662,7 @@ void import_arm_run_project(char *path) {
 	g_project->_->brushes = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *n = g_project->brush_nodes->buffer[i];
-		import_arm_init_nodes(n->nodes);
+		import_arm_init_nodes(n, false);
 		g_context->brush       = slot_brush_create(n);
 		g_context->brush->meta = project_format_load_meta(g_project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
@@ -1656,6 +1674,8 @@ void import_arm_run_project(char *path) {
 	}
 	project_format_load_objects(g_project);
 	g_project->metas = NULL; // The entries point into the file blob
+
+	util_node_layout_flush(); // The links of nodes of older layouts that were dropped while the canvases above were loaded
 
 	// Fill layers and path layers materials
 	for (i32 i = 0; i < g_project->layer_datas->length; ++i) {
@@ -1826,7 +1846,7 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 
 	for (i32 i = 0; i < project->brush_nodes->length; ++i) {
 		ui_node_canvas_t *c = util_clone_canvas(project->brush_nodes->buffer[i]);
-		import_arm_init_nodes(c->nodes);
+		import_arm_init_nodes(c, false);
 		g_context->brush       = slot_brush_create(c);
 		g_context->brush->meta = project_format_load_meta(project, META_CATEGORY_BRUSH, i);
 		any_array_push(g_project->_->brushes, g_context->brush);
