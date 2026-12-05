@@ -19,6 +19,10 @@ static i32  make_image_node_captures          = 0;     // Captures made since th
 static i32  make_image_node_capture_dst       = 0;     // Width of the target of the running capture, see make_image_node_box_taps
 static u64  make_image_node_capture_text_hash = 0;     // Hash of the text of the shader the last make_image_node_capture_shader built
 #define MAKE_IMAGE_NODE_BIG_PLANE ((size_t)64 << 20)   // A 4096 x 4096 float plane is exactly this
+#ifdef ARMORPAINT_TEST_NATIVES
+static i32 make_image_node_renders        = 0; // Renders of capture shaders since the start
+static f64 make_image_node_readback_bytes = 0; // Bytes read back since the start
+#endif
 
 #if !defined(IRON_WINDOWS)
 #include <sys/mman.h>
@@ -96,7 +100,12 @@ typedef struct make_image_node_state {
 	bool  direct2;
 	char *direct2_id;
 #ifdef ARMORPAINT_TEST_NATIVES
-	i32 result_count; // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
+	i32 result_count;        // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
+	f64 stat_capture_ms;     // Time of the last capture (renders, readbacks, params, hash), see make_image_node_stat
+	f64 stat_capture_bytes;  // Bytes of its captures (what process gets)
+	f64 stat_readback_bytes; // Bytes read back by all its renders, a linked scalar input included
+	i32 stat_renders;        // Renders of the last capture, a linked scalar input included (each compiles a shader)
+	f64 stat_bake_ms;        // Time of the last bake (process and upload)
 #endif
 } make_image_node_state_t;
 
@@ -669,6 +678,10 @@ static void make_image_node_draw_capture(shader_context_t *scon, gpu_texture_t *
 // Returns the pixels (the caller frees them), or NULL when the readback fails.
 static u8 *make_image_node_capture_pixels(ui_node_t *node, char *(*expr)(ui_node_t *), i32 size, i32 capture_format) {
 	gpu_texture_format_t format = make_image_node_capture_gpu_format(capture_format);
+#ifdef ARMORPAINT_TEST_NATIVES
+	make_image_node_renders++;
+	make_image_node_readback_bytes += (f64)make_image_node_capture_bytes(size, capture_format);
+#endif
 	make_image_node_capture_dst = size;
 	shader_context_t *scon      = make_image_node_capture_shader(node, expr, make_image_node_capture_format_name(capture_format));
 	make_image_node_capture_dst = 0;
@@ -1097,6 +1110,11 @@ static bool make_image_node_capture(make_image_node_state_t *s, char *id, ui_nod
 	}
 	make_image_node_clear_upstream(s);
 	make_image_node_captures++;
+#ifdef ARMORPAINT_TEST_NATIVES
+	f64 stat_t0       = sys_time();
+	i32 stat_renders0 = make_image_node_renders;
+	f64 stat_bytes0   = make_image_node_readback_bytes;
+#endif
 	if (make_image_node_trace) {
 		iron_log("[image node] capture %d %s time %.3f", make_image_node_captures, id, sys_time());
 	}
@@ -1182,11 +1200,19 @@ static bool make_image_node_capture(make_image_node_state_t *s, char *id, ui_nod
 	if (pixels == NULL) {
 		return false; // Capture failed, keep what is baked
 	}
+#ifdef ARMORPAINT_TEST_NATIVES
+	s->stat_capture_bytes  = (f64)total;
+	s->stat_renders        = make_image_node_renders - stat_renders0;
+	s->stat_readback_bytes = make_image_node_readback_bytes - stat_bytes0;
+#endif
 	s->captured               = true;
 	s->captured_canvas        = g_context->material->canvas;
 	s->captured_graph_version = util_version_graph(g_context->material);
 	s->captured_asset_version = util_version_assets();
 	u64 sig                   = make_image_node_signature(pixels, total, size, params, t->params_size);
+#ifdef ARMORPAINT_TEST_NATIVES
+	s->stat_capture_ms = (sys_time() - stat_t0) * 1000.0;
+#endif
 
 	bool has_result = g_context->node_previews != NULL && any_map_get(g_context->node_previews, id) != NULL;
 	if (!force && has_result && s->has_baked && sig == s->baked_signature) {
@@ -1314,9 +1340,13 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 	f32               *result       = make_image_node_plane_alloc(result_bytes);
 	i32                status       = -1;
 	if (result != NULL) {
+#ifdef ARMORPAINT_TEST_NATIVES
+		f64 stat_t0 = sys_time();
+#endif
 		status = t->process(s->pending_pixels, size, s->pending_params, result);
 #ifdef ARMORPAINT_TEST_NATIVES
 		s->result_count = status;
+		s->stat_bake_ms = (sys_time() - stat_t0) * 1000.0;
 #endif
 		make_image_node_plane_free(s->pending_pixels, s->pending_bytes); // The capture is not needed during the upload
 		free(s->pending_params);
@@ -2501,6 +2531,85 @@ void make_image_node_sections(ui_node_t *def, ui_node_section_t *own, i32 own_co
 	    (ui_node_section_t){.title = _tr("Texture"), .kind = UI_NODE_ITEM_BUTTON, .first = 0, .count = 2, .closed_by_default = true, .after_inputs = true};
 	any_map_set(ui_nodes_sections, def->type, list); // The list ends with the zeroed entry
 }
+
+#ifdef ARMORPAINT_TEST_NATIVES
+// Numbers of the node's last capture and bake: 0 capture bytes (what process gets), 1 readback bytes of all its renders, 2 renders,
+// 3 capture ms, 4 process ms; -1 for an unknown node or number
+f64 make_image_node_stat(ui_node_t *node, i32 which) {
+	char                    *id;
+	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	if (s == NULL) {
+		return -1.0;
+	}
+	switch (which) {
+	case 0:
+		return s->stat_capture_bytes;
+	case 1:
+		return s->stat_readback_bytes;
+	case 2:
+		return (f64)s->stat_renders;
+	case 3:
+		return s->stat_capture_ms;
+	case 4:
+		return s->stat_bake_ms;
+	}
+	return -1.0;
+}
+
+static char *make_image_node_test_expr(ui_node_t *node) {
+	return "float4(tex_coord.x, tex_coord.y, 0.25, 1.0)";
+}
+
+// Round trip of a capture format for the test natives: renders float4(u, v, 0.25, 1) over a size x size square in the capture format,
+// reads it back and returns the value at pixel (x, y) in channel (0 to 3). channel -1 returns the channels of the format,
+// -2 the bytes of the capture, -3 the bytes of the next capture after one of this size and format (the 16 byte alignment).
+// A channel the format does not have returns -1.
+f64 make_image_node_test_capture(i32 format, i32 size, i32 x, i32 y, i32 channel) {
+	i32 channels = make_image_node_capture_channels(format);
+	if (channel == -1) {
+		return (f64)channels;
+	}
+	if (channel == -2) {
+		return (f64)make_image_node_capture_bytes(size, format);
+	}
+	if (channel == -3) {
+		return (f64)make_image_node_capture_next(0, size, format);
+	}
+	if (channel < 0 || channel >= channels || x < 0 || y < 0 || x >= size || y >= size) {
+		return -1.0;
+	}
+	u8 *p = make_image_node_capture_pixels(NULL, make_image_node_test_expr, size, format);
+	if (p == NULL) {
+		return -2.0;
+	}
+	size_t i = (size_t)y * size + x;
+	f64    v = 0.0;
+	switch (format) {
+	case IMAGE_CAPTURE_RGBA8:
+		v = p[i * 4 + channel] / 255.0;
+		break;
+	case IMAGE_CAPTURE_RGBA32F:
+		v = ((f32 *)p)[i * 4 + channel];
+		break;
+	case IMAGE_CAPTURE_R32F:
+		v = ((f32 *)p)[i];
+		break;
+	case IMAGE_CAPTURE_R16F:
+		v = render_path_raytrace_half_to_float(((u16 *)p)[i]);
+		break;
+	case IMAGE_CAPTURE_R8:
+		v = p[i] / 255.0;
+		break;
+	}
+	make_image_node_plane_free(p, make_image_node_capture_bytes(size, format));
+	return v;
+}
+
+// xxHash64 of a result texture readback, for the test natives (script_image_node_result_hash)
+u64 make_image_node_result_hash(void *bytes, size_t n) {
+	return make_image_node_hash(0, bytes, n);
+}
+#endif
 
 #ifdef ARMORPAINT_TEST_NATIVES
 // Test hook of the GPU pass helper: passes of 16 x 16 RGBA128 over a ping-pong pair, two targets written at once. A first pass draws
