@@ -9,7 +9,7 @@
 #define UTIL_UDIM_MAX_SIDE 8192
 
 #define UTIL_UDIM_FIRST_TILE 1001
-#define UTIL_UDIM_LAST_TILE 2000
+#define UTIL_UDIM_LAST_TILE  2000
 
 int util_udim_compare_i32(const void *a, const void *b) {
 	i32 x = *(i32 *)a;
@@ -435,8 +435,8 @@ void util_udim_relayout(i32_array_t *tiles) {
 // the imported meshes use, so tiles of the previous meshes do not linger. Otherwise (append) the tiles are added to the list.
 // cleared: the replacing import also cleared the layers, they are resized instead of relaid out.
 void util_udim_import_meshes(any_array_t *mds, bool replace, bool cleared) {
-	bool fresh = replace && cleared;
-	i32_array_t *ids = i32_array_create(0);
+	bool         fresh = replace && cleared;
+	i32_array_t *ids   = i32_array_create(0);
 	for (i32 i = 0; i < mds->length; ++i) {
 		mesh_data_t *md = mds->buffer[i];
 		if (!util_udim_has_tiles(md)) {
