@@ -91,12 +91,12 @@ typedef struct make_image_node_state {
 	i32   capture_renders; // Renders of the capture since the state exists (make_image_node_pass_through_info)
 	i32   capture_skips;   // Captures that found the shader text unchanged and kept the target
 	// The second capture (image_node_type_t.image_input2): the same four fields for node_previews[id + "_2"]
-	bool               capture2_valid;
-	u64                capture2_hash;
-	bool               direct2;
-	char              *direct2_id;
+	bool  capture2_valid;
+	u64   capture2_hash;
+	bool  direct2;
+	char *direct2_id;
 #ifdef ARMORPAINT_TEST_NATIVES
-	i32                result_count;  // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
+	i32 result_count; // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
 #endif
 } make_image_node_state_t;
 
