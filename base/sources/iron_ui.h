@@ -530,14 +530,15 @@ typedef enum ui_node_item {
 // the inputs, so the rows are contiguous when the buttons end the button list and the inputs start the input list. One header, in front
 // of the first button; it shows when one of the buttons is shown by the rules.
 typedef struct ui_node_section {
-	const char     *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
-	ui_node_item_t  kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
-	int             first;             // Index of the first member
-	int             count;             // Number of members
-	bool            closed_by_default; // State while the flag bit is clear
-	int             inputs_first;      // Mixed section (kind BUTTON only): index of its first input
-	int             inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
-	bool            after_inputs;      // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button list of the node but come last in the table)
+	const char    *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
+	ui_node_item_t kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
+	int            first;             // Index of the first member
+	int            count;             // Number of members
+	bool           closed_by_default; // State while the flag bit is clear
+	int            inputs_first;      // Mixed section (kind BUTTON only): index of its first input
+	int            inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
+	bool after_inputs; // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button
+	                   // list of the node but come last in the table)
 } ui_node_section_t;
 
 typedef struct ui_node {
