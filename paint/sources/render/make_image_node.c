@@ -100,7 +100,7 @@ typedef struct make_image_node_state {
 	bool  direct2;
 	char *direct2_id;
 #ifdef ARMORPAINT_TEST_NATIVES
-	i32 result_count; // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
+	i32 result_count;        // What the type's process returned for the last bake (Flood Fill: islands), for the test natives
 	f64 stat_capture_ms;     // Time of the last capture (renders, readbacks, params, hash), see make_image_node_stat
 	f64 stat_capture_bytes;  // Bytes of its captures (what process gets)
 	f64 stat_readback_bytes; // Bytes read back by all its renders, a linked scalar input included
