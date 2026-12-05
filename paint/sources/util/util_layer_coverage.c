@@ -488,8 +488,8 @@ void slot_layer_coverage_from_filter(slot_layer_t *l) {
 // Geometry of from now also lives in to (join, split), layers listing from also list to
 void layers_coverage_add_alias(i32 from, i32 to) {
 	for (i32 i = 0; g_project->_->layers != NULL && i < g_project->_->layers->length; ++i) {
-		slot_layer_t *l = g_project->_->layers->buffer[i];
-		i32_array_t *ids = slot_layer_objects(l);
+		slot_layer_t *l   = g_project->_->layers->buffer[i];
+		i32_array_t  *ids = slot_layer_objects(l);
 		if (_coverage_has(ids, from) && !_coverage_has(ids, to)) {
 			i32_array_t *add = i32_array_create_from_array(ids);
 			i32_array_push(add, to);

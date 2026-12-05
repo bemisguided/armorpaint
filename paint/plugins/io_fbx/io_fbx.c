@@ -14,10 +14,10 @@
 #define FBX_DEG2RAD    0.017453292519943295769
 
 extern int plugins_split_by;
-void       util_udim_scan_begin();
-void       util_udim_scan(float *uv, int corners);
-bool       util_udim_scan_end();
-void       util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
+void        util_udim_scan_begin();
+void        util_udim_scan(float *uv, int corners);
+bool        util_udim_scan_end();
+void        util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
 buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
 raw_mesh_t *util_skin_raw_mesh(buffer_t *blob);
@@ -2031,7 +2031,7 @@ static fbx_scene_t *fbx_load(const uint8_t *buf, size_t size, bool need_skin) {
 static fbx_scene_t *active_scene      = NULL;
 static size_t       active_scene_size = 0;
 static bool         active_skinned = false, active_tex1 = false;
-static bool         udim_tiles = false; // Udim tiles for the loaded scene, decided over all of its meshes
+static bool         udim_tiles   = false; // Udim tiles for the loaded scene, decided over all of its meshes
 static int          current_node = 0, mat_split_count = 0, mat_split_idx = 0;
 static raw_mesh_t **mat_split_meshes = NULL;
 
