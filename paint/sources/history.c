@@ -734,10 +734,13 @@ bool history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 	return true;
 }
 
+// Returns false and leaves the undo ring as it was when one of the layers cannot be copied
 bool history_copy_merging_layers2(slot_layer_t_array_t *layers) {
 	for (i32 i = 0; i < layers->length; ++i) {
 		slot_layer_t *layer = layers->buffer[i];
 		if (!history_copy_to_undo(layer->id, history_undo_i, slot_layer_is_mask(layer))) {
+			history_undo_i = (history_undo_i + g_config->undo_steps - i % g_config->undo_steps) % g_config->undo_steps;
+			history_pending_undo_slots -= i;
 			return false;
 		}
 	}
@@ -827,7 +830,9 @@ void history_redo() {
 				slot_layer_t         *group  = g_context->layer->parent;
 				slot_layer_t_array_t *layers = slot_layer_get_children(group);
 				array_insert(layers, 0, g_context->layer);
-				history_copy_merging_layers2(layers);
+				if (!history_copy_merging_layers2(layers)) {
+					return;
+				}
 			}
 			else {
 				slot_layer_t_array_t *layers = any_array_create_from_raw(
@@ -836,7 +841,9 @@ void history_redo() {
 				        g_context->layer->parent,
 				    },
 				    2);
-				history_copy_merging_layers2(layers);
+				if (!history_copy_merging_layers2(layers)) {
+					return;
+				}
 			}
 
 			history_pending_undo_slots = 0; // The redone step already counts the layers it rewrote
