@@ -654,6 +654,7 @@ Hauteur de rangée
 Exécuter
 Exécuter dans le lecteur
 En cours...
+
 SSAO
 Échantillons
 Saturation
@@ -776,6 +777,7 @@ Textures...
 Thème
 Thème importé :
 Épaisseur
+
 Tuile
 Tuile X
 Tuile Y

@@ -654,6 +654,7 @@ Altura de la fila
 Ejecutar
 Ejecutar en el reproductor
 Ejecutando...
+
 SSAO
 Muestras
 Saturación
@@ -776,6 +777,7 @@ Texturas...
 Tema
 Tema importado:
 Grosor
+
 Mosaico
 Mosaico X
 Mosaico Y

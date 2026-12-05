@@ -654,6 +654,7 @@ Reihenhöhe
 Ausführen
 Im Player ausführen
 Läuft...
+
 SSAO
 Samples
 Sättigung
@@ -776,6 +777,7 @@ Texturen...
 Theme
 Theme importiert:
 Dicke
+
 Kachel
 Kachel X
 Kachel Y

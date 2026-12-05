@@ -654,6 +654,7 @@ Sor magassága
 Futtatás
 Futtatás a Playerben
 Fut...
+
 SSAO
 Minták
 Telítettség
@@ -776,6 +777,7 @@ Textúrák...
 Téma
 Téma importálva:
 Vastagság
+
 Mozaik
 Mozaik X
 Mozaik Y

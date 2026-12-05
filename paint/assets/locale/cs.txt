@@ -654,6 +654,7 @@ Výška řádku
 Spustit
 Spustit v přehrávači
 Probíhá...
+
 SSAO
 Vzorky
 Sytost
@@ -776,6 +777,7 @@ Textury...
 Téma
 Téma importováno:
 Tloušťka
+
 Dlaždice
 Dlaždice X
 Dlaždice Y

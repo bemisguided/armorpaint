@@ -654,6 +654,7 @@ Row Height
 Run
 Run in Player
 Running...
+Smoothing
 SSAO
 Samples
 Saturation
@@ -776,6 +777,7 @@ Textures...
 Theme
 Theme imported:
 Thickness
+Threshold
 Tile
 Tile X
 Tile Y
