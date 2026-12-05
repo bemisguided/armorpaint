@@ -157,10 +157,10 @@ static void gpo_fill_pair(i32 pair) {
 				continue;
 			}
 			// The surface position is scaled already, world (not world_unpack) places it like the scene geometry
-			mat4_t m       = objects->buffer[object]->base->transform->world;
-			vec4_t wp      = vec4_apply_mat4((vec4_t){p[0], p[1], p[2], 1.0f}, m);
-			vec4_t wn      = vec4_norm(vec4_apply_mat4((vec4_t){n[0], n[1], n[2], 0.0f}, m));
-			gpo_pos[i * 4] = wp.x;
+			mat4_t m           = objects->buffer[object]->base->transform->world;
+			vec4_t wp          = vec4_apply_mat4((vec4_t){p[0], p[1], p[2], 1.0f}, m);
+			vec4_t wn          = vec4_norm(vec4_apply_mat4((vec4_t){n[0], n[1], n[2], 0.0f}, m));
+			gpo_pos[i * 4]     = wp.x;
 			gpo_pos[i * 4 + 1] = wp.y;
 			gpo_pos[i * 4 + 2] = wp.z;
 			gpo_pos[i * 4 + 3] = 1.0f;
@@ -189,8 +189,9 @@ static bool gpo_upload_pair(i32 pair) {
 	buffer_t nor = {.buffer = (u8 *)gpo_nor, .length = sizeof(f32) * 4 * gpo_w * gpo_h};
 	gpo_pos_tex  = gpu_create_texture_from_bytes_raw(&pos, gpo_w, gpo_h, GPU_TEXTURE_FORMAT_RGBA128);
 	gpo_nor_tex  = gpu_create_texture_from_bytes_raw(&nor, gpo_w, gpo_h, GPU_TEXTURE_FORMAT_RGBA128);
-	// 32 bit float: the shaders keep a running mean here, a 16 bit float store (Metal rounds toward zero) loses small updates and darkens the result with more samples
-	gpo_target   = gpu_create_render_target(gpo_w, gpo_h, GPU_TEXTURE_FORMAT_RGBA128);
+	// 32 bit float: the shaders keep a running mean here, a 16 bit float store (Metal rounds toward zero) loses small updates and darkens the result with more
+	// samples
+	gpo_target = gpu_create_render_target(gpo_w, gpo_h, GPU_TEXTURE_FORMAT_RGBA128);
 	return gpo_pos_tex != NULL && gpo_nor_tex != NULL && gpo_target != NULL;
 }
 
@@ -215,8 +216,8 @@ static f32 gpo_world_scale(void) {
 static void gpo_dispatch() {
 	// Set before every dispatch, the textures are shared with the viewport and the core bake
 	gpu_texture_t *sobol = data_get_texture("bnoise_sobol.k");
-	gpu_raytrace_set_textures(gpo_pos_tex, gpo_nor_tex, gpo_pos_tex, sobol, sobol, data_get_texture("bnoise_scramble.k"),
-	                          data_get_texture("bnoise_rank.k"), sobol); // The environment is not sampled by these maps
+	gpu_raytrace_set_textures(gpo_pos_tex, gpo_nor_tex, gpo_pos_tex, sobol, sobol, data_get_texture("bnoise_scramble.k"), data_get_texture("bnoise_rank.k"),
+	                          sobol); // The environment is not sampled by these maps
 	// The layout of render_path_raytrace_bake_commands. The scene is in world units, Radius and Offset are scaled from
 	// the mesh units of the cpu bake. The occlusion shader applies the strength.
 	memset(gpo_constants, 0, sizeof(gpo_constants));
