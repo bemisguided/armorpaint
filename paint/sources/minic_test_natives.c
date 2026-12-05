@@ -408,9 +408,9 @@ void script_show_node_editor(bool only, f32 zoom, f32 pan_x, f32 pan_y) {
 	}
 	base_resize();
 	ui_nodes_t *nodes = ui_nodes_get_nodes();
-	nodes->zoom      = zoom;
-	nodes->pan_x     = pan_x;
-	nodes->pan_y     = pan_y;
+	nodes->zoom       = zoom;
+	nodes->pan_x      = pan_x;
+	nodes->pan_y      = pan_y;
 	if (ui_nodes_hwnd != NULL) {
 		ui_nodes_hwnd->redraws = 2;
 	}
