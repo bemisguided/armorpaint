@@ -91,7 +91,7 @@ bool import_arm_is_version(buffer_t *b, char *n) {
 	if (len > b->length - 22) {
 		return false;
 	}
-	char    *v   = (char *)(b->buffer + 22);      // version value
+	char *v = (char *)(b->buffer + 22); // version value
 	for (uint32_t i = 0; i < len; ++i) {
 		if (n[i] == '\0' || v[i] != n[i]) {
 			return false;
@@ -538,7 +538,7 @@ project_t *import_arm_from_version_0(any_map_t *old) {
 }
 
 project_t *import_arm_from_old(buffer_t *b) {
-	any_map_t *old                   = armpack_decode_to_map(b);
+	any_map_t *old = armpack_decode_to_map(b);
 	if (old == NULL) { // Damaged data
 		return NULL;
 	}

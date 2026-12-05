@@ -23,18 +23,22 @@ Añadir animación
 
 Añadir muestra
 
-
 Añadir nueva muestra
+Añadir color seleccionado a muestras
+
+
 Todo
 Todo el procesamiento se realiza localmente en el dispositivo
 Permitir cámara invertida
 Alfa
 Descartar alfa
+
 Cantidad
 Ángulo
 Rechazar por ángulo
 Animación
 Anisotropía
+
 Adjuntar
 Aplicar
 Aplicar desplazamiento
@@ -53,14 +57,15 @@ Matriz
 Recurso
 Atributo
 Automático
-Promedio
 
+Promedio
 Ejes
 A
 Trasera
 Hornear
 Hornear material...
 Hornear textura
+
 Hornear a texturas
 
 
@@ -114,15 +119,16 @@ Capturar salida
 Capturar captura de pantalla
 
 Capturar vídeo
+
 Techo
 Tamaño de celda en píxeles
+
 Centro
+
 
 Canales
 
-
 Comprobar actualizaciones...
-
 Verificador
 
 Limitar
@@ -155,8 +161,8 @@ Combinar
 Combinar color
 Combinar XYZ
 Gizmo orientación
-Confirmar
 
+Confirmar
 
 Consola
 Modelo de consola
@@ -176,8 +182,8 @@ Pliegue
 Crear capa de color
 Crear material
 Producto vectorial
-Eliminar caras opuestas
 
+Eliminar caras opuestas
 Cursor
 Curvatura
 Textura de curvatura
@@ -203,7 +209,6 @@ Eliminar grupo de nodos
 Eliminar muestra
 Eliminar no usadas
 
-
 Delta
 Profundidad
 Rechazar por profundidad
@@ -213,6 +218,8 @@ Destino
 Detalle
 Rugosidad del detalle
 Escala del detalle
+
+
 Diagonal
 Diferencia
 Expandir radio
@@ -251,6 +258,7 @@ Duplicar muestra
 
 
 Editar
+
 Editar imagen
 Editar nodos
 Editar script
@@ -262,6 +270,7 @@ Editar en la pestaña de Script
 Editar en el editor de textos
 Emisión
 Vacío
+
 Fotograma final
 Entorno
 Ángulo de entorno
@@ -439,6 +448,7 @@ Opacidad de la capa
 Escala UV de capa
 Tipo UV de capa
 Visibilidad de capa
+
 Capas
 
 Radio perezoso
@@ -497,6 +507,7 @@ Espejo
 Mezcla
 Mezclar color
 Mezclar mapas de normales
+
 Móvil
 Modo
 Modelo
@@ -588,12 +599,6 @@ Superponer
 
 
 
-
-
-
-
-
-
 PBR
 Empaquetar recursos
 Empaquetar en proyecto
@@ -620,6 +625,8 @@ Stylus
 Lápiz
 Por objeto
 
+Por tile UDIM
+
 Perspectiva
 Fase
 Desplazamiento de fase
@@ -630,6 +637,8 @@ Fijar a cabecera
 Pellizcar
 Ping - Pong
 Pivote
+
+
 Tamaño de píxel
 
 Meseta
@@ -641,6 +650,8 @@ Complementos
 Punto
 Puntiagudez
 Posición
+
+
 Posprocesado
 Potencia
 Preferencias
@@ -660,6 +671,7 @@ Prompt
 Calidad
 Cuantificar
 R
+
 Curvas RGB
 RVA a grises
 RVAA
@@ -682,6 +694,7 @@ Reimportar malla
 Reimportar texturas
 Desplazamiento relativo
 Eliminar
+
 
 Renombrar capa
 Renderizar
@@ -714,6 +727,7 @@ Ejecutando...
 
 
 
+
 SSAO
 Muestras
 Saturación
@@ -729,9 +743,9 @@ Guardando proyecto
 Sierra
 Escala
 Escalar en X
-
 Trama
 Script
+
 Nodos de script
 Script abierto
 Scripts
@@ -780,6 +794,7 @@ Iniciando sesión...
 Seno
 Tamaño
 Ranura
+
 Suavizar
 
 
@@ -800,7 +815,6 @@ Dividir
 Separar por
 Dividir vista
 Dividir la malla en objetos
-
 Raíz Cuadrada
 Achatamiento
 Etapa
@@ -820,6 +834,8 @@ Supermuestreado
 Muestras
 Muestras...
 Simetría
+
+
 Tangente
 Destino
 Plantilla
@@ -852,9 +868,9 @@ Mosaicos Y
 
 Hoja de mosaicos
 Animación de hoja de mosaicos
-
 Tiempo
 Línea de tiempo
+
 A grados
 Rellenar Capa
 a máscara de relleno
@@ -893,6 +909,7 @@ Mapa UV
 No se pudo buscar actualizaciones.\nVisita {url}.
 Deshacer pasos
 Deshacer {step}
+
 Desenvolver
 Desenvolver malla
 Desenvolviendo malla
@@ -972,25 +989,8 @@ Triángulos
 tipo
 Sin título
 x
+
 {shortcut} y mover ratón
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

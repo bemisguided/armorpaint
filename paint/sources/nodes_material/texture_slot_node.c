@@ -20,7 +20,7 @@ static void texture_slot_node_button(i32 node_id) {
 	string_array_t *labels = any_array_create_from_raw_tmp(NULL, count + 1); // Per frame list (node button), room for the unknown type
 	i32             sel    = -1;
 	for (i32 i = 0; i < count; ++i) {
-		i32 id         = asset_bake_type_at(i);
+		i32 id            = asset_bake_type_at(i);
 		labels->buffer[i] = asset_bake_type_label(id);
 		if (id == btp) {
 			sel = i;
@@ -40,10 +40,10 @@ static void texture_slot_node_button(i32 node_id) {
 	// Informational hint, dim, wrapped to the node width. The height follows on the next draw.
 	i32 lines = 0;
 	if (util_uv_overlap_covered(g_context->layer)) {
-		char *text  = tr("Several covered objects share UV space.");
-		i32   len   = string_length(text);
-		i32   start = 0;
-		i32   col   = g_theme->TEXT_COL;
+		char *text        = tr("Several covered objects share UV space.");
+		i32   len         = string_length(text);
+		i32   start       = 0;
+		i32   col         = g_theme->TEXT_COL;
 		g_theme->TEXT_COL = base_darker(col, 0x00202020);
 		while (start < len) {
 			i32 end        = start;
@@ -113,52 +113,53 @@ char *texture_slot_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 }
 
 void texture_slot_node_init() {
-	ui_node_t *texture_slot_node_def = ALLOC_INIT(ui_node_t, {.id      = 0,
-	                                                          .name    = _tr("Slot Texture"),
-	                                                          .type    = "TEX_SLOT",
-	                                                          .x       = 0,
-	                                                          .y       = 0,
-	                                                          .color   = 0xff4982a0,
-	                                                          .inputs  = any_array_create_from_raw((void *[]){}, 0),
-	                                                          .outputs = any_array_create_from_raw(
-	                                                              (void *[]){
-	                                                                  ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                                                                                .node_id       = 0,
-	                                                                                                .name          = _tr("Color"),
-	                                                                                                .type          = "RGBA",
-	                                                                                                .color         = 0xffc7c729,
-	                                                                                                .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
-	                                                                                                .min           = 0.0,
-	                                                                                                .max           = 1.0,
-	                                                                                                .precision     = 100,
-	                                                                                                .display       = 0}),
-	                                                                  ALLOC_INIT(ui_node_socket_t, {.id            = 0,
-	                                                                                                .node_id       = 0,
-	                                                                                                .name          = _tr("Value"),
-	                                                                                                .type          = "VALUE",
-	                                                                                                .color         = 0xffa1a1a1,
-	                                                                                                .default_value = f32_array_create_x(1.0),
-	                                                                                                .min           = 0.0,
-	                                                                                                .max           = 1.0,
-	                                                                                                .precision     = 100,
-	                                                                                                .display       = 0}),
-	                                                              },
-	                                                              2),
-	                                                          .buttons = any_array_create_from_raw(
-	                                                              (void *[]){
-	                                                                  ALLOC_INIT(ui_node_button_t, {.name          = "texture_slot_node_button",
-	                                                                                                .type          = "CUSTOM",
-	                                                                                                .output        = -1,
-	                                                                                                .default_value = f32_array_create_x(BTP_AO),
-	                                                                                                .data          = NULL,
-	                                                                                                .min           = 0.0,
-	                                                                                                .max           = 1.0,
-	                                                                                                .precision     = 100,
-	                                                                                                .height        = 1.5}),
-	                                                              },
-	                                                              1),
-	                                                          .width = 0,
-	                                                          .flags = 0});
+	ui_node_t *texture_slot_node_def = ui_node_create((
+	    ui_node_t){.id      = 0,
+	               .name    = _tr("Slot Texture"),
+	               .type    = "TEX_SLOT",
+	               .x       = 0,
+	               .y       = 0,
+	               .color   = 0xff4982a0,
+	               .inputs  = any_array_create_from_raw((void *[]){}, 0),
+	               .outputs = any_array_create_from_raw(
+	                   (void *[]){
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                                .node_id       = 0,
+	                                                                .name          = _tr("Color"),
+	                                                                .type          = "RGBA",
+	                                                                .color         = 0xffc7c729,
+	                                                                .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .display       = 0}),
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                                .node_id       = 0,
+	                                                                .name          = _tr("Value"),
+	                                                                .type          = "VALUE",
+	                                                                .color         = 0xffa1a1a1,
+	                                                                .default_value = f32_array_create_x(1.0),
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .display       = 0}),
+	                   },
+	                   2),
+	               .buttons = any_array_create_from_raw(
+	                   (void *[]){
+	                       ui_node_button_create((ui_node_button_t){.name          = "texture_slot_node_button",
+	                                                                .type          = "CUSTOM",
+	                                                                .output        = -1,
+	                                                                .default_value = f32_array_create_x(BTP_AO),
+	                                                                .data          = NULL,
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .height        = 1.5}),
+	                   },
+	                   1),
+	               .width = 0,
+	               .flags = 0});
 
 	any_array_push(nodes_material_texture, texture_slot_node_def);
 	any_map_set(parser_material_node_vectors, "TEX_SLOT", texture_slot_node_vector);

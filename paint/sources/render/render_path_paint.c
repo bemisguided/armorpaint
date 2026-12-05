@@ -330,11 +330,11 @@ static void render_path_paint_pick_fill_submesh() {
 
 // Mesh fill, only the clicked paint object is drawn, submesh fill only its clicked connected part
 static void render_path_paint_draw_fill_object() {
-	mesh_object_t *o       = render_path_paint_fill_object;
-	mesh_object_t *target  = render_path_paint_target();
-	bool           merged  = target != NULL && target == g_context->merged_object;
-	bool           painted = o != NULL && (merged || o == target) && array_index_of(g_project->_->paint_objects, o) >= 0 && layer_covers_object(g_context->layer, o);
-	bool           submesh = g_context->fill_type == FILL_TYPE_SUBMESH;
+	mesh_object_t *o      = render_path_paint_fill_object;
+	mesh_object_t *target = render_path_paint_target();
+	bool           merged = target != NULL && target == g_context->merged_object;
+	bool painted = o != NULL && (merged || o == target) && array_index_of(g_project->_->paint_objects, o) >= 0 && layer_covers_object(g_context->layer, o);
+	bool submesh = g_context->fill_type == FILL_TYPE_SUBMESH;
 	if (submesh && render_path_paint_fill_indices == NULL) {
 		painted = false;
 	}
@@ -1101,8 +1101,8 @@ bool render_path_paint_paint_enabled() {
 		return false;
 	}
 
-	bool fill_layer = g_context->layer->fill_material != NULL && g_context->tool != TOOL_TYPE_PICKER && g_context->tool != TOOL_TYPE_MATERIAL &&
-	                  g_context->tool != TOOL_TYPE_COLORID;
+	bool fill_layer  = g_context->layer->fill_material != NULL && g_context->tool != TOOL_TYPE_PICKER && g_context->tool != TOOL_TYPE_MATERIAL &&
+	                   g_context->tool != TOOL_TYPE_COLORID;
 	bool group_layer = slot_layer_is_group(g_context->layer);
 
 	// Skip paint if material references this layer and wants to paint into it at the same time

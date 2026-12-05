@@ -68,8 +68,8 @@ void util_version_graph_bump(slot_material_t *m) {
 		}
 	}
 	if (util_version_count == util_version_cap) {
-		i32 cap = util_version_cap > 0 ? util_version_cap * 2 : 16;
-		i32 *ids = realloc(util_version_ids, (size_t)cap * sizeof(i32));
+		i32  cap  = util_version_cap > 0 ? util_version_cap * 2 : 16;
+		i32 *ids  = realloc(util_version_ids, (size_t)cap * sizeof(i32));
 		u32 *vals = realloc(util_version_values, (size_t)cap * sizeof(u32));
 		if (ids == NULL || vals == NULL) {
 			util_version_ids    = ids != NULL ? ids : util_version_ids;

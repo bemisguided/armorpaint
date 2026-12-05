@@ -422,11 +422,11 @@ enum {
 
 // Node button indices (settings): Size, the state row, then the General section
 enum {
-	ADVANCED_NOISE_BUTTON_SIZE = 0, // The state row is button 1
-	ADVANCED_NOISE_BUTTON_MODE = 2,
-	ADVANCED_NOISE_BUTTON_TILEABLE = 3,
-	ADVANCED_NOISE_BUTTON_FEATURE = 4, // Voronoi
-	ADVANCED_NOISE_BUTTON_METRIC = 5,  // Voronoi
+	ADVANCED_NOISE_BUTTON_SIZE      = 0, // The state row is button 1
+	ADVANCED_NOISE_BUTTON_MODE      = 2,
+	ADVANCED_NOISE_BUTTON_TILEABLE  = 3,
+	ADVANCED_NOISE_BUTTON_FEATURE   = 4, // Voronoi
+	ADVANCED_NOISE_BUTTON_METRIC    = 5, // Voronoi
 	ADVANCED_NOISE_BUTTON_NORMALIZE = 6, // Voronoi, with Detail > 0
 };
 
@@ -517,14 +517,16 @@ static char *advanced_noise_voronoi_emit(ui_node_t *node) {
 	char *tileable   = make_image_node_button(node, ADVANCED_NOISE_BUTTON_TILEABLE) > 0.5 ? "1.0" : "0.0";
 	i32   feature    = (i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_FEATURE);
 	i32   metric     = (i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_METRIC);
-	return string_tmp("voronoi_gen_image(tex_coord.x, tex_coord.y, %s, %s, %s, %s, %s, %d, %d, %s, %s, %s, %s, %s, %s)", scale, randomness, distortion, tileable, seed, feature, metric, exponent, smoothness, detail, roughness, lacunarity, normalize);
+	return string_tmp("voronoi_gen_image(tex_coord.x, tex_coord.y, %s, %s, %s, %s, %s, %d, %d, %s, %s, %s, %s, %s, %s)", scale, randomness, distortion,
+	                  tileable, seed, feature, metric, exponent, smoothness, detail, roughness, lacunarity, normalize);
 }
 
 static void advanced_noise_modes_init() {
-	i32 perlin_hides_inputs   = (1 << ADVANCED_NOISE_INPUT_RANDOMNESS) | (1 << ADVANCED_NOISE_INPUT_EXPONENT) | (1 << ADVANCED_NOISE_INPUT_SMOOTHNESS);
-	i32 perlin_hides_buttons  = (1 << ADVANCED_NOISE_BUTTON_FEATURE) | (1 << ADVANCED_NOISE_BUTTON_METRIC) | (1 << ADVANCED_NOISE_BUTTON_NORMALIZE);
+	i32 perlin_hides_inputs  = (1 << ADVANCED_NOISE_INPUT_RANDOMNESS) | (1 << ADVANCED_NOISE_INPUT_EXPONENT) | (1 << ADVANCED_NOISE_INPUT_SMOOTHNESS);
+	i32 perlin_hides_buttons = (1 << ADVANCED_NOISE_BUTTON_FEATURE) | (1 << ADVANCED_NOISE_BUTTON_METRIC) | (1 << ADVANCED_NOISE_BUTTON_NORMALIZE);
 	advanced_noise_mode_set(ADVANCED_NOISE_MODE_PERLIN, _tr("Perlin"), perlin_hides_inputs, perlin_hides_buttons, advanced_noise_perlin_emit);
-	advanced_noise_mode_set(ADVANCED_NOISE_MODE_VORONOI, _tr("Voronoi"), 0, 0, advanced_noise_voronoi_emit); // The rows that depend on its settings: advanced_noise_voronoi_item_hidden
+	advanced_noise_mode_set(ADVANCED_NOISE_MODE_VORONOI, _tr("Voronoi"), 0, 0,
+	                        advanced_noise_voronoi_emit); // The rows that depend on its settings: advanced_noise_voronoi_item_hidden
 }
 
 static bool advanced_noise_node_item_hidden_for_mode(i32 mode, ui_node_item_t kind, i32 index) {
@@ -583,7 +585,8 @@ static bool advanced_noise_node_item_hidden(ui_node_t *node, ui_node_item_t kind
 	}
 	bool fractal = advanced_noise_node_input_linked(node, ADVANCED_NOISE_INPUT_DETAIL) ||
 	               (ADVANCED_NOISE_INPUT_DETAIL < node->inputs->length && node->inputs->buffer[ADVANCED_NOISE_INPUT_DETAIL]->default_value->buffer[0] > 0.0);
-	return advanced_noise_voronoi_item_hidden((i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_FEATURE), (i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_METRIC), fractal, kind, index);
+	return advanced_noise_voronoi_item_hidden((i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_FEATURE),
+	                                          (i32)make_image_node_button(node, ADVANCED_NOISE_BUTTON_METRIC), fractal, kind, index);
 }
 
 // Width and height of the image: Size 512, 1024, 2048 or 4096
@@ -600,8 +603,7 @@ static char *advanced_noise_node_capture(ui_node_t *node) {
 }
 
 // Everything is in the shader (and so in the signature, which hashes the shader text): no processing parameters
-static void advanced_noise_node_params(ui_node_t *node, void *params) {
-}
+static void advanced_noise_node_params(ui_node_t *node, void *params) {}
 
 // GPU baked, result by reference: the render target the capture shader draws into is the result (no readback, no copy, no upload).
 // Float, a Bump node or a blur reads the slopes of the noise, half floats would band.
@@ -632,8 +634,9 @@ void advanced_noise_node_init() {
 	for (i32 i = 0; i < ADVANCED_NOISE_MODE_COUNT; ++i) {
 		mode_items = i == 0 ? string_tmp("%s", advanced_noise_modes[i].name) : string_tmp("%s\n%s", mode_items, advanced_noise_modes[i].name);
 	}
-	char *feature_items = string_tmp("%s\n%s\n%s\n%s\n%s\n%s", _tr("Distance"), _tr("Edges"), _tr("Cells"), _tr("Crystals"), _tr("Smooth F1"), _tr("Distance to Edge"));
-	char *metric_items  = string_tmp("%s\n%s\n%s\n%s", _tr("Euclidean"), _tr("Manhattan"), _tr("Chebyshev"), _tr("Minkowski"));
+	char *feature_items =
+	    string_tmp("%s\n%s\n%s\n%s\n%s\n%s", _tr("Distance"), _tr("Edges"), _tr("Cells"), _tr("Crystals"), _tr("Smooth F1"), _tr("Distance to Edge"));
+	char *metric_items = string_tmp("%s\n%s\n%s\n%s", _tr("Euclidean"), _tr("Manhattan"), _tr("Chebyshev"), _tr("Minkowski"));
 
 	ui_node_t *advanced_noise_node_def = ui_node_create(
 	    (ui_node_t){.id     = 0,

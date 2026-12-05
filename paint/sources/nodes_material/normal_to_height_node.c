@@ -50,7 +50,7 @@ enum {
 	NORMAL_TO_HEIGHT_BUTTON_WRAP      = 4,
 };
 
-#define NORMAL_TO_HEIGHT_MIN_NZ 0.05 // The smallest z of a decoded normal (slope 20)
+#define NORMAL_TO_HEIGHT_MIN_NZ    0.05 // The smallest z of a decoded normal (slope 20)
 #define NORMAL_TO_HEIGHT_SMOOTHING 1e-2 // Weight of the smoothness term of the integration, see the header
 
 typedef struct normal_to_height_params {
@@ -99,9 +99,9 @@ static void normal_to_height_node_fft_line(f32 *a, i32 n, const f32 *tw, i32 dir
 		j ^= bit;
 		if (i < j) {
 			f32 tr = a[2 * i], ti = a[2 * i + 1];
-			a[2 * i] = a[2 * j];
+			a[2 * i]     = a[2 * j];
 			a[2 * i + 1] = a[2 * j + 1];
-			a[2 * j] = tr;
+			a[2 * j]     = tr;
 			a[2 * j + 1] = ti;
 		}
 	}
@@ -109,9 +109,9 @@ static void normal_to_height_node_fft_line(f32 *a, i32 n, const f32 *tw, i32 dir
 		i32 half = len >> 1, step = n / len;
 		for (i32 i = 0; i < n; i += len) {
 			for (i32 k = 0; k < half; ++k) {
-				f32 wr = tw[2 * k * step], wi = -(f32)dir * tw[2 * k * step + 1];
+				f32  wr = tw[2 * k * step], wi = -(f32)dir * tw[2 * k * step + 1];
 				f32 *u = a + 2 * (i + k), *v = a + 2 * (i + k + half);
-				f32 xr = v[0] * wr - v[1] * wi, xi = v[0] * wi + v[1] * wr;
+				f32  xr = v[0] * wr - v[1] * wi, xi = v[0] * wi + v[1] * wr;
 				v[0] = u[0] - xr;
 				v[1] = u[1] - xi;
 				u[0] += xr;
@@ -137,16 +137,16 @@ static void normal_to_height_node_fft_rows(void *param, i32 begin, i32 end) {
 
 // Column groups of 8 (one cache line of complex floats) are copied to a scratch buffer, transformed and copied back
 static void normal_to_height_node_fft_columns(void *param, i32 begin, i32 end) {
-	normal_to_height_fft_ctx_t *c = param;
-	i32  m       = c->m;
-	f32 *scratch = malloc((size_t)8 * m * 2 * sizeof(f32));
+	normal_to_height_fft_ctx_t *c       = param;
+	i32                         m       = c->m;
+	f32                        *scratch = malloc((size_t)8 * m * 2 * sizeof(f32));
 	if (scratch == NULL) {
 		return;
 	}
 	for (i32 g = begin; g < end; ++g) {
 		for (i32 y = 0; y < m; ++y) {
 			for (i32 k = 0; k < 8; ++k) {
-				f32 *s = c->data + ((size_t)y * m + g * 8 + k) * 2;
+				f32 *s                               = c->data + ((size_t)y * m + g * 8 + k) * 2;
 				scratch[((size_t)k * m + y) * 2]     = s[0];
 				scratch[((size_t)k * m + y) * 2 + 1] = s[1];
 			}
@@ -157,8 +157,8 @@ static void normal_to_height_node_fft_columns(void *param, i32 begin, i32 end) {
 		for (i32 y = 0; y < m; ++y) {
 			for (i32 k = 0; k < 8; ++k) {
 				f32 *s = c->data + ((size_t)y * m + g * 8 + k) * 2;
-				s[0] = scratch[((size_t)k * m + y) * 2];
-				s[1] = scratch[((size_t)k * m + y) * 2 + 1];
+				s[0]   = scratch[((size_t)k * m + y) * 2];
+				s[1]   = scratch[((size_t)k * m + y) * 2 + 1];
 			}
 		}
 	}
@@ -184,14 +184,14 @@ typedef struct normal_to_height_n2h_ctx {
 
 // Rows [begin, end) of the image: the slopes sx + i sy of the decoded normals into the plane (and their mirror images)
 static void normal_to_height_node_n2h_fill(void *param, i32 begin, i32 end) {
-	normal_to_height_n2h_ctx_t *c = param;
-	i32 size = c->size, m = c->m;
+	normal_to_height_n2h_ctx_t *c    = param;
+	i32                         size = c->size, m = c->m;
 	for (i32 y = begin; y < end; ++y) {
 		for (i32 x = 0; x < size; ++x) {
 			const f32 *in = c->pixels + ((size_t)y * size + x) * 4;
-			f32 nx = in[0] * 2.0f - 1.0f, ny = in[1] * 2.0f - 1.0f, nz = in[2] * 2.0f - 1.0f;
-			f32 l = sqrtf(nx * nx + ny * ny + nz * nz);
-			f32 sx = 0.0f, sy = 0.0f;
+			f32        nx = in[0] * 2.0f - 1.0f, ny = in[1] * 2.0f - 1.0f, nz = in[2] * 2.0f - 1.0f;
+			f32        l  = sqrtf(nx * nx + ny * ny + nz * nz);
+			f32        sx = 0.0f, sy = 0.0f;
 			if (l > 1e-6f && isfinite(l)) { // A zero or NaN normal is flat
 				nx /= l;
 				ny /= l;
@@ -201,16 +201,19 @@ static void normal_to_height_node_n2h_fill(void *param, i32 begin, i32 end) {
 				sy = ny / nz;
 			}
 			f32 *p = c->plane + ((size_t)y * m + x) * 2;
-			p[0] = sx;
-			p[1] = sy;
+			p[0]   = sx;
+			p[1]   = sy;
 			if (c->mirror) {
-				i32 x2 = m - 1 - x, y2 = m - 1 - y;
+				i32  x2 = m - 1 - x, y2 = m - 1 - y;
 				f32 *a = c->plane + ((size_t)y * m + x2) * 2;
 				f32 *b = c->plane + ((size_t)y2 * m + x) * 2;
 				f32 *d = c->plane + ((size_t)y2 * m + x2) * 2;
-				a[0] = -sx; a[1] = sy;
-				b[0] = sx;  b[1] = -sy;
-				d[0] = -sx; d[1] = -sy;
+				a[0]   = -sx;
+				a[1]   = sy;
+				b[0]   = sx;
+				b[1]   = -sy;
+				d[0]   = -sx;
+				d[1]   = -sy;
 			}
 		}
 	}
@@ -221,13 +224,13 @@ static void normal_to_height_node_n2h_fill(void *param, i32 begin, i32 end) {
 // Hermitian: H(-k) = conj H(k), both are written, so every pair is visited once.
 static void normal_to_height_node_n2h_solve(void *param, i32 begin, i32 end) {
 	normal_to_height_n2h_ctx_t *c = param;
-	i32 m = c->m;
+	i32                         m = c->m;
 	for (i32 r = begin; r < end; ++r) {
 		i32 jy = (m - r) % m;
 		for (i32 kx = 0; kx < m; ++kx) {
-			i32 jx = (m - kx) % m;
-			f32 *a = c->plane + ((size_t)r * m + kx) * 2;
-			f32 *b = c->plane + ((size_t)jy * m + jx) * 2;
+			i32  jx = (m - kx) % m;
+			f32 *a  = c->plane + ((size_t)r * m + kx) * 2;
+			f32 *b  = c->plane + ((size_t)jy * m + jx) * 2;
 			if (a == b) { // Its own partner (frequency 0 or Nyquist): the Sobel has no response there
 				a[0] = a[1] = 0.0f;
 				continue;
@@ -238,8 +241,8 @@ static void normal_to_height_node_n2h_solve(void *param, i32 begin, i32 end) {
 			f32 zr = a[0], zi = a[1], wr = b[0], wi = -b[1]; // Z(k), conj Z(-k)
 			f32 pr = (zr + wr) * 0.5f, pi_ = (zi + wi) * 0.5f;
 			f32 qr = (zi - wi) * 0.5f, qi = -(zr - wr) * 0.5f; // (Z - conj Z(-k)) / 2i
-			f32 dx = c->sn[kx] * (1.0f + c->cs[r]);            // Dx = i dx
-			f32 dy = c->sn[r] * (1.0f + c->cs[kx]);            // Dy = i dy
+			f32 dx  = c->sn[kx] * (1.0f + c->cs[r]);           // Dx = i dx
+			f32 dy  = c->sn[r] * (1.0f + c->cs[kx]);           // Dy = i dy
 			f32 den = dx * dx + dy * dy;
 			f32 hr = 0.0f, hi = 0.0f;
 			if (den > 1e-12f) {
@@ -247,8 +250,8 @@ static void normal_to_height_node_n2h_solve(void *param, i32 begin, i32 end) {
 				f32 sr = dx * pr + dy * qr, si = dx * pi_ + dy * qi;
 				f32 lap = 1.0f - 0.5f * (c->cs[kx] + c->cs[r]); // sin^2(wx / 2) + sin^2(wy / 2)
 				f32 g   = 1.0f / (den + (f32)NORMAL_TO_HEIGHT_SMOOTHING * lap * lap);
-				hr     = si * g;
-				hi     = -sr * g;
+				hr      = si * g;
+				hi      = -sr * g;
 			}
 			a[0] = hr;
 			a[1] = hi;
@@ -260,13 +263,13 @@ static void normal_to_height_node_n2h_solve(void *param, i32 begin, i32 end) {
 
 // The integration: see the header. bytes is the capture (float RGBA, the normal in RGB), result the size x size RGBA plane
 static i32 normal_to_height_node_integrate(u8 *bytes, i32 size, normal_to_height_params_t *p, f32 *result) {
-	f32 strength = p->strength;
-	strength     = !(strength > 0.0f) ? 0.0f : strength > 1000.0f ? 1000.0f : strength; // Also keeps NaN out
-	i32    m     = p->wrap ? size : size * 2;
+	f32 strength       = p->strength;
+	strength           = !(strength > 0.0f) ? 0.0f : strength > 1000.0f ? 1000.0f : strength; // Also keeps NaN out
+	i32    m           = p->wrap ? size : size * 2;
 	size_t plane_bytes = (size_t)m * m * 2 * sizeof(f32);
-	f32   *plane = make_image_node_plane_alloc(plane_bytes);
-	f32   *tw    = malloc((size_t)m * sizeof(f32)); // m / 2 pairs
-	f32   *sn    = malloc((size_t)m * sizeof(f32) * 2);
+	f32   *plane       = make_image_node_plane_alloc(plane_bytes);
+	f32   *tw          = malloc((size_t)m * sizeof(f32)); // m / 2 pairs
+	f32   *sn          = malloc((size_t)m * sizeof(f32) * 2);
 	if (plane == NULL || tw == NULL || sn == NULL) {
 		make_image_node_plane_free(plane, plane_bytes);
 		free(tw);
@@ -294,10 +297,10 @@ static i32 normal_to_height_node_integrate(u8 *bytes, i32 size, normal_to_height
 	bool normalize = p->normalize != 0;
 	for (i32 y = 0; y < size; ++y) {
 		for (i32 x = 0; x < size; ++x) {
-			f32 v = plane[((size_t)y * m + x) * 2] * (normalize ? 1.0f : inv_scale);
+			f32 v                          = plane[((size_t)y * m + x) * 2] * (normalize ? 1.0f : inv_scale);
 			plane[((size_t)y * m + x) * 2] = v;
-			lo = v < lo ? v : lo;
-			hi = v > hi ? v : hi;
+			lo                             = v < lo ? v : lo;
+			hi                             = v > hi ? v : hi;
 		}
 	}
 	f32 range = hi - lo;
@@ -314,7 +317,7 @@ static i32 normal_to_height_node_integrate(u8 *bytes, i32 size, normal_to_height
 			}
 			f32 *o = result + ((size_t)y * size + x) * 4;
 			o[0] = o[1] = o[2] = v;
-			o[3] = 1.0f;
+			o[3]               = 1.0f;
 		}
 	}
 	make_image_node_plane_free(plane, plane_bytes);
@@ -330,15 +333,15 @@ static i32 normal_to_height_node_process(u8 *bytes, i32 size, void *params, f32 
 }
 
 static image_node_type_t normal_to_height_node_image_type = {
-    .type          = "TEX_NORMAL_TO_HEIGHT",
-    .result_format = GPU_TEXTURE_FORMAT_RGBA64, // Heights resolve about 0.0005 near 1, no second plane
-    .params_size   = sizeof(normal_to_height_params_t),
-    .size          = normal_to_height_node_size,
-    .capture       = normal_to_height_node_capture,
+    .type           = "TEX_NORMAL_TO_HEIGHT",
+    .result_format  = GPU_TEXTURE_FORMAT_RGBA64, // Heights resolve about 0.0005 near 1, no second plane
+    .params_size    = sizeof(normal_to_height_params_t),
+    .size           = normal_to_height_node_size,
+    .capture        = normal_to_height_node_capture,
     .capture_format = IMAGE_CAPTURE_RGBA32F,
-    .smooth_sample = true,
-    .params        = normal_to_height_node_params,
-    .process       = normal_to_height_node_process,
+    .smooth_sample  = true,
+    .params         = normal_to_height_node_params,
+    .process        = normal_to_height_node_process,
 };
 
 char *normal_to_height_node_vector(ui_node_t *node, ui_node_socket_t *socket) { // R = G = B = height

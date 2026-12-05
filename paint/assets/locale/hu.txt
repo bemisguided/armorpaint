@@ -23,18 +23,22 @@ Animáció hozzáadása
 
 Színminta hozzáadása
 
-
 Új színminta hozzáadása
+Kiválasztott szín hozzáadása a mintákhoz
+
+
 Összes
 Minden feldolgozás helyben történik
 Fejjel lefelé álló kamera engedélyezése
 Alfa
 Alfa eldobása
+
 Mennyiség
 Szög
 Szög elvetése
 Animáció
 Anizotrópia
+
 Hozzáfűzés
 Alkalmazás
 Eltolás alkalmazása
@@ -53,14 +57,15 @@ Tömb
 Asset
 Attribútum
 Auto
-Átlag
 
+Átlag
 Tengely
 B
 Hátul
 Sütés (Bake)
 Anyag sütése...
 Textúra sütése
+
 Sütés textúrákra
 
 
@@ -114,15 +119,16 @@ Kimenet rögzítése
 Képernyőkép rögzítése
 
 Videó rögzítése
+
 Plafon (Ceil)
 Cella mérete pixelben
+
 Középpont
+
 
 Csatornák
 
-
 Frissítések keresése...
-
 Sakktábla textúra
 
 Szorítás (Clamp)
@@ -155,8 +161,8 @@ Kombinálás
 Szín egyesítése
 XYZ egyesítése
 Iránytű
-Megerősítés
 
+Megerősítés
 
 Konzol
 Konzol modell
@@ -176,8 +182,8 @@ Gyűrés
 Színréteg létrehozása
 Anyag létrehozása
 Vektoriális szorzat
-Hátoldalak elrejtése
 
+Hátoldalak elrejtése
 Kurzor
 Görbület
 Görbület textúra
@@ -203,7 +209,6 @@ Csomópont csoport törlése
 Színminta törlése
 Nem használtak törlése
 
-
 Delta
 Mélység
 Mélység elvetése
@@ -213,6 +218,8 @@ Cél
 Részletesség
 Részletesség érdessége
 Részletesség méretezése
+
+
 Átlós
 Különbség
 Tágítás sugara
@@ -251,6 +258,7 @@ Színminta duplikálása
 
 
 Szerkesztés
+
 Kép szerkesztése
 Csomópontok szerkesztése
 Szkript szerkesztése
@@ -262,6 +270,7 @@ Szerkesztés a Szkript lapon
 Szerkesztés a Szövegszerkesztőben
 Kibocsátás (Emission)
 Üres
+
 Vég képkocka
 Környezet
 Környezet szöge
@@ -439,6 +448,7 @@ Réteg átlátszatlansága
 Réteg UV méretezése
 Réteg UV típusa
 Réteg láthatósága
+
 Rétegek
 
 Lusta sugár
@@ -497,6 +507,7 @@ Tükrözés
 Keverés
 Szín keverése
 Normal Map keverése
+
 Mobil
 Mód
 Modell
@@ -588,12 +599,6 @@ Kimenet
 
 
 
-
-
-
-
-
-
 PBR
 Assetek becsomagolása
 Csomagolás a projektbe
@@ -620,6 +625,8 @@ Toll
 Ceruza
 Objektumonként
 
+UDIM csempénként
+
 Perspektivikus
 Fázis
 Fáziseltolás
@@ -630,6 +637,8 @@ Rögzítés a fejléchez
 Csípés
 Ping-Pong
 Középpont (Pivot)
+
+
 Pixel méret
 
 Plató
@@ -641,6 +650,8 @@ Bővítmények
 Pont
 Hegyesség (Pointiness)
 Pozíció
+
+
 Utófeldolgozás
 Hatvány
 Beállítások
@@ -660,6 +671,7 @@ Prompt
 Minőség
 Kvantálás
 R
+
 RGB görbék
 RGB -> Fekete-fehér
 RGBA
@@ -682,6 +694,7 @@ Háló újraimportálása
 Textúrák újraimportálása
 Relatív eltolás
 Eltávolítás
+
 
 Réteg átnevezése
 Renderelő
@@ -714,6 +727,7 @@ Fut...
 
 
 
+
 SSAO
 Minták
 Telítettség
@@ -729,9 +743,9 @@ Projekt mentése...
 Fogazott
 Méretezés
 X méretezés
-
 Képernyő (Screen)
 Szkript
+
 Szkript csomópontok
 Szkript megnyitva
 Szkriptek
@@ -780,6 +794,7 @@ Bejelentkezés folyamatban...
 Szinusz
 Méret
 Hely
+
 Simítás
 
 
@@ -800,7 +815,6 @@ Szétválasztás
 Felosztás e szerint
 Osztott nézet
 Háló felosztása objektumokra
-
 Négyzetgyök
 Lapítás
 Szakasz
@@ -820,6 +834,8 @@ Szuperminta (Super Sample)
 Színminták
 Színminták...
 Szimmetria
+
+
 Tangens
 Cél
 Sablon
@@ -852,9 +868,9 @@ Mozaikok Y
 
 Mozaiklap
 Mozaiklap animáció
-
 Idő
 Időszalag
+
 Fokra
 Kitöltő réteggé
 Kitöltő maszkká
@@ -893,6 +909,7 @@ UV térkép
 Nem sikerült ellenőrizni a frissítéseket.\nKérjük látogasson el a {url} oldalra.
 Visszavonási lépések
 Visszavonás: {step}
+
 Kibontás
 Háló kibontása
 Háló kibontása...
@@ -972,25 +989,8 @@ Háromszögek
 típus
 Névtelen
 x
+
 {shortcut} és egér mozgatása
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

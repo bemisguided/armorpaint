@@ -1263,7 +1263,7 @@ void nodes_mesh_import() {
 		if (o == NULL) {
 			continue;
 		}
-		mesh_nodes_t *slot = nodes_mesh_get(o, true);
+		mesh_nodes_t *slot  = nodes_mesh_get(o, true);
 		slot->canvas        = nodes_mesh_import_canvas(g_project->mesh_nodes->buffer[i]);
 	}
 	// Scene mesh nodes need all the canvases in place

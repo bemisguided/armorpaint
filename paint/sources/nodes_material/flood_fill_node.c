@@ -87,14 +87,14 @@ static i32 flood_fill_node_process(u8 *pixels, i32 size, void *params, f32 *resu
 }
 
 static image_node_type_t flood_fill_node_image_type = {
-    .type          = "TEX_FLOOD_FILL",
-    .result_format = GPU_TEXTURE_FORMAT_RGBA64,
-    .params_size   = sizeof(flood_fill_params_t),
-    .size          = flood_fill_node_size,
-    .capture       = flood_fill_node_capture,
+    .type           = "TEX_FLOOD_FILL",
+    .result_format  = GPU_TEXTURE_FORMAT_RGBA64,
+    .params_size    = sizeof(flood_fill_params_t),
+    .size           = flood_fill_node_size,
+    .capture        = flood_fill_node_capture,
     .capture_format = IMAGE_CAPTURE_R8, // A 0 or 1 mask
-    .params        = flood_fill_node_params,
-    .process       = flood_fill_node_process,
+    .params         = flood_fill_node_params,
+    .process        = flood_fill_node_process,
 };
 
 char *flood_fill_node_value(ui_node_t *node, ui_node_socket_t *socket) {

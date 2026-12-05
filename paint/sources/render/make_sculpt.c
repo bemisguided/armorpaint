@@ -17,7 +17,7 @@ static gpu_texture_t *sculpt_remap_texture        = NULL;
 static gpu_texture_t *sculpt_adj_texture0         = NULL;
 static gpu_texture_t *sculpt_adj_texture1         = NULL;
 static f32            sculpt_cloth_drag           = 1.0;
-static i32            sculpt_weld_version         = 0;    // Bumped whenever the texel layout is rebuilt
+static i32            sculpt_weld_version         = 0; // Bumped whenever the texel layout is rebuilt
 
 i32 sculpt_object_vertex_offset(mesh_object_t *o) {
 	i32 offset = 0;
@@ -1479,9 +1479,9 @@ void sculpt_init_meshes() {
 		        vertex_array_create("tex", "short2norm", texa),
 		    },
 		    3);
-		raw->index_array      = inda;
-		raw->scale_pos        = 1.0;
-		raw->scale_tex        = 1.0;
+		raw->index_array = inda;
+		raw->scale_pos   = 1.0;
+		raw->scale_tex   = 1.0;
 		mesh_data_t *repacked = mesh_data_create(raw);
 		util_udim_copy(repacked, md); // Same vertices in the same order
 		mesh_object_set_data(object, repacked);

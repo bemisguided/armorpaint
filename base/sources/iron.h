@@ -3,7 +3,6 @@
 #pragma clang diagnostic ignored "-Wincompatible-pointer-types"
 
 #include "const_data.h"
-#include "iron_alloc.h"
 #include "iron_armpack.h"
 #include "iron_array.h"
 #include "iron_draw.h"

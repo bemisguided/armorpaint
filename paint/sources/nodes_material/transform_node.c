@@ -89,8 +89,8 @@ static void transform_node_write(char *statement) {
 	parser_material_write(parser_material_kong, statement);
 }
 
-// Wraps the texel indices of the variable idx (type vec: float, float2 or float4, the taps of one axis, n texels wide) after the tiling mode. None also writes the
-// vector mask the weights are multiplied with (1 inside the image) and returns its name, else NULL. Statements only, no branches.
+// Wraps the texel indices of the variable idx (type vec: float, float2 or float4, the taps of one axis, n texels wide) after the tiling mode. None also writes
+// the vector mask the weights are multiplied with (1 inside the image) and returns its name, else NULL. Statements only, no branches.
 static char *transform_node_write_wrap(char *idx, char *vec, char *n, i32 tiling) {
 	switch (tiling) {
 	case IMAGE_TILING_TILE:
@@ -130,13 +130,13 @@ static char *transform_node_sample(ui_node_t *node) {
 	if (!parser_material_image_space) {
 		node_shader_context_add_elem(parser_material_kong->context, "tex", "short2norm");
 	}
-	i32 setting = (i32)make_image_node_button(node, TRANSFORM_BUTTON_FILTER);
-	i32 filter  = setting == TRANSFORM_FILTER_LINEAR ? IMAGE_FILTER_LINEAR : setting == TRANSFORM_FILTER_CUBIC ? IMAGE_FILTER_CUBIC : IMAGE_FILTER_NEAREST;
-	i32 tiling  = (i32)make_image_node_button(node, TRANSFORM_BUTTON_TILING);
-	bool flip_x = make_image_node_button(node, TRANSFORM_BUTTON_FLIP_X) != 0.0f;
-	bool flip_y = make_image_node_button(node, TRANSFORM_BUTTON_FLIP_Y) != 0.0f;
-	bool wraps  = tiling == IMAGE_TILING_TILE || tiling == IMAGE_TILING_MIRROR;
-	char *period = tiling == IMAGE_TILING_MIRROR ? "2.0" : "1.0";
+	i32   setting = (i32)make_image_node_button(node, TRANSFORM_BUTTON_FILTER);
+	i32   filter  = setting == TRANSFORM_FILTER_LINEAR ? IMAGE_FILTER_LINEAR : setting == TRANSFORM_FILTER_CUBIC ? IMAGE_FILTER_CUBIC : IMAGE_FILTER_NEAREST;
+	i32   tiling  = (i32)make_image_node_button(node, TRANSFORM_BUTTON_TILING);
+	bool  flip_x  = make_image_node_button(node, TRANSFORM_BUTTON_FLIP_X) != 0.0f;
+	bool  flip_y  = make_image_node_button(node, TRANSFORM_BUTTON_FLIP_Y) != 0.0f;
+	bool  wraps   = tiling == IMAGE_TILING_TILE || tiling == IMAGE_TILING_MIRROR;
+	char *period  = tiling == IMAGE_TILING_MIRROR ? "2.0" : "1.0";
 
 	char *ox  = parser_material_parse_value_input(node->inputs->buffer[TRANSFORM_INPUT_OFFSET_X], false);
 	char *oy  = parser_material_parse_value_input(node->inputs->buffer[TRANSFORM_INPUT_OFFSET_Y], false);
@@ -162,8 +162,8 @@ static char *transform_node_sample(ui_node_t *node) {
 		transform_node_write(string_tmp("if (%s_a == 0.0) { %s_o = %s_o - %s_e * floor(%s_o / %s_e); }", var, var, var, var, var, var));
 	}
 	transform_node_write(string_tmp("float2 %s_d = tex_coord - %s_c - %s_o;", var, var, var));
-	transform_node_write(string_tmp("float2 %s_p = float2(%s_d.x * %s_ca + %s_d.y * %s_sa, -%s_d.x * %s_sa + %s_d.y * %s_ca) / float2(%s_sx, %s_sy);", var, var, var, var,
-	                                var, var, var, var, var, var, var));
+	transform_node_write(string_tmp("float2 %s_p = float2(%s_d.x * %s_ca + %s_d.y * %s_sa, -%s_d.x * %s_sa + %s_d.y * %s_ca) / float2(%s_sx, %s_sy);", var, var,
+	                                var, var, var, var, var, var, var, var, var));
 	if (flip_x) {
 		transform_node_write(string_tmp("%s_p = float2(-%s_p.x, %s_p.y);", var, var, var));
 	}
@@ -178,10 +178,10 @@ static char *transform_node_sample(ui_node_t *node) {
 	transform_node_write(string_tmp("float2 %s_n = constants.%s_size;", var, tex_name));
 
 	// Taps per axis: Nearest 1, Linear 2 (texels fl, fl + 1), Cubic 4 (fl - 1 .. fl + 2); float, float2 or float4 vectors of the taps of one axis
-	i32   taps = filter == IMAGE_FILTER_NEAREST ? 1 : filter == IMAGE_FILTER_LINEAR ? 2 : 4;
-	char *vec  = taps == 1 ? "float" : taps == 2 ? "float2" : "float4";
-	char *comp[4] = {"x", "y", "z", "w"};
-	char *axis[2] = {"x", "y"};
+	i32   taps     = filter == IMAGE_FILTER_NEAREST ? 1 : filter == IMAGE_FILTER_LINEAR ? 2 : 4;
+	char *vec      = taps == 1 ? "float" : taps == 2 ? "float2" : "float4";
+	char *comp[4]  = {"x", "y", "z", "w"};
+	char *axis[2]  = {"x", "y"};
 	char *masks[2] = {NULL, NULL};
 	for (i32 a = 0; a < 2; ++a) {
 		char *c  = axis[a];
@@ -222,7 +222,8 @@ static char *transform_node_sample(ui_node_t *node) {
 		if (masks[0] != NULL) {
 			mask = string_tmp(" * %s * %s", masks[0], masks[1]);
 		}
-		transform_node_write(string_tmp("float4 %s = sample_lod(%s, sampler_point, float2(%s_ix + 0.5, %s_iy + 0.5) / %s_n, 0.0)%s;", var, tex_name, var, var, var, mask));
+		transform_node_write(
+		    string_tmp("float4 %s = sample_lod(%s, sampler_point, float2(%s_ix + 0.5, %s_iy + 0.5) / %s_n, 0.0)%s;", var, tex_name, var, var, var, mask));
 		return var;
 	}
 	for (i32 j = 0; j < taps; ++j) {
@@ -294,8 +295,16 @@ void transform_node_init() {
 	any_map_set(parser_material_node_values, "TEX_TRANSFORM", transform_node_value);
 	any_map_set(parser_material_node_vectors, "TEX_TRANSFORM", transform_node_vector);
 	ui_node_section_t sections[] = {
-	    {.title = _tr("Layout"), .kind = UI_NODE_ITEM_INPUT, .first = TRANSFORM_SECTION_LAYOUT_FIRST, .count = TRANSFORM_SECTION_LAYOUT_COUNT, .closed_by_default = false},
-	    {.title = _tr("Pivot"), .kind = UI_NODE_ITEM_INPUT, .first = TRANSFORM_SECTION_PIVOT_FIRST, .count = TRANSFORM_SECTION_PIVOT_COUNT, .closed_by_default = true},
+	    {.title             = _tr("Layout"),
+	     .kind              = UI_NODE_ITEM_INPUT,
+	     .first             = TRANSFORM_SECTION_LAYOUT_FIRST,
+	     .count             = TRANSFORM_SECTION_LAYOUT_COUNT,
+	     .closed_by_default = false},
+	    {.title             = _tr("Pivot"),
+	     .kind              = UI_NODE_ITEM_INPUT,
+	     .first             = TRANSFORM_SECTION_PIVOT_FIRST,
+	     .count             = TRANSFORM_SECTION_PIVOT_COUNT,
+	     .closed_by_default = true},
 	};
 	make_image_node_sections_capture(transform_node_def, sections, 2, TRANSFORM_SECTION_LAYOUT_FIRST); // General: the settings and Image; Texture: Capture Size
 	make_image_node_register(&transform_node_image_type);

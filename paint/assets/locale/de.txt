@@ -23,18 +23,22 @@ Animation hinzufügen
 
 Farbfeld hinzufügen
 
-
 Neues Farbfeld hinzufügen
+Gewählte Farbe zu Farbfeldern hinzufügen
+
+
 Alle
 Alle Verarbeitung erfolgt lokal auf dem Gerät
 Kamera über Kopf erlauben
 Alpha
 Alpha verwerfen
+
 Stärke
 Winkel
 Winkel verwerfen
 Animation
 Anisotropie
+
 Hinzufügen
 Anwenden
 Displacement anwenden
@@ -53,14 +57,15 @@ Array
 Asset
 Attribut
 Automatisch
-Mittelwert
 
+Mittelwert
 Achse
 B
 Hinten
 Baken
 Material baken...
 Textur baken
+
 Auf Textur backen
 
 
@@ -114,15 +119,16 @@ Ausgabe aufnehmen
 Bildschirmfoto aufnehmen
 
 Video aufnehmen
+
 Aufrunden
 Zellengröße in Pixeln
+
 Mitte
+
 
 Kanäle
 
-
 Auf Updates prüfen...
-
 Schach Textur
 
 Begrenzen
@@ -155,8 +161,8 @@ Kombinieren
 Farbe zusammenführen
 XYZ zusammenführen
 Kompass
-Bestätigen
 
+Bestätigen
 
 Konsole
 Konsolen Modell
@@ -176,8 +182,8 @@ Falte
 Farbebene erzeugen
 Material erzeugen
 Kreuzprodukt
-Rückseiten ausblenden
 
+Rückseiten ausblenden
 Cursor
 Krümmung
 Krümmungstextur
@@ -203,7 +209,6 @@ Node Gruppe löschen
 Farbfeld löschen
 Unbenutzte löschen
 
-
 Delta
 Tiefe
 Tiefe verwerfen
@@ -213,6 +218,8 @@ Ziel
 Detail
 Detail Roughness
 Detail Skalierung
+
+
 Diagonal
 Unterschied
 Radius erweitern
@@ -251,6 +258,7 @@ Farbfeld duplizieren
 
 
 Bearbeiten
+
 Bild bearbeiten
 Nodes bearbeiten
 Skript bearbeiten
@@ -262,6 +270,7 @@ Im Script Tab bearbeiten
 Im Texteditor bearbeiten
 Emission
 Leer
+
 Endbild
 Umgebung
 Umgebungswinkel
@@ -439,6 +448,7 @@ Ebenendeckkraft
 Ebenen UV Skalierung
 Ebenen UV Typ
 Ebenensichtbarkeit
+
 Ebenen
 
 Träger Radius
@@ -497,6 +507,7 @@ Spiegeln
 Mix
 Farben mischen
 Mix Normal Map
+
 Mobil
 Modus
 Modell
@@ -588,12 +599,6 @@ Ausgang
 
 
 
-
-
-
-
-
-
 PBR
 Assets zusammenpacken
 In Projekt packen
@@ -620,6 +625,8 @@ Stift
 Bleistift
 Pro Objekt
 
+Pro Udim Tile
+
 Perspektivisch
 Phase
 Phasenverschiebung
@@ -630,6 +637,8 @@ Oben festpinnen
 Zusammenziehen
 Ping-Pong
 Drehpunkt
+
+
 Pixelgröße
 
 Plateau
@@ -641,6 +650,8 @@ Plugins
 Punkt
 Spitzheit
 Position
+
+
 Nachbearbeitung
 Potenz
 Einstellungen
@@ -660,6 +671,7 @@ Prompt
 Qualität
 Quantisieren
 R
+
 RGB Kurven
 RGB zu Graustufen
 RGBA
@@ -682,6 +694,7 @@ Mesh neu importieren
 Texturen neu importieren
 Relativer Offset
 Entfernen
+
 
 Ebene umbenennen
 Renderer
@@ -711,6 +724,7 @@ Reihenhöhe
 Ausführen
 Im Player ausführen
 Läuft...
+
 
 
 
@@ -780,6 +794,7 @@ Anmeldung läuft...
 Sinus
 Größe
 Slot
+
 Glatt
 
 
@@ -800,7 +815,6 @@ Aufteilen
 Aufteilen nach
 Geteilte Ansicht
 Mesh in Objekte aufteilen
-
 Quadratwurzel
 Quetschung
 Stage
@@ -820,6 +834,8 @@ Supersampling
 Farbfelder
 Farbfelder...
 Symmetrie
+
+
 Tangente
 Ziel
 Vorlage
@@ -850,9 +866,9 @@ Gekachelt
 Kacheln X
 Kacheln Y
 
+
 Tilesheet
 Tilesheet Animation
-
 Zeit
 Zeitleiste
 Nach Gradmaß
@@ -893,6 +909,7 @@ UV Map
 Konnte nicht nach Updates suchen.\nBitte {url} aufsuchen.
 Schritte rückgängig
 Rückgängig {step}
+
 Unwrap
 Unwrap Mesh
 Mesh wird unwrapped
@@ -972,25 +989,8 @@ Dreiecke
 Typ
 unbenannt
 x
+
 {shortcut} und Maus bewegen
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

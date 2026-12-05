@@ -25,17 +25,20 @@ Add Swatch
 Add color stop
 Add new swatch
 Add picked color to swatches
+Add to all
 Advanced Blur
 All
 All processing is done locally on device
 Allow Upside Down Camera
 Alpha
 Alpha Discard
+Ambient Occlusion
 Amount
 Angle
 Angle Reject
 Animation
 Anisotropy
+Any
 Append
 Apply
 Apply Displacement
@@ -62,6 +65,7 @@ Back
 Bake
 Bake Material...
 Bake Texture
+Bake Type
 Bake to Textures
 Baked
 Baking
@@ -73,8 +77,8 @@ Bevel
 Bias
 Bits
 Black Mask
-Blend
 Blend Width
+Blend
 Blender Executable
 Blender executable path not set
 Blending
@@ -115,6 +119,7 @@ Capture Output
 Capture Screenshot
 Capture Size
 Capture Video
+Cavity
 Ceil
 Cell size in pixels
 Cells
@@ -213,6 +218,8 @@ Destination
 Detail
 Detail Roughness
 Detail Scale
+Details
+Details...
 Diagonal
 Difference
 Dilate Radius
@@ -247,10 +254,11 @@ Duplicate Layer
 Duplicate Material
 Duplicate Swatch
 Edge Detect
-Edge Softness
 Edge Width
 Edges
+Edge Softness
 Edit
+Edit Details
 Edit Image
 Edit Nodes
 Edit Script
@@ -262,6 +270,7 @@ Edit in Script Tab
 Edit in Text Editor
 Emission
 Empty
+Encoding
 End Frame
 Environment
 Environment Angle
@@ -439,6 +448,7 @@ Layer Opacity
 Layer UV Scale
 Layer UV Type
 Layer Visibility
+Layer's objects are not on its tiles
 Layers
 Layout
 Lazy Radius
@@ -497,6 +507,7 @@ Mirror
 Mix
 Mix Color
 Mix Normal Map
+Mixed
 Mobile
 Mode
 Model
@@ -585,12 +596,6 @@ Pattern Mode
 By Map
 Color Map
 Pattern Map
-Perlin
-Pivot X
-Pivot Y
-Position X
-Position Y
-Rectangle
 Rotation Map
 Scale Map
 Patterns
@@ -620,6 +625,8 @@ Pen
 Pencil
 Per Object
 Per Tile
+Per Udim Tile
+Perlin
 Perspective
 Phase
 Phase Offset
@@ -630,6 +637,8 @@ Pin to Header
 Pinch
 Ping-Pong
 Pivot
+Pivot X
+Pivot Y
 Pixel Size
 Placement
 Plateau
@@ -641,6 +650,8 @@ Plugins
 Point
 Pointiness
 Position
+Position X
+Position Y
 Post Process
 Power
 Preferences
@@ -660,6 +671,7 @@ Prompt
 Quality
 Quantize
 R
+Rectangle
 RGB Curves
 RGB to BW
 RGBA
@@ -682,6 +694,7 @@ Reimport Mesh
 Reimport Textures
 Relative Offset
 Remove
+Rename
 Remove from Frame
 Rename Layer
 Renderer
@@ -711,9 +724,10 @@ Row Height
 Run
 Run in Player
 Running...
-Scale Random
-Shape Generator
 Smoothing
+Shape Generator
+Square
+Scale Random
 SSAO
 Samples
 Saturation
@@ -780,6 +794,7 @@ Signing in...
 Sine
 Size
 Slot
+Slot Texture
 Smooth
 Smooth F1
 Smoothness
@@ -800,7 +815,6 @@ Split
 Split By
 Split View
 Split mesh into objects
-Square
 Square Root
 Squash
 Stage
@@ -820,6 +834,8 @@ Super Sample
 Swatches
 Swatches...
 Symmetry
+Tag
+Tags
 Tangent
 Target
 Template
@@ -849,10 +865,10 @@ Tileable
 Tiled
 Tiles X
 Tiles Y
+Tiling
 Tile UV
 Tilesheet
 Tilesheet Animation
-Tiling
 Time
 Timeline
 To Degrees
@@ -893,6 +909,7 @@ UVMap
 Unable to check for updates.\nPlease visit {url}.
 Undo Steps
 Undo {step}
+Unknown ({n})
 Unwrap
 Unwrap Mesh
 Unwrapping mesh
@@ -972,6 +989,7 @@ triangles
 type
 untitled
 x
+{count} items
 {shortcut} and move mouse
 No objects
 objects
@@ -989,7 +1007,6 @@ Tiles when the UVs use a tile other than 1001
 Tile layout changed, undo history was cleared
 UDIM atlas too large: {tiles} tiles use {res} px per tile ({atlas} px atlas)
 Layer covers no tiles
-Layer's objects are not on its tiles
 Tile {id}
 {id} (unused)
 Objects and tiles this layer applies to
@@ -1021,23 +1038,6 @@ The meshes changed during the GPU bake, baking on the CPU
 Another GPU bake started, baking on the CPU
 The GPU bake shader is missing, baking on the CPU
 The GPU bake could not prepare the meshes, baking on the CPU
-Tags
-Details...
-Tag
-Ambient Occlusion
-Details
-Rename
-Bake Type
-Edit Details
-Encoding
-Any
-Unknown ({n})
-Cavity
-Slot Texture
-Several covered objects share UV space.
-Mixed
-{count} items
-Add to all
 The GPU bake result could not be read, baking on the CPU
 The GPU bake result could not be read
 Not enough memory for the GPU bake, lower the resolution

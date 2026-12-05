@@ -172,14 +172,17 @@ static bool gradient_generator_node_input_linked(ui_node_canvas_t *canvas, ui_no
 // by the shader only), Tiling 2 or more. Called while the node is laid out (ui_nodes_settle_rules), so also a node of an old save or one set by a script.
 // Writes only when the value changes (one write per edit, no undo or dirty traffic per frame): while the slider is dragged the value jumps in steps of 90.
 static void gradient_generator_node_settle(ui_node_t *node, ui_node_canvas_t *canvas) {
-	if (node->inputs->length <= GRADIENT_GENERATOR_INPUT_TILING || (i32)make_image_node_button(node, GRADIENT_GENERATOR_BUTTON_MODE) != GRADIENT_GENERATOR_MODE_LINEAR) {
+	if (node->inputs->length <= GRADIENT_GENERATOR_INPUT_TILING ||
+	    (i32)make_image_node_button(node, GRADIENT_GENERATOR_BUTTON_MODE) != GRADIENT_GENERATOR_MODE_LINEAR) {
 		return;
 	}
-	if (gradient_generator_node_input_linked(canvas, node, GRADIENT_GENERATOR_INPUT_ROTATION) || gradient_generator_node_input_linked(canvas, node, GRADIENT_GENERATOR_INPUT_TILING)) {
+	if (gradient_generator_node_input_linked(canvas, node, GRADIENT_GENERATOR_INPUT_ROTATION) ||
+	    gradient_generator_node_input_linked(canvas, node, GRADIENT_GENERATOR_INPUT_TILING)) {
 		return;
 	}
 	f32_array_t *rotation = node->inputs->buffer[GRADIENT_GENERATOR_INPUT_ROTATION]->default_value;
-	f32          settled  = gradient_generator_node_settled_rotation(rotation->buffer[0], node->inputs->buffer[GRADIENT_GENERATOR_INPUT_TILING]->default_value->buffer[0]);
+	f32          settled =
+	    gradient_generator_node_settled_rotation(rotation->buffer[0], node->inputs->buffer[GRADIENT_GENERATOR_INPUT_TILING]->default_value->buffer[0]);
 	if (settled != rotation->buffer[0]) {
 		rotation->buffer[0] = settled;
 	}
@@ -197,12 +200,14 @@ static char *gradient_generator_node_input(ui_node_t *node, i32 input) {
 static char *gradient_generator_node_value_at(ui_node_t *node, char *uv, char *uv_unwrapped, char *store) {
 	if ((i32)make_image_node_button(node, GRADIENT_GENERATOR_BUTTON_MODE) == GRADIENT_GENERATOR_MODE_RADIAL) {
 		return string_tmp("gradient_radial(%s.x, %s.y, %s, %s, %s, %s, %s)", uv, uv, gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_CENTER_X),
-		                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_CENTER_Y), gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_RADIUS),
+		                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_CENTER_Y),
+		                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_RADIUS),
 		                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_SOFTNESS),
 		                  make_image_node_button(node, GRADIENT_GENERATOR_BUTTON_SHAPE) > 0.5 ? "1.0" : "0.0");
 	}
 	return string_tmp("gradient_linear(%s.x, %s.y, %s, %s, %s, %s, %s)", uv, uv, gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_ROTATION),
-	                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_TILING), gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_OFFSET),
+	                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_TILING),
+	                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_OFFSET),
 	                  gradient_generator_node_input(node, GRADIENT_GENERATOR_INPUT_SOFTNESS),
 	                  make_image_node_button(node, GRADIENT_GENERATOR_BUTTON_MIRROR) > 0.5 ? "1.0" : "0.0");
 }
@@ -219,8 +224,8 @@ char *gradient_generator_node_vector(ui_node_t *node, ui_node_socket_t *socket) 
 // The sections of the node: General (the settings) and Parameters (the inputs). No Texture section: the node has no baked texture.
 static void gradient_generator_node_sections(ui_node_t *def) {
 	ui_node_section_t *list = calloc(3, sizeof(ui_node_section_t)); // The list ends with the zeroed entry
-	list[0]                 = (ui_node_section_t){.title = _tr("General"), .kind = UI_NODE_ITEM_BUTTON, .first = 0, .count = def->buttons->length, .closed_by_default = false};
-	list[1]                 = (ui_node_section_t){.title = _tr("Parameters"), .kind = UI_NODE_ITEM_INPUT, .first = 0, .count = def->inputs->length, .closed_by_default = false};
+	list[0] = (ui_node_section_t){.title = _tr("General"), .kind = UI_NODE_ITEM_BUTTON, .first = 0, .count = def->buttons->length, .closed_by_default = false};
+	list[1] = (ui_node_section_t){.title = _tr("Parameters"), .kind = UI_NODE_ITEM_INPUT, .first = 0, .count = def->inputs->length, .closed_by_default = false};
 	any_map_set(ui_nodes_sections, def->type, list);
 }
 
@@ -229,41 +234,40 @@ void gradient_generator_node_init() {
 	u32 value_color  = NODES_MATERIAL_VALUE_COLOR;
 
 	ui_node_t *gradient_generator_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
-	                .name   = _tr("Gradient Generator"),
-	                .type   = "GRADIENT_GENERATOR",
-	                .x      = 0,
-	                .y      = 0,
-	                .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
-	                .inputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Rotation"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
-	                        make_image_node_socket(_tr("Tiling"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 64.0, 1),
-	                        make_image_node_socket(_tr("Offset"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Center X"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Center Y"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Radius"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 2.0, 100),
-	                        make_image_node_socket(_tr("Softness"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_vector_socket(),
-	                    },
-	                    GRADIENT_GENERATOR_INPUT_COUNT),
-	                .outputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "RGBA", color_socket, f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0), 0.0, 1.0, 100),
-	                    },
-	                    1),
-	                .buttons = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_setting(_tr("Mode"), "ENUM", 0, "Linear\nRadial"),
-	                        make_image_node_setting(_tr("Shape"), "ENUM", 0, "Cone\nHemisphere"),
-	                        make_image_node_setting(_tr("Mirror"), "BOOL", 0, NULL),
-	                        make_image_node_setting(_tr("Invert"), "BOOL", 0, NULL),
-	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                    },
-	                    GRADIENT_GENERATOR_BUTTON_COUNT),
-	                .width = 0,
-	                .flags = 0});
+	    ui_node_create((ui_node_t){.id     = 0,
+	                               .name   = _tr("Gradient Generator"),
+	                               .type   = "GRADIENT_GENERATOR",
+	                               .x      = 0,
+	                               .y      = 0,
+	                               .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
+	                               .inputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Rotation"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
+	                                       make_image_node_socket(_tr("Tiling"), "VALUE", value_color, f32_array_create_x(1.0), 1.0, 64.0, 1),
+	                                       make_image_node_socket(_tr("Offset"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Center X"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Center Y"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Radius"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 2.0, 100),
+	                                       make_image_node_socket(_tr("Softness"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                       make_image_node_vector_socket(),
+	                                   },
+	                                   GRADIENT_GENERATOR_INPUT_COUNT),
+	                               .outputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Image"), "RGBA", color_socket, f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0), 0.0, 1.0, 100),
+	                                   },
+	                                   1),
+	                               .buttons = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_setting(_tr("Mode"), "ENUM", 0, "Linear\nRadial"),
+	                                       make_image_node_setting(_tr("Shape"), "ENUM", 0, "Cone\nHemisphere"),
+	                                       make_image_node_setting(_tr("Mirror"), "BOOL", 0, NULL),
+	                                       make_image_node_setting(_tr("Invert"), "BOOL", 0, NULL),
+	                                       make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	                                   },
+	                                   GRADIENT_GENERATOR_BUTTON_COUNT),
+	                               .width = 0,
+	                               .flags = 0});
 
 	any_array_push(nodes_material_pattern, gradient_generator_node_def);
 	any_map_set(parser_material_node_vectors, "GRADIENT_GENERATOR", gradient_generator_node_vector);

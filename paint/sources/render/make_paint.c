@@ -385,6 +385,7 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 	make_texcoord_run(kong, is_atlas);
 
 	bool atlas_opaque = false;
+
 	if (g_context->tool == TOOL_TYPE_CLONE || g_context->tool == TOOL_TYPE_BLUR) {
 		node_shader_add_texture(kong, "gbuffer2", NULL);
 		node_shader_add_constant(kong, "float2 gbuffer_size", "_gbuffer_size");

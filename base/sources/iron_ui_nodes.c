@@ -38,7 +38,7 @@ void (*ui_nodes_on_link_drag)(int, bool)                 = NULL;
 void (*ui_nodes_on_node_remove)(ui_node_t *)             = NULL;
 void (*ui_nodes_on_node_changed)(ui_node_t *)            = NULL;
 bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int) = NULL; // Whether an input, output or button of a node is not shown
-const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *) = NULL; // The sections of a node, ends with an entry without title
+const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *)     = NULL; // The sections of a node, ends with an entry without title
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
 int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
@@ -220,7 +220,8 @@ static int ui_node_section_of(ui_node_t *node, ui_node_item_t kind, int index) {
 	const ui_node_section_t *sections = ui_nodes_on_sections(node);
 	for (int n = 0; sections != NULL && sections[n].title != NULL && n < UI_NODE_SECTIONS_MAX; ++n) {
 		if ((sections[n].kind == kind && index >= sections[n].first && index < sections[n].first + sections[n].count) ||
-		    (kind == UI_NODE_ITEM_BUTTON && sections[n].kind == UI_NODE_ITEM_INPUT && index >= sections[n].trailing_first && index < sections[n].trailing_first + sections[n].trailing_count) ||
+		    (kind == UI_NODE_ITEM_BUTTON && sections[n].kind == UI_NODE_ITEM_INPUT && index >= sections[n].trailing_first &&
+		     index < sections[n].trailing_first + sections[n].trailing_count) ||
 		    (kind == UI_NODE_ITEM_INPUT && index >= sections[n].inputs_first && index < sections[n].inputs_first + sections[n].inputs_count)) {
 			return n;
 		}
@@ -358,14 +359,20 @@ static void ui_arrow_tri_points(float cx, float cy, float size, bool right, floa
 	float b = size * 0.5;
 	float h = size * 0.375;
 	if (right) {
-		p[0] = cx - h; p[1] = cy - b;
-		p[2] = cx + h; p[3] = cy;
-		p[4] = cx - h; p[5] = cy + b;
+		p[0] = cx - h;
+		p[1] = cy - b;
+		p[2] = cx + h;
+		p[3] = cy;
+		p[4] = cx - h;
+		p[5] = cy + b;
 	}
 	else {
-		p[0] = cx - b; p[1] = cy - h;
-		p[2] = cx + b; p[3] = cy - h;
-		p[4] = cx;     p[5] = cy + h;
+		p[0] = cx - b;
+		p[1] = cy - h;
+		p[2] = cx + b;
+		p[3] = cy - h;
+		p[4] = cx;
+		p[5] = cy + h;
 	}
 }
 
@@ -1158,8 +1165,8 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	if (hover && current->input_started) {
 		node->flags ^= UI_NODE_FLAG_COLLAPSED;
 	}
-	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_header_arrow_cy(ui_p(1), ny), ui_p(UI_NODE_ARROW_BASE), (node->flags & UI_NODE_FLAG_COLLAPSED) != 0,
-	                  hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
+	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_header_arrow_cy(ui_p(1), ny), ui_p(UI_NODE_ARROW_BASE),
+	                  (node->flags & UI_NODE_FLAG_COLLAPSED) != 0, hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
 
 	// Eye button
 	hover = current->input_x > wx + nx + w - ui_p(20) && current->input_x < wx + nx + w && current->input_y > wy + ny && current->input_y < wy + ny + ui_p(20);
@@ -1466,6 +1473,11 @@ static void ui_frame_canvas_switched(ui_node_canvas_t *canvas) {
 
 static float ui_frame_node_h(ui_node_canvas_t *canvas, ui_node_t *node) {
 	return UI_NODE_H(canvas, node) / UI_NODES_SCALE();
+}
+
+// Dot nodes (Sender/Receiver) have no width of their own, UI_NODE_W is what they draw and hit
+static float ui_frame_node_w(ui_node_canvas_t *canvas, ui_node_t *node) {
+	return UI_NODE_W(node) / UI_NODES_SCALE();
 }
 
 // The preview is drawn above the node
@@ -1842,7 +1854,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 	}
 	ui_frame_canvas_switched(canvas);
-	ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top);
+	ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top, ui_frame_node_w);
 	ui_node_t *frame_drop = NULL;
 	if (current_nodes->nodes_drag && moved && !dragging_link) {
 		float cx, cy;
@@ -1853,7 +1865,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		// Joined before drawing, so the frame fits the node on the drop itself
 		ui_frame_join(canvas, frame_drop, current_nodes->nodes_selected_id->buffer, current_nodes->nodes_selected_id->length);
 		current->changed = true;
-		ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top);
+		ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top, ui_frame_node_w);
 	}
 	if (current->input_released) {
 		ui_frame_placing = false;
@@ -1879,7 +1891,8 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		float           from_x = from == NULL ? current->input_x : wx + UI_NODE_X(from) + UI_NODE_W(from);
 		float           from_y = from == NULL ? current->input_y : wy + UI_NODE_Y(from) + UI_OUTPUT_Y(canvas, from, link->from_socket);
 		float           to_x   = to == NULL ? current->input_x : wx + UI_NODE_X(to);
-		float to_y = to == NULL ? current->input_y : wy + UI_NODE_Y(to) + UI_INPUT_Y(canvas, to, link->to_socket) + UI_OUTPUTS_H(canvas, to, -1) + UI_BUTTONS_H(to);
+		float           to_y =
+		    to == NULL ? current->input_y : wy + UI_NODE_Y(to) + UI_INPUT_Y(canvas, to, link->to_socket) + UI_OUTPUTS_H(canvas, to, -1) + UI_BUTTONS_H(to);
 
 		// Cull
 		float left   = to_x > from_x ? from_x : to_x;
@@ -2163,7 +2176,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 		}
 	}
 
-	ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top);
+	ui_frame_fit(canvas, ui_frame_node_h, ui_frame_node_top, ui_frame_node_w);
 
 	if (ui_nodes_on_canvas_released != NULL && current->input_enabled && (current->input_released || current->input_released_r) && !ui_nodes_socket_released) {
 		ui_nodes_on_canvas_released();
@@ -2224,7 +2237,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 				top    = bottom;
 				bottom = t;
 			}
-			ui_node_t **nodes       = malloc(sizeof(ui_node_t *) * (canvas->nodes->length + 1));
+			ui_node_t **nodes       = malloc(sizeof(ui_node_t *) * (canvas->nodes->length + 1)); // Any number of nodes can be in the box
 			int         nodes_count = 0;
 			for (int j = 0; j < canvas->nodes->length; ++j) {
 				ui_node_t *n = canvas->nodes->buffer[j];
@@ -2259,7 +2272,7 @@ void ui_node_canvas(ui_nodes_t *nodes, ui_node_canvas_t *canvas) {
 	// Node copy & paste
 	bool cut_selected = false;
 	if (ui_is_copy && !current->is_typing) {
-		ui_node_t **copy_nodes       = malloc(sizeof(ui_node_t *) * (current_nodes->nodes_selected_id->length + 1));
+		ui_node_t **copy_nodes       = malloc(sizeof(ui_node_t *) * (current_nodes->nodes_selected_id->length + 1)); // Any number of nodes can be selected
 		int         copy_nodes_count = 0;
 		for (int i = 0; i < current_nodes->nodes_selected_id->length; ++i) {
 			int        id = current_nodes->nodes_selected_id->buffer[i];

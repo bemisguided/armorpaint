@@ -23,9 +23,10 @@ ui_theme_t  *g_theme;
 any_map_t   *g_plugins;
 
 any_map_t       *ui_nodes_custom_buttons;
-any_map_t       *ui_nodes_sections; // Node type -> ui_node_section_t array (ends with an entry without title) of the collapsible sections of the node
+any_map_t       *ui_nodes_sections;     // Node type -> ui_node_section_t array (ends with an entry without title) of the collapsible sections of the node
 any_map_t       *ui_nodes_hidden_rules; // Node type -> bool (*)(ui_node_t *, ui_node_item_t, i32) telling which rows of the node are hidden
-any_map_t       *ui_nodes_settle_rules; // Node type -> void (*)(ui_node_t *, ui_node_canvas_t *) normalising stored values of the node while it is laid out (a value that follows a rule of the node)
+any_map_t *ui_nodes_settle_rules; // Node type -> void (*)(ui_node_t *, ui_node_canvas_t *) normalising stored values of the node while it is laid out (a value
+                                  // that follows a rule of the node)
 gpu_texture_t   *lut_image             = NULL;
 i32              lut_size              = 0;
 gpu_texture_t   *layers_temp_image     = NULL;
@@ -248,8 +249,9 @@ bool                      parser_material_sample_keep_aspect = false; // Adjust 
 #ifdef WITH_MIPMAPS
 bool parser_material_straight_cutouts = false;
 #endif
-char                 *parser_material_sample_uv_scale       = "1.0";
-char                 *parser_material_tex_coord_atlas       = NULL; // Not NULL when "UV: Atlas" image nodes can ask make_texcoord_atlas_uv for the atlas uv (uv map layers), NULL otherwise: they sample tex_coord
+char *parser_material_sample_uv_scale = "1.0";
+char *parser_material_tex_coord_atlas =
+    NULL; // Not NULL when "UV: Atlas" image nodes can ask make_texcoord_atlas_uv for the atlas uv (uv map layers), NULL otherwise: they sample tex_coord
 bool                  parser_material_transform_color_space = true;
 bool                  parser_material_blur_passthrough      = false;
 bool                  parser_material_warp_passthrough      = false;
@@ -377,11 +379,11 @@ slot_layer_t   *render_path_paint_live_layer        = NULL;
 i32             render_path_paint_live_layer_drawn  = 0;
 bool            render_path_paint_live_layer_locked = false;
 bool            render_path_paint_push_undo_last;
-bool            render_path_paint_baking    = false;
-bool            render_path_paint_fill_pick = false;
+bool            render_path_paint_baking         = false;
+bool            render_path_paint_fill_pick      = false;
 bool            render_path_paint_cover_pick     = false; // Check the object under the cursor at stroke start, see render_path_paint_stroke_start
 bool            render_path_paint_stroke_skipped = false; // The stroke started on an object the layer does not cover
-bool            ui_box_show                 = false;
+bool            ui_box_show                      = false;
 ui_window_t    *ui_box_hwnd;
 bool            ui_box_click_to_hide  = true;
 i32             ui_box_modalw         = 400;
@@ -401,7 +403,7 @@ gpu_texture_t  *util_uv_uvislandmap              = NULL;
 bool            util_uv_uvislandmap_cached       = false;
 bool            util_uv_seammap_cached           = false;
 bool            util_mesh_merged_stale           = false;
-i32             util_mesh_version                = 0; // See util_mesh_changed
+i32             util_mesh_version                = 0;     // See util_mesh_changed
 bool            util_udim_paint_all_tiles        = false; // Paint shaders skip the layer's tile discard (material bake export)
 i32             render_path_raytrace_frame       = 0;
 bool            render_path_raytrace_ready       = false;

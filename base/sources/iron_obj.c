@@ -1455,9 +1455,9 @@ void obj_weld(raw_mesh_t *part) {
 }
 
 // Packs every corner as its own vertex (no welding) and keeps the raw uvs per corner in part->uva, the caller welds after the udim tiles are known
-static void obj_pack_unwelded(raw_mesh_t *part, obj_chunk_t *chunks, int nchunks, const uint32_t *corner_base, uint32_t total_corners, bool has_nor, bool has_uv,
-                              const int32_t *uv_flat, float inv) {
-	bool yz = obj_parse_y_to_z_up;
+static void obj_pack_unwelded(raw_mesh_t *part, obj_chunk_t *chunks, int nchunks, const uint32_t *corner_base, uint32_t total_corners, bool has_nor,
+                              bool has_uv, const int32_t *uv_flat, float inv) {
+	bool yz            = obj_parse_y_to_z_up;
 	part->vertex_count = (int)total_corners;
 	part->index_count  = (int)total_corners;
 	part->posa         = calloc(1, sizeof(i16_array_t));
@@ -1470,7 +1470,7 @@ static void obj_pack_unwelded(raw_mesh_t *part, obj_chunk_t *chunks, int nchunks
 	part->inda->length = part->inda->capacity = total_corners;
 	part->inda->buffer                        = malloc((size_t)total_corners * sizeof(uint32_t));
 	if (has_uv) {
-		part->uva         = f32_array_create(total_corners * 2);
+		part->uva = f32_array_create(total_corners * 2);
 		for (uint32_t i = 0; i < total_corners; ++i) {
 			part->uva->buffer[i * 2]     = uv_temp.data[(size_t)uv_flat[i] * 2];
 			part->uva->buffer[i * 2 + 1] = uv_temp.data[(size_t)uv_flat[i] * 2 + 1];

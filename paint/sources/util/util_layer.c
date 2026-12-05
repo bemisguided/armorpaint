@@ -10,7 +10,7 @@ i32 layers_max_layers = 255;
 uv_type_t _layers_uv_type;
 mat4_t    _layers_decal_mat;
 i32       _layers_position;
-i32       _layers_object_id; // Paint id the new fill layer covers, 0 keeps the layer filter
+i32       _layers_object_id;
 i32       _layers_base_color;
 f32       _layers_occlusion;
 f32       _layers_roughness;
@@ -215,7 +215,8 @@ void layers_make_temp_img() {
 }
 
 void layers_make_temp_mask_img() {
-	if (pipes_temp_mask_image != NULL && (pipes_temp_mask_image->width != config_get_texture_res_x() || pipes_temp_mask_image->height != config_get_texture_res_y())) {
+	if (pipes_temp_mask_image != NULL &&
+	    (pipes_temp_mask_image->width != config_get_texture_res_x() || pipes_temp_mask_image->height != config_get_texture_res_y())) {
 		gpu_texture_t *_temp_mask_image = pipes_temp_mask_image;
 		gpu_delete_texture(_temp_mask_image);
 		pipes_temp_mask_image = NULL;
@@ -1054,7 +1055,7 @@ void layers_create_color_layer_on_next_frame(void *_) {
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
-// object_id (paint id) 0 keeps the layer filter
+// object_id: paint id of the only object to cover, 0 keeps the layer filter
 void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id) {
 	_layers_base_color  = base_color;
 	_layers_occlusion   = occlusion;
@@ -1625,7 +1626,7 @@ static gpu_pipeline_t *_layers_coverage_pipe(mesh_data_t *md) {
 		gpu_pipeline_t *pipe       = gpu_create_pipeline();
 		pipe->vertex_shader        = sys_get_shader("dilate_map.vert");
 		pipe->fragment_shader      = sys_get_shader("dilate_map.frag");
-		gpu_vertex_structure_t *vs = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
 		*vs                        = mesh_data_get_vertex_struct(md->vertex_arrays);
 		pipe->input_layout         = vs;
 		pipe->depth_write          = false;
@@ -1687,8 +1688,8 @@ bool layers_coverage_mask(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
 		return true;
 	}
 
-	render_target_t *rt = _layers_coverage_target();
-	bool all = covered == count;
+	render_target_t *rt  = _layers_coverage_target();
+	bool             all = covered == count;
 
 	// Uv triangles of the covered objects, clipped to the covered slots (a triangle never crosses a cell)
 	_gpu_begin(rt->_image, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);

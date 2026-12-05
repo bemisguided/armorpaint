@@ -32,7 +32,7 @@ char *terrain_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 		// The terrain does not repeat, the border does not blend with the opposite side
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_half = float2(0.5, 0.5) / constants.%s_size;", store, tex_name));
 		parser_material_write(parser_material_kong,
-		                      string_tmp("float2 %s_uv = clamp(frac(tex_coord), %s_half, float2(1.0, 1.0) - %s_half);", store, store, store)); // Fork: no udim atlas uv
+		                      string_tmp("float2 %s_uv = clamp(frac(tex_coord), %s_half, float2(1.0, 1.0) - %s_half);", store, store, store));
 		parser_material_write(parser_material_kong, string_tmp("float4 %s_t = sample(%s, sampler_linear, %s_uv);", store, tex_name, store));
 	}
 	// Change in height, flow, slope and lake depth, lakes are flat water surfaces

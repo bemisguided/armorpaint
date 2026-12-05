@@ -23,18 +23,22 @@ Přidat animaci
 
 Přidat vzorek
 
-
 Přidat nový vzorek
+Přidat vybranou barvu do vzorků
+
+
 Vše
 Veškeré zpracování probíhá lokálně na zařízení
 Povolit převrácenou kameru
 Alfa
 Zahodit alfa
+
 Množství
 Úhel
 Odmítnout úhel
 Animace
 Anizotropie
+
 Připojit
 Použít
 Použít posunutí
@@ -53,14 +57,15 @@ Pole
 Asset
 Atribut
 Automaticky
-Průměr
 
+Průměr
 Osa
 B
 Zadní
 Zapékat
 Zapékat materiál...
 Zapékání textury
+
 Zapékat do textur
 
 
@@ -114,15 +119,16 @@ Zachytit výstup
 Zachytit snímek obrazovky
 
 Zachytit video
+
 Zaokrouhlit nahoru
 Velikost buňky v pixelech
+
 Střed
+
 
 Kanály
 
-
 Zkontrolovat aktualizace...
-
 Šachovnicová textura
 
 Omezit
@@ -155,8 +161,8 @@ Kombinovat
 Kombinovat barvu
 Kombinovat XYZ
 Kompas
-Potvrdit
 
+Potvrdit
 
 Konzole
 Model konzole
@@ -176,8 +182,8 @@ Záhyb
 Vytvořit barevnou vrstvu
 Vytvořit materiál
 Vektorový součin
-Vyřadit zadní plochy
 
+Vyřadit zadní plochy
 Kurzor
 Zakřivení
 Textura zakřivení
@@ -203,7 +209,6 @@ Smazat skupinu uzlů
 Smazat vzorek
 Smazat nepoužité
 
-
 Delta
 Hloubka
 Odmítnout hloubku
@@ -213,6 +218,8 @@ Cíl
 Detail
 Drsnost detailu
 Měřítko detailu
+
+
 Diagonála
 Rozdíl
 Rozšířit poloměr
@@ -251,6 +258,7 @@ Duplikovat vzorek
 
 
 Upravit
+
 Upravit obrázek
 Upravit uzly
 Upravit skript
@@ -262,6 +270,7 @@ Upravit v záložce skriptu
 Upravit v textovém editoru
 Emise
 Prázdný
+
 Koncový snímek
 Okolí
 Úhel okolí
@@ -439,6 +448,7 @@ Krytí vrstvy
 Měřítko UV vrstvy
 Typ UV vrstvy
 Viditelnost vrstvy
+
 Vrstvy
 
 Líný poloměr
@@ -497,6 +507,7 @@ Zrcadlit
 Smíchat
 Smíchat barvu
 Smíchat normálovou mapu
+
 Mobilní
 Režim
 Model
@@ -588,12 +599,6 @@ Překrytí
 
 
 
-
-
-
-
-
-
 PBR
 Zabalit assety
 Zabalit do projektu
@@ -620,6 +625,8 @@ Pero
 Tužka
 Na objekt
 
+Na UDIM dlaždici
+
 Perspektiva
 Fáze
 Posun fáze
@@ -630,6 +637,8 @@ Připnout do záhlaví
 Sevřít
 Ping-pong
 Střed otáčení
+
+
 Velikost pixelu
 
 Plošina
@@ -641,6 +650,8 @@ Pluginy
 Bod
 Špičatost
 Pozice
+
+
 Postprodukce
 Mocnina
 Předvolby
@@ -660,6 +671,7 @@ Prompt
 Kvalita
 Kvantizovat
 R
+
 Křivky RGB
 RGB na černobílý
 RGBA
@@ -682,6 +694,7 @@ Znovu importovat síť
 Znovu importovat textury
 Relativní posun
 Odstranit
+
 
 Přejmenovat vrstvu
 Renderovací engine
@@ -711,6 +724,7 @@ Výška řádku
 Spustit
 Spustit v přehrávači
 Probíhá...
+
 
 
 
@@ -780,6 +794,7 @@ Přihlašování...
 Sinus
 Velikost
 Slot
+
 Vyhladit
 
 
@@ -800,7 +815,6 @@ Oddělit
 Rozdělit podle
 Rozdělený pohled
 Rozdělit síť na objekty
-
 Druhá odmocnina
 Zploštění
 Etapa
@@ -820,6 +834,8 @@ Supersampling
 Vzorky
 Vzorky...
 Symetrie
+
+
 Tangenta
 Cíl
 Šablona
@@ -850,9 +866,9 @@ Dlaždicový
 Dlaždic X
 Dlaždic Y
 
+
 Dlaždicová mapa
 Animace dlaždicové mapy
-
 Čas
 Časová osa
 Na stupně
@@ -893,6 +909,7 @@ UV mapa
 Nelze zkontrolovat aktualizace.\nNavštivte prosím {url}.
 Kroky zpět
 Zpět {step}
+
 Rozbalit
 Rozbalit síť
 Rozbalování sítě
@@ -972,25 +989,8 @@ trojúhelníky
 typ
 bez názvu
 x
+
 {shortcut} a pohyb myší
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

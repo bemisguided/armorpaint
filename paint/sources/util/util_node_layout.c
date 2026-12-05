@@ -33,9 +33,10 @@ typedef struct util_node_layout_item_alias {
 // Renamed node types, old save type -> current type. Applied only when lookup finds a definition of the new type.
 // To add when the pass-through versions of the generators land: TEX_GRADIENT_GENERATOR and TEX_SHAPE_GENERATOR -> their new type strings.
 static util_node_layout_type_alias_t util_node_layout_type_aliases[] = {
-    {"TEX_LEVELS", "LEVELS"}, // The first (baked) Levels build: same Image, Black, White, Gamma, Out Black, Out White, Position, Width, Contrast; Size and the state row are dropped
+    {"TEX_LEVELS", "LEVELS"}, // The first (baked) Levels build: same Image, Black, White, Gamma, Out Black, Out White, Position, Width, Contrast; Size and the
+                              // state row are dropped
     {"TEX_GRADIENT_GENERATOR", "GRADIENT_GENERATOR"}, // The first (baked) Gradient Generator build
-    {"TEX_SHAPE_GENERATOR", "SHAPE_GENERATOR"}, // The first (baked) Shape Generator build
+    {"TEX_SHAPE_GENERATOR", "SHAPE_GENERATOR"},       // The first (baked) Shape Generator build
     {NULL, NULL},
 };
 
@@ -43,19 +44,25 @@ static util_node_layout_type_alias_t util_node_layout_type_aliases[] = {
 static util_node_layout_item_alias_t util_node_layout_item_aliases[] = {
     {"LEVELS", "levels_node_auto_button", "levels_auto_button"},
     {"LEVELS", "levels_node_strip_button", "levels_strip_button"},
-    {"TEX_TRANSFORM", "Size", "Capture Size"}, // The baked Transform (Size, state row, Tiling, Filter, Flip) became a pass-through node (Capture Size, Tiling, Filter, Flip): same type, the state row is dropped
-    {"LEVELS", "Black", "In Low"}, // Substance names (decided 2026-11-21): Black, White, Out Black, Out White renamed; Gamma is gone (In Mid is a new absolute value: the old Gamma and its link are dropped)
+    {"TEX_TRANSFORM", "Size", "Capture Size"}, // The baked Transform (Size, state row, Tiling, Filter, Flip) became a pass-through node (Capture Size, Tiling,
+                                               // Filter, Flip): same type, the state row is dropped
+    {"LEVELS", "Black", "In Low"}, // Substance names (decided 2026-11-21): Black, White, Out Black, Out White renamed; Gamma is gone (In Mid is a new absolute
+                                   // value: the old Gamma and its link are dropped)
     {"LEVELS", "White", "In High"},
     {"LEVELS", "Out Black", "Out Low"},
     {"LEVELS", "Out White", "Out High"},
-    {"TEX_TILE_UV", "Size", "Capture Size"}, // The baked Tile UV (Size, state row, Filter) became a pass-through node (Capture Size, Filter): same type, the state row is dropped
-    {"TEX_SEAMLESS", "Size", "Capture Size"}, // The baked Seamless (Size, state row) became a pass-through node (Capture Size): same type, the state row is dropped
-    {"TEX_IMAGE_WARP", "Size", "Capture Size"}, // The baked Warp (Size, state row, Direction, Wrap Edges) became a pass-through node (Capture Size, Direction, Wrap Edges): same type, the state row is dropped
+    {"TEX_TILE_UV", "Size",
+     "Capture Size"}, // The baked Tile UV (Size, state row, Filter) became a pass-through node (Capture Size, Filter): same type, the state row is dropped
+    {"TEX_SEAMLESS", "Size",
+     "Capture Size"}, // The baked Seamless (Size, state row) became a pass-through node (Capture Size): same type, the state row is dropped
+    {"TEX_IMAGE_WARP", "Size", "Capture Size"}, // The baked Warp (Size, state row, Direction, Wrap Edges) became a pass-through node (Capture Size, Direction,
+                                                // Wrap Edges): same type, the state row is dropped
     {NULL, NULL, NULL},
 };
 
 // Node types whose sockets are user data, not defined by their node type: index logic
-static char *util_node_layout_open_types[] = {"GROUP", "GROUP_INPUT", "GROUP_OUTPUT", "SCRIPT_CPU", "MESH_GROUP", "MESH_GROUP_INPUT", "MESH_GROUP_OUTPUT", NULL};
+static char *util_node_layout_open_types[] = {"GROUP",      "GROUP_INPUT",      "GROUP_OUTPUT",      "SCRIPT_CPU",
+                                              "MESH_GROUP", "MESH_GROUP_INPUT", "MESH_GROUP_OUTPUT", NULL};
 
 #define UTIL_NODE_LAYOUT_MAX_LINES 30
 
@@ -144,7 +151,7 @@ static i32 util_node_layout_ordinal(char **names, i32 upto) {
 static void util_node_layout_match(char *type, char **saved, i32 ns, char **def, i32 nd, i32 *saved_to_def, i32 *def_to_saved) {
 	char **resolved = calloc(ns > 0 ? ns : 1, sizeof(char *));
 	for (i32 i = 0; i < ns; ++i) {
-		resolved[i]      = util_node_layout_alias_name(type, saved[i], def, nd);
+		resolved[i]     = util_node_layout_alias_name(type, saved[i], def, nd);
 		saved_to_def[i] = -1;
 	}
 	for (i32 j = 0; j < nd; ++j) {
@@ -175,7 +182,7 @@ static void util_node_layout_match(char *type, char **saved, i32 ns, char **def,
 }
 
 static ui_node_socket_t *util_node_layout_socket_from_def(ui_node_socket_t *d, i32 node_id, i32 id) {
-	ui_node_socket_t *s = ALLOC_INIT(ui_node_socket_t, {0});
+	ui_node_socket_t *s = calloc(1, sizeof(ui_node_socket_t));
 	s->id               = id;
 	s->node_id          = node_id;
 	s->name             = string_copy(d->name);
@@ -190,7 +197,7 @@ static ui_node_socket_t *util_node_layout_socket_from_def(ui_node_socket_t *d, i
 }
 
 static ui_node_button_t *util_node_layout_button_from_def(ui_node_button_t *d) {
-	ui_node_button_t *b = ALLOC_INIT(ui_node_button_t, {0});
+	ui_node_button_t *b = calloc(1, sizeof(ui_node_button_t));
 	b->name             = string_copy(d->name);
 	b->type             = string_copy(d->type);
 	b->output           = d->output;
@@ -222,7 +229,8 @@ static i32 util_node_layout_enum_count(u8_array_t *data) {
 // A saved setting that is the same item as definition item d: the saved value (and the saved data of a setting that holds user data) on the
 // structure of the definition. A different type (or a value that is out of the items of a changed enum) falls back to the definition.
 static ui_node_button_t *util_node_layout_merge_button(ui_node_button_t *saved, ui_node_button_t *d) {
-	if (saved->type == NULL || d->type == NULL || !string_equals(saved->type, d->type) || saved->default_value == NULL || saved->default_value->length < d->default_value->length) {
+	if (saved->type == NULL || d->type == NULL || !string_equals(saved->type, d->type) || saved->default_value == NULL ||
+	    saved->default_value->length < d->default_value->length) {
 		return util_node_layout_button_from_def(d);
 	}
 	bool is_enum = string_equals(d->type, "ENUM");
@@ -262,14 +270,14 @@ typedef struct util_node_layout_remap {
 
 // Rebuilds a socket list on the definition list, returns the old to new map and the old sockets (both freed by the caller)
 static void util_node_layout_resolve_sockets(ui_node_t *node, ui_node_socket_t_array_t *list, ui_node_socket_t_array_t *def_list, i32 *next_id, i32 **map_out,
-                                              ui_node_socket_t ***old_out) {
-	i32   ns          = list->length;
-	i32   nd          = def_list->length;
-	char **saved      = calloc(ns > 0 ? ns : 1, sizeof(char *));
-	char **def        = calloc(nd > 0 ? nd : 1, sizeof(char *));
-	i32   *s2d        = calloc(ns > 0 ? ns : 1, sizeof(i32));
-	i32   *d2s        = calloc(nd > 0 ? nd : 1, sizeof(i32));
-	ui_node_socket_t **old = calloc(ns > 0 ? ns : 1, sizeof(ui_node_socket_t *));
+                                             ui_node_socket_t ***old_out) {
+	i32                ns    = list->length;
+	i32                nd    = def_list->length;
+	char             **saved = calloc(ns > 0 ? ns : 1, sizeof(char *));
+	char             **def   = calloc(nd > 0 ? nd : 1, sizeof(char *));
+	i32               *s2d   = calloc(ns > 0 ? ns : 1, sizeof(i32));
+	i32               *d2s   = calloc(nd > 0 ? nd : 1, sizeof(i32));
+	ui_node_socket_t **old   = calloc(ns > 0 ? ns : 1, sizeof(ui_node_socket_t *));
 	for (i32 i = 0; i < ns; ++i) {
 		old[i]   = list->buffer[i];
 		saved[i] = old[i]->name;
@@ -287,7 +295,7 @@ static void util_node_layout_resolve_sockets(ui_node_t *node, ui_node_socket_t_a
 			continue;
 		}
 		ui_node_socket_t *s = old[i];
-		bool same_type      = s->type != NULL && string_equals(s->type, d->type) && s->default_value != NULL && s->default_value->length == d->default_value->length;
+		bool same_type = s->type != NULL && string_equals(s->type, d->type) && s->default_value != NULL && s->default_value->length == d->default_value->length;
 		if (!same_type) {
 			s->type          = string_copy(d->type);
 			s->default_value = f32_array_create_from_array(d->default_value);
@@ -309,9 +317,9 @@ static void util_node_layout_resolve_sockets(ui_node_t *node, ui_node_socket_t_a
 }
 
 static void util_node_layout_resolve_buttons(ui_node_t *node, ui_node_button_t_array_t *def_list) {
-	ui_node_button_t_array_t *list = node->buttons;
-	i32                       ns   = list->length;
-	i32                       nd   = def_list->length;
+	ui_node_button_t_array_t *list  = node->buttons;
+	i32                       ns    = list->length;
+	i32                       nd    = def_list->length;
 	char                    **saved = calloc(ns > 0 ? ns : 1, sizeof(char *));
 	char                    **def   = calloc(nd > 0 ? nd : 1, sizeof(char *));
 	i32                      *s2d   = calloc(ns > 0 ? ns : 1, sizeof(i32));
@@ -392,7 +400,7 @@ i32 util_node_layout_resolve(ui_node_canvas_t *canvas, ui_node_t *(*lookup)(char
 		if (node == NULL || node->type == NULL || node->inputs == NULL || node->outputs == NULL || node->buttons == NULL) {
 			continue;
 		}
-		ui_node_t *def = util_node_layout_find_def(lookup, node->type);
+		ui_node_t *def     = util_node_layout_find_def(lookup, node->type);
 		bool       retyped = false;
 		if (def == NULL) {
 			for (i32 a = 0; util_node_layout_type_aliases[a].old_type != NULL; ++a) {
@@ -423,11 +431,11 @@ i32 util_node_layout_resolve(ui_node_canvas_t *canvas, ui_node_t *(*lookup)(char
 			remaps = calloc(count, sizeof(util_node_layout_remap_t));
 		}
 		util_node_layout_remap_t *r = &remaps[changed++];
-		r->node                      = node;
-		node->color                  = def->color; // The header follows the definition too (a node that became a pass-through node loses its orange header), like its sockets
-		r->id                        = node->id;
-		r->in_count                  = node->inputs->length;
-		r->out_count                 = node->outputs->length;
+		r->node                     = node;
+		node->color  = def->color; // The header follows the definition too (a node that became a pass-through node loses its orange header), like its sockets
+		r->id        = node->id;
+		r->in_count  = node->inputs->length;
+		r->out_count = node->outputs->length;
 		util_node_layout_resolve_sockets(node, node->inputs, def->inputs, &next_id, &r->in_map, &r->old_in);
 		util_node_layout_resolve_sockets(node, node->outputs, def->outputs, &next_id, &r->out_map, &r->old_out);
 		util_node_layout_resolve_buttons(node, def->buttons);
@@ -454,16 +462,17 @@ i32 util_node_layout_resolve(ui_node_canvas_t *canvas, ui_node_t *(*lookup)(char
 	}
 	i32 kept = 0;
 	for (i32 q = 0; q < canvas->links->length; ++q) {
-		ui_node_link_t           *l  = canvas->links->buffer[q];
-		util_node_layout_remap_t *rf = util_node_layout_find_remap(table, mask, remaps, l->from_id);
-		util_node_layout_remap_t *rt = util_node_layout_find_remap(table, mask, remaps, l->to_id);
-		i32                       nf = l->from_socket;
-		i32                       nt = l->to_socket;
+		ui_node_link_t           *l    = canvas->links->buffer[q];
+		util_node_layout_remap_t *rf   = util_node_layout_find_remap(table, mask, remaps, l->from_id);
+		util_node_layout_remap_t *rt   = util_node_layout_find_remap(table, mask, remaps, l->to_id);
+		i32                       nf   = l->from_socket;
+		i32                       nt   = l->to_socket;
 		bool                      drop = false;
 		if (rf != NULL) {
 			nf = nf >= 0 && nf < rf->out_count ? rf->out_map[nf] : -1;
 			if (nf < 0) {
-				util_node_layout_note_drop(rf->node->type, "output", l->from_socket >= 0 && l->from_socket < rf->out_count ? rf->old_out[l->from_socket]->name : NULL);
+				util_node_layout_note_drop(rf->node->type, "output",
+				                           l->from_socket >= 0 && l->from_socket < rf->out_count ? rf->old_out[l->from_socket]->name : NULL);
 				drop = true;
 			}
 		}

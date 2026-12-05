@@ -51,7 +51,8 @@ void util_uv_cache_uv_map() {
 }
 
 void util_uv_cache_triangle_map() {
-	if (util_uv_trianglemap != NULL && (util_uv_trianglemap->width != config_get_texture_res_x() || util_uv_trianglemap->height != config_get_texture_res_y())) {
+	if (util_uv_trianglemap != NULL &&
+	    (util_uv_trianglemap->width != config_get_texture_res_x() || util_uv_trianglemap->height != config_get_texture_res_y())) {
 		gpu_delete_texture(util_uv_trianglemap);
 		util_uv_trianglemap        = NULL;
 		util_uv_trianglemap_cached = false;

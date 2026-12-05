@@ -734,13 +734,10 @@ bool history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 	return true;
 }
 
-// Copies the layers to the undo ring, returns false and leaves the ring as it was when one of them cannot be copied
 bool history_copy_merging_layers2(slot_layer_t_array_t *layers) {
 	for (i32 i = 0; i < layers->length; ++i) {
 		slot_layer_t *layer = layers->buffer[i];
 		if (!history_copy_to_undo(layer->id, history_undo_i, slot_layer_is_mask(layer))) {
-			history_undo_i = (history_undo_i + g_config->undo_steps - i) % g_config->undo_steps;
-			history_pending_undo_slots -= i;
 			return false;
 		}
 	}
@@ -830,9 +827,7 @@ void history_redo() {
 				slot_layer_t         *group  = g_context->layer->parent;
 				slot_layer_t_array_t *layers = slot_layer_get_children(group);
 				array_insert(layers, 0, g_context->layer);
-				if (!history_copy_merging_layers2(layers)) {
-					return; // Like history_apply_mask: no undo copy, nothing is applied and the redo stays pending
-				}
+				history_copy_merging_layers2(layers);
 			}
 			else {
 				slot_layer_t_array_t *layers = any_array_create_from_raw(
@@ -841,9 +836,7 @@ void history_redo() {
 				        g_context->layer->parent,
 				    },
 				    2);
-				if (!history_copy_merging_layers2(layers)) {
-					return;
-				}
+				history_copy_merging_layers2(layers);
 			}
 
 			history_pending_undo_slots = 0; // The redone step already counts the layers it rewrote
@@ -1065,12 +1058,13 @@ history_step_t *history_push(history_action_t action) {
 	step->layer_opacity  = g_context->layer->mask_opacity;
 	step->layer_blending = g_context->layer->blending;
 
+	step->undo_slots           = history_pending_undo_slots;
+	history_pending_undo_slots = 0;
+
 	if (history_group_depth > 0) {
 		step->with_prev      = history_group_pushed;
 		history_group_pushed = true;
 	}
-	step->undo_slots           = history_pending_undo_slots;
-	history_pending_undo_slots = 0;
 
 	any_array_push(history_steps, step);
 	history_trim();
@@ -1086,11 +1080,15 @@ void history_edit_nodes(ui_node_canvas_t *canvas, i32 canvas_type, i32 canvas_gr
 
 void history_paint() {
 	bool is_mask = slot_layer_is_mask(g_context->layer);
-	if (history_copy_to_undo(g_context->layer->id, history_undo_i, is_mask)) {
-		history_push_undo    = false;
-		history_step_t *step = history_push(HISTORY_ACTION_PAINT);
-		step->name           = tr(ui_toolbar_tool_names->buffer[g_context->tool]);
+	bool copied  = history_copy_to_undo(g_context->layer->id, history_undo_i, is_mask);
+
+	history_push_undo = false;
+	if (!copied) {
+		return; // No undo textures, paint without a history step
 	}
+
+	history_step_t *step = history_push(HISTORY_ACTION_PAINT);
+	step->name           = tr(ui_toolbar_tool_names->buffer[g_context->tool]);
 
 	// Erasing the bottom layer makes the mesh see-through
 	if (g_context->tool == TOOL_TYPE_ERASER && g_context->layer == g_project->_->layers->buffer[0]) {
@@ -1166,7 +1164,7 @@ history_step_t *history_delete_layer(slot_layer_t *l) {
 
 void history_clear_layer() {
 	history_swap_active();
-	history_pending_undo_slots++;
+	history_pending_undo_slots++; // history_swap_active writes a ring layer without history_copy_to_undo
 	history_push(HISTORY_ACTION_CLEAR_LAYER);
 }
 
@@ -1203,12 +1201,13 @@ void history_merge_group(slot_layer_t *l) {
 }
 
 void history_apply_mask() {
-	bool copied;
 	if (slot_layer_is_group_mask(g_context->layer)) {
 		slot_layer_t         *group  = g_context->layer->parent;
 		slot_layer_t_array_t *layers = slot_layer_get_children(group);
 		array_insert(layers, 0, g_context->layer);
-		copied = history_copy_merging_layers2(layers);
+		if (!history_copy_merging_layers2(layers)) {
+			return;
+		}
 	}
 	else {
 		slot_layer_t_array_t *layers = any_array_create_from_raw(
@@ -1217,11 +1216,11 @@ void history_apply_mask() {
 		        g_context->layer->parent,
 		    },
 		    2);
-		copied = history_copy_merging_layers2(layers);
+		if (!history_copy_merging_layers2(layers)) {
+			return;
+		}
 	}
-	if (copied) {
-		history_push(HISTORY_ACTION_APPLY_MASK);
-	}
+	history_push(HISTORY_ACTION_APPLY_MASK);
 }
 
 void history_invert_mask() {
@@ -1229,27 +1228,31 @@ void history_invert_mask() {
 }
 
 void history_to_fill_layer() {
-	if (history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
-		history_push(HISTORY_ACTION_TO_FILL_LAYER);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
+		return;
 	}
+	history_push(HISTORY_ACTION_TO_FILL_LAYER);
 }
 
 void history_to_fill_mask() {
-	if (history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
-		history_push(HISTORY_ACTION_TO_FILL_MASK);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
+		return;
 	}
+	history_push(HISTORY_ACTION_TO_FILL_MASK);
 }
 
 void history_to_paint_layer() {
-	if (history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
-		history_push(HISTORY_ACTION_TO_PAINT_LAYER);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, false)) {
+		return;
 	}
+	history_push(HISTORY_ACTION_TO_PAINT_LAYER);
 }
 
 void history_to_paint_mask() {
-	if (history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
-		history_push(HISTORY_ACTION_TO_PAINT_MASK);
+	if (!history_copy_to_undo(g_context->layer->id, history_undo_i, true)) {
+		return;
 	}
+	history_push(HISTORY_ACTION_TO_PAINT_MASK);
 }
 
 void history_layer_opacity() {

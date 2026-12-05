@@ -94,7 +94,7 @@ void import_arm_run_mesh(project_t *raw) {
 	g_project->_->next_object_id = 0;
 	any_array_t *imported        = any_array_create(0);
 	for (i32 i = 0; i < raw->mesh_datas->length; ++i) {
-		mesh_data_t   *md     = mesh_data_create(raw->mesh_datas->buffer[i]);
+		mesh_data_t *md = mesh_data_create(raw->mesh_datas->buffer[i]);
 		any_array_push(imported, md);
 		mesh_object_t *object = NULL;
 		if (i == 0) {
@@ -848,7 +848,7 @@ static i32_array_t *import_arm_import_referenced_assets(project_t *project, char
 		}
 		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, false);
-		if (g_project->_->assets->length > assets_before) { // New texture, keeps its saved metadata
+		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
 		}
 		for (i32 j = 0; j < g_project->_->assets->length; ++j) {
@@ -862,7 +862,7 @@ static i32_array_t *import_arm_import_referenced_assets(project_t *project, char
 	return src_to_dest;
 }
 
-// Fork: a material canvas has its nodes matched to the current node definitions by name, see import_arm_init_nodes
+// A material canvas has its nodes matched to the current node definitions by name, see import_arm_init_nodes
 static void import_arm_resolve_material_layout(ui_node_canvas_t *canvas) {
 	nodes_material_init();
 	util_node_layout_resolve(canvas, nodes_material_get_node_t);
@@ -1243,7 +1243,7 @@ static bool import_arm_layers_valid(project_t *project) {
 	if (project->layer_datas == NULL || project->layer_datas->length == 0) {
 		return false;
 	}
-	i32 count = project->layer_datas->length;
+	i32           count = project->layer_datas->length;
 	layer_data_t *first = project->layer_datas->buffer[0];
 	if (first->texpaint == NULL || first->texpaint_nor == NULL) {
 		return false;
@@ -1375,7 +1375,7 @@ void import_arm_run_project(char *path) {
 	else {
 		import_arm_check_scripts(project, path, true);
 	}
-	layer_data_t *l0                     = g_project->layer_datas->buffer[0];
+	layer_data_t *l0 = g_project->layer_datas->buffer[0];
 	project_format_load_tiles(g_project, l0->res); // Sets base_res, base_res_x/y to the per tile resolution
 	util_udim_warn_clamped();
 	texture_bits_t bits_pos              = l0->bpp == 8 ? TEXTURE_BITS_BITS8 : TEXTURE_BITS_BITS16;
@@ -1583,15 +1583,14 @@ void import_arm_run_project(char *path) {
 		any_array_push(g_project->_->layers, l);
 		if (!is_group) {
 			if (is_mask) {
-				// Full bits for undo support, R8 is used
 				u32 sz = import_arm_layer_bytes(ld->res, 1);
 				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, GPU_TEXTURE_FORMAT_RGBA32, false, false,
 				                         l->name, "mask");
 			}
 			else { // Layer
 				u32 sz = import_arm_layer_bytes(ld->res, bytes_per_pixel);
-				// See-through meshes when the bottom layer is not fully opaque
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, false, l->name, "base color");
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, false, l->name,
+				                         "base color");
 				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, sz, format, false, false, l->name,
 				                         "normal");
 				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, sz, format, false, false, l->name,
@@ -1827,7 +1826,6 @@ void import_arm_run_project(char *path) {
 	base_update_tools();
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
-	ui_dock_redraw(TAB_AREA_STATUS);
 	g_context->ddirty = 4;
 	data_delete_blob(path);
 }

@@ -23,18 +23,22 @@ Dodaj animację
 
 Dodaj próbkę
 
-
 Dodaj nową próbkę
+Dodaj wybrany kolor do próbek
+
+
 Wszystkie
 Wszystkie przetwarzanie odbywa się lokalnie na urządzeniu
 Zezwól na odwróconą kamerę
 Alfa
 Odrzucenie alfy
+
 Ilość
 Kąt
 Odrzucenie kątu
 Animacja
 Anizotropia
+
 Dołącz
 Zatwierdź
 Zatwierdź Przemieszczenie
@@ -53,14 +57,15 @@ Szyk
 Zasób
 Atrybut
 Automatyczny
-Średnia
 
+Średnia
 Oś
 B
 Tył
 Wypalanie
 Wypalanie materiału...
 Wypalanie tekstury
+
 Wypal do tekstur
 
 
@@ -114,15 +119,16 @@ Przechwyć wyjście
 Przechwyć zrzut ekranu
 
 Przechwyć wideo
+
 Zaokrąglij w górę
 Rozmiar komórki w pikselach
+
 Środek
+
 
 Kanały
 
-
 Sprawdź dostępność aktualizacji...
-
 Tekstura szachownicy
 
 Ogranicz
@@ -155,8 +161,8 @@ IDKoloru
 Połącz kolor
 Połącz XYZ
 Kompas
-Potwierdź
 
+Potwierdź
 
 Konsola
 Model konsoli
@@ -176,8 +182,8 @@ Zagięcie
 Utwórz warstwę koloru
 Utwórz materiał
 Iloczyn wektorowy
-Ukrywanie backface'ów
 
+Ukrywanie backface'ów
 Kursor
 Krzywizna
 Tekstura krzywizny
@@ -203,7 +209,6 @@ Usuń grupę węzłów
 Usuń próbkę koloru
 Usuń nieużywane
 
-
 Delta
 Głębia
 Odrzucenie głębi
@@ -213,6 +218,8 @@ Cel
 Szczegóły
 Szorstkość szczegółów
 Skala szczegółów
+
+
 Ukośny
 Różnica
 Promień rozszerzenia
@@ -251,6 +258,7 @@ Duplikuj próbkę koloru
 
 
 Edytuj
+
 Edytuj obraz
 Edytuj węzły
 Edytuj skrypt
@@ -262,6 +270,7 @@ Edytuj w zakładce skryptów
 Edytuj w edytorze tekstu
 Emisja
 Pusty
+
 Klatka końcowa
 Środowisko
 Kąt środowiska
@@ -439,6 +448,7 @@ Krycie warstwy
 Skala UV warstwy
 Typ UV warstwy
 Widoczność warstwy
+
 Warstwy
 
 Promień leniwy
@@ -497,6 +507,7 @@ Lustro
 Mieszaj
 Mieszaj kolor
 Mieszaj mapę normalnych
+
 Mobilny
 Tryb
 Model
@@ -588,12 +599,6 @@ Nakładka
 
 
 
-
-
-
-
-
-
 PBR
 Spakuj zasoby
 Spakuj do projektu
@@ -620,6 +625,8 @@ Pióro
 Ołówek
 Na obiekt
 
+Na kafel UDIM
+
 Perspektywiczny
 Faza
 Przesunięcie fazy
@@ -630,6 +637,8 @@ Przypnij do nagłówka
 Ściśnij
 Ping-Pong
 Punkt obrotu
+
+
 Rozmiar piksela
 
 Płaskowyż
@@ -641,6 +650,8 @@ Pluginy
 Punkt
 Ostrość
 Pozycja
+
+
 Postprodukcja
 Potęga
 Preferencje
@@ -660,6 +671,7 @@ Prompt
 Jakość
 Kwantyzuj
 R
+
 Krzywe RGB
 RGB do BW
 RGBA
@@ -682,6 +694,7 @@ Zaimportuj model ponownie
 Zaimportuj tekstury ponownie
 Przesunięcie względne
 Usuń
+
 
 Zmień nazwę warstwy
 Renderer
@@ -714,6 +727,7 @@ Uruchomiono...
 
 
 
+
 SSAO
 Próbki
 Nasycenie
@@ -729,9 +743,9 @@ Zapisywanie projektu
 Piła
 Skala
 Skala X
-
 Ekran
 Skrypt
+
 Węzły skryptów
 Skrypt otwarty
 Skrypty
@@ -780,6 +794,7 @@ Logowanie...
 Sinus
 Rozmiar
 Slot
+
 Wygładzanie
 
 
@@ -800,7 +815,6 @@ Rozdziel
 Podziel według
 Podziel widok
 Podziel siatkę na obiekty
-
 Pierwiastek kwadratowy
 Spłaszczenie
 Etap
@@ -820,6 +834,8 @@ Superpróbkowanie
 Próbki kolorów
 Próbki...
 Symetria
+
+
 Tangens
 Cel
 Szablon
@@ -852,9 +868,9 @@ Kafelków Y
 
 Arkusz kafelków
 Animacja arkusza kafelków
-
 Czas
 Oś czasu
+
 Do stopni
 Do warstwy wypełnienia
 Do maski wypełnienia
@@ -893,6 +909,7 @@ Mapa UV
 Nie można sprawdzić aktualizacji.\nOdwiedź {url}.
 Kroki cofania
 Cofnij {step}
+
 Rozwiń
 Rozwiń model
 Rozwijanie modelu
@@ -972,25 +989,8 @@ trójkąty
 typ
 bez tytułu
 x
+
 {shortcut} i poruszaj myszą
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

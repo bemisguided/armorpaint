@@ -1,21 +1,19 @@
 
 #include "../global.h"
 
-bool import_obj_run(char *path, bool replace_existing) {
+void import_obj_run(char *path, bool replace_existing) {
 	buffer_t *b = (data_cached_blobs == NULL || any_map_get(data_cached_blobs, path) == NULL) ? iron_file_map(data_resolve_path(path)) : NULL;
 	if (b != NULL) {
 		import_obj_parse(b, replace_existing);
 		iron_file_unmap(b);
-		return true;
+		return;
 	}
 	b = data_get_blob(path);
 	if (b == NULL) {
-		console_error(strings_failed_to_read_mesh_data());
-		return false;
+		return;
 	}
 	import_obj_parse(b, replace_existing);
 	data_delete_blob(path);
-	return true;
 }
 
 // Udim tiles over the whole file, then uvs and welding as obj_parse does without keep_uvs

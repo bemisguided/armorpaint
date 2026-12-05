@@ -95,7 +95,8 @@ static char *height_to_normal_node_normal(ui_node_t *node) {
 	char *strength = parser_material_parse_value_input(node->inputs->buffer[HEIGHT_TO_NORMAL_INPUT_STRENGTH], false);
 	char *normal   = parser_material_parse_vector_input(node->inputs->buffer[HEIGHT_TO_NORMAL_INPUT_NORMAL]);
 	char *n        = name;
-	parser_material_write(parser_material_kong, string_tmp("float %s_size = %d.0;", n, height_to_normal_node_size(node))); // Texels of the capture per image width
+	parser_material_write(parser_material_kong,
+	                      string_tmp("float %s_size = %d.0;", n, height_to_normal_node_size(node))); // Texels of the capture per image width
 	// The texel the pixel is in (its centre): the taps are exact loads at the centres of the 3 x 3 texels around it
 	parser_material_write(parser_material_kong, string_tmp("float2 %s_c = (floor(tex_coord * %s_size) + float2(0.5, 0.5)) / %s_size;", n, n, n));
 	static const char *axis[3] = {"m", "z", "p"}; // -1, 0, +1
@@ -110,10 +111,10 @@ static char *height_to_normal_node_normal(ui_node_t *node) {
 		}
 	}
 #define H2N_TAP(x_, y_) string_tmp("%s_h%s%s.r", n, x_, y_)
-	parser_material_write(parser_material_kong, string_tmp("float %s_gx = (%s + 2.0 * %s + %s) - (%s + 2.0 * %s + %s);", n, H2N_TAP("p", "m"), H2N_TAP("p", "z"),
-	                                                       H2N_TAP("p", "p"), H2N_TAP("m", "m"), H2N_TAP("m", "z"), H2N_TAP("m", "p")));
-	parser_material_write(parser_material_kong, string_tmp("float %s_gy = (%s + 2.0 * %s + %s) - (%s + 2.0 * %s + %s);", n, H2N_TAP("m", "p"), H2N_TAP("z", "p"),
-	                                                       H2N_TAP("p", "p"), H2N_TAP("m", "m"), H2N_TAP("z", "m"), H2N_TAP("p", "m")));
+	parser_material_write(parser_material_kong, string_tmp("float %s_gx = (%s + 2.0 * %s + %s) - (%s + 2.0 * %s + %s);", n, H2N_TAP("p", "m"),
+	                                                       H2N_TAP("p", "z"), H2N_TAP("p", "p"), H2N_TAP("m", "m"), H2N_TAP("m", "z"), H2N_TAP("m", "p")));
+	parser_material_write(parser_material_kong, string_tmp("float %s_gy = (%s + 2.0 * %s + %s) - (%s + 2.0 * %s + %s);", n, H2N_TAP("m", "p"),
+	                                                       H2N_TAP("z", "p"), H2N_TAP("p", "p"), H2N_TAP("m", "m"), H2N_TAP("z", "m"), H2N_TAP("p", "m")));
 #undef H2N_TAP
 	// Strength 0 to 1000 (negative is 0), the sign flipped by Invert, per image width: Strength / 8 * Capture Size / 1024
 	parser_material_write(parser_material_kong, string_tmp("float %s_str = clamp(%s, 0.0, 1000.0);", n, strength));
@@ -132,7 +133,8 @@ static char *height_to_normal_node_normal(ui_node_t *node) {
 	parser_material_write(parser_material_kong, string_tmp("float %s_rx = %s_dx;", n, n));
 	parser_material_write(parser_material_kong, string_tmp("float %s_ry = %s_dy;", n, n));
 	parser_material_write(parser_material_kong, string_tmp("float %s_rz = %s_dz;", n, n));
-	parser_material_write(parser_material_kong, string_tmp("if (%s_bx != 0.0 || %s_by != 0.0 || %s_bz != 1.0) {", n, n, n)); // Not the flat normal: reorient the detail onto the incoming one
+	parser_material_write(parser_material_kong, string_tmp("if (%s_bx != 0.0 || %s_by != 0.0 || %s_bz != 1.0) {", n, n,
+	                                                       n)); // Not the flat normal: reorient the detail onto the incoming one
 	parser_material_write(parser_material_kong, string_tmp("float %s_bl = sqrt(%s_bx * %s_bx + %s_by * %s_by + %s_bz * %s_bz);", n, n, n, n, n, n, n));
 	parser_material_write(parser_material_kong, string_tmp("if (%s_bl > 0.000001) {", n));
 	parser_material_write(parser_material_kong, string_tmp("%s_bx = %s_bx / %s_bl;", n, n, n));

@@ -29,8 +29,8 @@
 // code is in armorpaint-admin automation/host/tile_generator_gpu with the measured differences.
 // Memory at Size 4096: the two results 134 MB each on the gpu (8 bytes per pixel), and each pattern capture 268 MB (16 bytes per pixel) while the pass runs.
 
-#define TILE_GENERATOR_ID_FLOOR  1024.0
-#define TILE_GENERATOR_MAX_TILES 64
+#define TILE_GENERATOR_ID_FLOOR     1024.0
+#define TILE_GENERATOR_MAX_TILES    64
 #define TILE_GENERATOR_MAX_PATTERNS 4
 #define TILE_GENERATOR_MAP_SIZE     64
 
@@ -56,12 +56,12 @@ enum {
 // Own sections of the node: a contiguous range of inputs each (Pattern 1 to 4 belong to the General section), see make_image_node_sections.
 // The input order puts every group in one run: Maps 4 to 8, Layout 9 to 12, Randomness 13 to 17.
 enum {
-	TILE_GENERATOR_SECTION_MAPS_FIRST        = TILE_GENERATOR_INPUT_MASK,
-	TILE_GENERATOR_SECTION_MAPS_COUNT        = TILE_GENERATOR_INPUT_PATTERN_MAP - TILE_GENERATOR_INPUT_MASK + 1,
-	TILE_GENERATOR_SECTION_LAYOUT_FIRST      = TILE_GENERATOR_INPUT_TILES_X,
-	TILE_GENERATOR_SECTION_LAYOUT_COUNT      = TILE_GENERATOR_INPUT_ROTATION - TILE_GENERATOR_INPUT_TILES_X + 1,
-	TILE_GENERATOR_SECTION_RANDOMNESS_FIRST  = TILE_GENERATOR_INPUT_SCALE_RANDOM,
-	TILE_GENERATOR_SECTION_RANDOMNESS_COUNT  = TILE_GENERATOR_INPUT_SEED - TILE_GENERATOR_INPUT_SCALE_RANDOM + 1,
+	TILE_GENERATOR_SECTION_MAPS_FIRST       = TILE_GENERATOR_INPUT_MASK,
+	TILE_GENERATOR_SECTION_MAPS_COUNT       = TILE_GENERATOR_INPUT_PATTERN_MAP - TILE_GENERATOR_INPUT_MASK + 1,
+	TILE_GENERATOR_SECTION_LAYOUT_FIRST     = TILE_GENERATOR_INPUT_TILES_X,
+	TILE_GENERATOR_SECTION_LAYOUT_COUNT     = TILE_GENERATOR_INPUT_ROTATION - TILE_GENERATOR_INPUT_TILES_X + 1,
+	TILE_GENERATOR_SECTION_RANDOMNESS_FIRST = TILE_GENERATOR_INPUT_SCALE_RANDOM,
+	TILE_GENERATOR_SECTION_RANDOMNESS_COUNT = TILE_GENERATOR_INPUT_SEED - TILE_GENERATOR_INPUT_SCALE_RANDOM + 1,
 };
 
 // Node button indices (settings)
@@ -106,8 +106,8 @@ enum {
 // Settings and scalar inputs of the processing, only 4 byte members (hashed as bytes)
 typedef struct tile_generator_params {
 	i32 patterns;
-	i32 mode; // Pattern Mode
-	i32 wrap; // Wrap Edges, 1 or 0
+	i32 mode;   // Pattern Mode
+	i32 wrap;   // Wrap Edges, 1 or 0
 	i32 filter; // IMAGE_FILTER_*
 	i32 blend;  // TILE_GENERATOR_BLEND_*
 	i32 tiles_x;
@@ -231,8 +231,9 @@ static char *tile_generator_node_gpu_functions =
     "	h = h ^ (h >> uint(13));\n"
     "	return h;\n"
     "}\n"
-    // a / b rounded as the cpu does (a correctly rounded quotient): the fast math division of the GPU is off by an ulp, which flips a Nearest read that falls exactly on a
-    // texel border (an unrotated tile at a rational Scale puts pixel centres there); one correction step with the residual (a fused multiply add) gives the cpu quotient
+    // a / b rounded as the cpu does (a correctly rounded quotient): the fast math division of the GPU is off by an ulp, which flips a Nearest read that falls
+    // exactly on a texel border (an unrotated tile at a rational Scale puts pixel centres there); one correction step with the residual (a fused multiply add)
+    // gives the cpu quotient
     "float tile_div(float a, float b) {\n"
     "	float q = a / b;\n"
     "	return q + (a - q * b) / b;\n"
@@ -264,33 +265,32 @@ static char *tile_generator_node_gpu_number(char *text, i32 k) {
 // Kong text that reads pattern k at (su, sv) (fractions of the pattern, clamped at the border) into pc, with the filter of the setting: Nearest is one
 // texel, Linear four loads at texel centres weighted by hand (a 32 bit float texture is not guaranteed filterable on every backend)
 static char *tile_generator_node_gpu_read(i32 k, bool nearest) {
-	char *text = nearest ?
-	    "if (sk > @.5 - 1.0 && sk < @.5) {\n"
-	    "	float nx@ = clamp(floor(su * size), 0.0, size - 1.0);\n"
-	    "	float ny@ = clamp(floor(sv * size), 0.0, size - 1.0);\n"
-	    "	pc = sample_lod(tile_p@, sampler_point, float2((nx@ + 0.5) / size, (ny@ + 0.5) / size), 0.0);\n"
-	    "}\n" :
-	    "if (sk > @.5 - 1.0 && sk < @.5) {\n"
-	    "	float fx@ = su * size - 0.5;\n"
-	    "	float fy@ = sv * size - 0.5;\n"
-	    "	float bx@ = floor(fx@);\n"
-	    "	float by@ = floor(fy@);\n"
-	    "	float wx@ = fx@ - bx@;\n"
-	    "	float wy@ = fy@ - by@;\n"
-	    "	if (wx@ < 0.0001) { wx@ = 0.0; }\n"
-	    "	if (wx@ > 0.9999) { wx@ = 1.0; }\n"
-	    "	if (wy@ < 0.0001) { wy@ = 0.0; }\n"
-	    "	if (wy@ > 0.9999) { wy@ = 1.0; }\n"
-	    "	float x0@ = clamp(bx@, 0.0, size - 1.0);\n"
-	    "	float x1@ = clamp(bx@ + 1.0, 0.0, size - 1.0);\n"
-	    "	float y0@ = clamp(by@, 0.0, size - 1.0);\n"
-	    "	float y1@ = clamp(by@ + 1.0, 0.0, size - 1.0);\n"
-	    "	float4 a@ = sample_lod(tile_p@, sampler_point, float2((x0@ + 0.5) / size, (y0@ + 0.5) / size), 0.0);\n"
-	    "	float4 b@ = sample_lod(tile_p@, sampler_point, float2((x1@ + 0.5) / size, (y0@ + 0.5) / size), 0.0);\n"
-	    "	float4 d@ = sample_lod(tile_p@, sampler_point, float2((x0@ + 0.5) / size, (y1@ + 0.5) / size), 0.0);\n"
-	    "	float4 e@ = sample_lod(tile_p@, sampler_point, float2((x1@ + 0.5) / size, (y1@ + 0.5) / size), 0.0);\n"
-	    "	pc = (a@ * (1.0 - wx@) + b@ * wx@) * (1.0 - wy@) + (d@ * (1.0 - wx@) + e@ * wx@) * wy@;\n"
-	    "}\n";
+	char *text = nearest ? "if (sk > @.5 - 1.0 && sk < @.5) {\n"
+	                       "	float nx@ = clamp(floor(su * size), 0.0, size - 1.0);\n"
+	                       "	float ny@ = clamp(floor(sv * size), 0.0, size - 1.0);\n"
+	                       "	pc = sample_lod(tile_p@, sampler_point, float2((nx@ + 0.5) / size, (ny@ + 0.5) / size), 0.0);\n"
+	                       "}\n"
+	                     : "if (sk > @.5 - 1.0 && sk < @.5) {\n"
+	                       "	float fx@ = su * size - 0.5;\n"
+	                       "	float fy@ = sv * size - 0.5;\n"
+	                       "	float bx@ = floor(fx@);\n"
+	                       "	float by@ = floor(fy@);\n"
+	                       "	float wx@ = fx@ - bx@;\n"
+	                       "	float wy@ = fy@ - by@;\n"
+	                       "	if (wx@ < 0.0001) { wx@ = 0.0; }\n"
+	                       "	if (wx@ > 0.9999) { wx@ = 1.0; }\n"
+	                       "	if (wy@ < 0.0001) { wy@ = 0.0; }\n"
+	                       "	if (wy@ > 0.9999) { wy@ = 1.0; }\n"
+	                       "	float x0@ = clamp(bx@, 0.0, size - 1.0);\n"
+	                       "	float x1@ = clamp(bx@ + 1.0, 0.0, size - 1.0);\n"
+	                       "	float y0@ = clamp(by@, 0.0, size - 1.0);\n"
+	                       "	float y1@ = clamp(by@ + 1.0, 0.0, size - 1.0);\n"
+	                       "	float4 a@ = sample_lod(tile_p@, sampler_point, float2((x0@ + 0.5) / size, (y0@ + 0.5) / size), 0.0);\n"
+	                       "	float4 b@ = sample_lod(tile_p@, sampler_point, float2((x1@ + 0.5) / size, (y0@ + 0.5) / size), 0.0);\n"
+	                       "	float4 d@ = sample_lod(tile_p@, sampler_point, float2((x0@ + 0.5) / size, (y1@ + 0.5) / size), 0.0);\n"
+	                       "	float4 e@ = sample_lod(tile_p@, sampler_point, float2((x1@ + 0.5) / size, (y1@ + 0.5) / size), 0.0);\n"
+	                       "	pc = (a@ * (1.0 - wx@) + b@ * wx@) * (1.0 - wy@) + (d@ * (1.0 - wx@) + e@ * wx@) * wy@;\n"
+	                       "}\n";
 	return tile_generator_node_gpu_number(text, k);
 }
 
@@ -347,65 +347,66 @@ static char *tile_generator_node_gpu_body(i32 patterns, bool wrap, bool nearest,
 	                          "	for (int vx = xlo; vx <= xhi; vx += 1) {\n"
 	                          "		float fx = float(vx);\n");
 	string_buffer_append(&sb, wrap ? "		float shx = floor(fx / tile_x);\n" : "		float shx = 0.0;\n");
-	string_buffer_append(&sb, "		float cx = fx - shx * tile_x;\n"
-	                          "		uint h = tile_mix(tile_mix(tile_mix(seed + uint(1), uint(cx)), uint(cy)), uint(7));\n"
-	                          "		float r_offset_x = tile_random(h, uint(0));\n"
-	                          "		float r_offset_y = tile_random(h, uint(1));\n"
-	                          "		float center_x = tile_div(cx + 0.5 + (r_offset_x - 0.5) * offset_r, tile_x);\n"
-	                          "		float center_y = tile_div(cy + 0.5 + (r_offset_y - 0.5) * offset_r, tile_y);\n"
-	                          "		float dx = (float(ix) - shx * size + 0.5) / size - center_x;\n"
-	                          "		float dy = (float(iy) - shy * size + 0.5) / size - center_y;\n"
-	                          "		if (abs(dx) <= radius_max && abs(dy) <= radius_max) {\n"
-	                          // The per tile maps at the centre of the grid cell, bilinear, clamped at the border
-	                          "			float mu = tile_div(cx + 0.5, tile_x);\n"
-	                          "			float mv = tile_div(cy + 0.5, tile_y);\n"
-	                          "			float mx = clamp(mu * 64.0 - 0.5, 0.0, 63.0);\n"
-	                          "			float my = clamp(mv * 64.0 - 0.5, 0.0, 63.0);\n"
-	                          "			float mx0 = floor(mx);\n"
-	                          "			float my0 = floor(my);\n"
-	                          "			float mx1 = min(mx0 + 1.0, 63.0);\n"
-	                          "			float my1 = min(my0 + 1.0, 63.0);\n"
-	                          "			float mfx = mx - mx0;\n"
-	                          "			float mfy = my - my0;\n"
-	                          "			float4 ma0 = sample_lod(tile_ma, sampler_point, float2((mx0 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 ma1 = sample_lod(tile_ma, sampler_point, float2((mx1 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 ma2 = sample_lod(tile_ma, sampler_point, float2((mx0 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 ma3 = sample_lod(tile_ma, sampler_point, float2((mx1 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 mb0 = sample_lod(tile_mb, sampler_point, float2((mx0 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 mb1 = sample_lod(tile_mb, sampler_point, float2((mx1 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 mb2 = sample_lod(tile_mb, sampler_point, float2((mx0 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 mb3 = sample_lod(tile_mb, sampler_point, float2((mx1 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
-	                          "			float4 map_a = (ma0 * (1.0 - mfx) + ma1 * mfx) * (1.0 - mfy) + (ma2 * (1.0 - mfx) + ma3 * mfx) * mfy;\n"
-	                          "			float4 map_b = (mb0 * (1.0 - mfx) + mb1 * mfx) * (1.0 - mfy) + (mb2 * (1.0 - mfx) + mb3 * mfx) * mfy;\n"
-	                          "			float scale_map = clamp(map_a.y, 0.0, 1.0);\n"
-	                          "			float rotate_map = map_a.w;\n"
-	                          "			float color_map = map_b.x;\n"
-	                          "			float pattern_map = map_b.y;\n"
-	                          "			if (map_a.x >= 0.5) {\n"
-	                          "				float r_scale = tile_random(h, uint(2));\n"
-	                          "				float r_rotation = tile_random(h, uint(3));\n"
-	                          "				float r_brightness = tile_random(h, uint(4));\n"
-	                          "				float r_pattern = tile_random(h, uint(5));\n"
-	                          "				float r_id = tile_random(h, uint(6));\n"
-	                          "				float tindex = cy * tile_x + cx;\n"
-	                          "				float pick = floor(r_pattern * patterns);\n"
-	                          "				if (mode > 1.5) { pick = floor(pattern_map * patterns); }\n"
-	                          "				if (mode > 0.5 && mode < 1.5) { pick = tindex - floor(tindex / patterns) * patterns; }\n"
-	                          "				pick = clamp(pick, 0.0, patterns - 1.0);\n"
-	                          "				float scale = scale_p * (1.0 - scale_r * r_scale) * scale_map;\n"
-	                          "				float half_x = tile_div(0.5 * scale, tile_x);\n"
-	                          "				float half_y = tile_div(0.5 * scale, tile_y);\n"
-	                          "				float angle = (rotation + rotate_map * 360.0 + rotation_r * (r_rotation * 2.0 - 1.0) * 180.0) * (3.14159265358979 / 180.0);\n"
-	                          "				float cs = cos(angle);\n"
-	                          "				float sn = sin(angle);\n"
-	                          "				float lx = dx * cs + dy * sn;\n"
-	                          "				float ly = 0.0 - dx * sn + dy * cs;\n"
-	                          "				if (half_x > 0.0 && half_y > 0.0 && lx >= 0.0 - half_x && lx <= half_x && ly >= 0.0 - half_y && ly <= half_y) {\n"
-	                          "					float u = tile_div(lx, half_x) * 0.5 + 0.5;\n"
-	                          "					float v = tile_div(ly, half_y) * 0.5 + 0.5;\n"
-	                          "					float bright = (1.0 - bright_r * r_brightness) * color_map;\n"
-	                          // Row order of the tiles, then the copy that the walk of the window reaches last
-	                          "					float key = ((cy * tile_x + cx) * 16.0 + (8.0 - shy)) * 16.0 + (8.0 - shx);\n");
+	string_buffer_append(
+	    &sb, "		float cx = fx - shx * tile_x;\n"
+	         "		uint h = tile_mix(tile_mix(tile_mix(seed + uint(1), uint(cx)), uint(cy)), uint(7));\n"
+	         "		float r_offset_x = tile_random(h, uint(0));\n"
+	         "		float r_offset_y = tile_random(h, uint(1));\n"
+	         "		float center_x = tile_div(cx + 0.5 + (r_offset_x - 0.5) * offset_r, tile_x);\n"
+	         "		float center_y = tile_div(cy + 0.5 + (r_offset_y - 0.5) * offset_r, tile_y);\n"
+	         "		float dx = (float(ix) - shx * size + 0.5) / size - center_x;\n"
+	         "		float dy = (float(iy) - shy * size + 0.5) / size - center_y;\n"
+	         "		if (abs(dx) <= radius_max && abs(dy) <= radius_max) {\n"
+	         // The per tile maps at the centre of the grid cell, bilinear, clamped at the border
+	         "			float mu = tile_div(cx + 0.5, tile_x);\n"
+	         "			float mv = tile_div(cy + 0.5, tile_y);\n"
+	         "			float mx = clamp(mu * 64.0 - 0.5, 0.0, 63.0);\n"
+	         "			float my = clamp(mv * 64.0 - 0.5, 0.0, 63.0);\n"
+	         "			float mx0 = floor(mx);\n"
+	         "			float my0 = floor(my);\n"
+	         "			float mx1 = min(mx0 + 1.0, 63.0);\n"
+	         "			float my1 = min(my0 + 1.0, 63.0);\n"
+	         "			float mfx = mx - mx0;\n"
+	         "			float mfy = my - my0;\n"
+	         "			float4 ma0 = sample_lod(tile_ma, sampler_point, float2((mx0 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 ma1 = sample_lod(tile_ma, sampler_point, float2((mx1 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 ma2 = sample_lod(tile_ma, sampler_point, float2((mx0 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 ma3 = sample_lod(tile_ma, sampler_point, float2((mx1 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 mb0 = sample_lod(tile_mb, sampler_point, float2((mx0 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 mb1 = sample_lod(tile_mb, sampler_point, float2((mx1 + 0.5) / 64.0, (my0 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 mb2 = sample_lod(tile_mb, sampler_point, float2((mx0 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 mb3 = sample_lod(tile_mb, sampler_point, float2((mx1 + 0.5) / 64.0, (my1 + 0.5) / 64.0), 0.0);\n"
+	         "			float4 map_a = (ma0 * (1.0 - mfx) + ma1 * mfx) * (1.0 - mfy) + (ma2 * (1.0 - mfx) + ma3 * mfx) * mfy;\n"
+	         "			float4 map_b = (mb0 * (1.0 - mfx) + mb1 * mfx) * (1.0 - mfy) + (mb2 * (1.0 - mfx) + mb3 * mfx) * mfy;\n"
+	         "			float scale_map = clamp(map_a.y, 0.0, 1.0);\n"
+	         "			float rotate_map = map_a.w;\n"
+	         "			float color_map = map_b.x;\n"
+	         "			float pattern_map = map_b.y;\n"
+	         "			if (map_a.x >= 0.5) {\n"
+	         "				float r_scale = tile_random(h, uint(2));\n"
+	         "				float r_rotation = tile_random(h, uint(3));\n"
+	         "				float r_brightness = tile_random(h, uint(4));\n"
+	         "				float r_pattern = tile_random(h, uint(5));\n"
+	         "				float r_id = tile_random(h, uint(6));\n"
+	         "				float tindex = cy * tile_x + cx;\n"
+	         "				float pick = floor(r_pattern * patterns);\n"
+	         "				if (mode > 1.5) { pick = floor(pattern_map * patterns); }\n"
+	         "				if (mode > 0.5 && mode < 1.5) { pick = tindex - floor(tindex / patterns) * patterns; }\n"
+	         "				pick = clamp(pick, 0.0, patterns - 1.0);\n"
+	         "				float scale = scale_p * (1.0 - scale_r * r_scale) * scale_map;\n"
+	         "				float half_x = tile_div(0.5 * scale, tile_x);\n"
+	         "				float half_y = tile_div(0.5 * scale, tile_y);\n"
+	         "				float angle = (rotation + rotate_map * 360.0 + rotation_r * (r_rotation * 2.0 - 1.0) * 180.0) * (3.14159265358979 / 180.0);\n"
+	         "				float cs = cos(angle);\n"
+	         "				float sn = sin(angle);\n"
+	         "				float lx = dx * cs + dy * sn;\n"
+	         "				float ly = 0.0 - dx * sn + dy * cs;\n"
+	         "				if (half_x > 0.0 && half_y > 0.0 && lx >= 0.0 - half_x && lx <= half_x && ly >= 0.0 - half_y && ly <= half_y) {\n"
+	         "					float u = tile_div(lx, half_x) * 0.5 + 0.5;\n"
+	         "					float v = tile_div(ly, half_y) * 0.5 + 0.5;\n"
+	         "					float bright = (1.0 - bright_r * r_brightness) * color_map;\n"
+	         // Row order of the tiles, then the copy that the walk of the window reaches last
+	         "					float key = ((cy * tile_x + cx) * 16.0 + (8.0 - shy)) * 16.0 + (8.0 - shx);\n");
 	if (blend_max) {
 		string_buffer_append(&sb, "					su = u;\n"
 		                          "					sv = v;\n"
@@ -455,14 +456,26 @@ static char *tile_generator_node_gpu_body(i32 patterns, bool wrap, bool nearest,
 // The uniforms k0 to k3 of the pass (16 floats). Reach of a tile in cells: the half diagonal of the largest tile (Scale; the Scale Random, Scale Map and the
 // clamp only make it smaller) plus the largest offset of its centre
 static void tile_generator_node_gpu_uniforms(tile_generator_params_t *p, i32 size, f32 *u) {
-	f32 radius = 0.5f * p->scale * (f32)math_sqrt(1.0 / ((f64)p->tiles_x * p->tiles_x) + 1.0 / ((f64)p->tiles_y * p->tiles_y));
-	radius     = radius * 1.0001f + 0.00001f;
+	f32 radius  = 0.5f * p->scale * (f32)math_sqrt(1.0 / ((f64)p->tiles_x * p->tiles_x) + 1.0 / ((f64)p->tiles_y * p->tiles_y));
+	radius      = radius * 1.0001f + 0.00001f;
 	f32 reach_x = 0.5f * p->offset_random + radius * p->tiles_x + TILE_GENERATOR_REACH_MARGIN;
 	f32 reach_y = 0.5f * p->offset_random + radius * p->tiles_y + TILE_GENERATOR_REACH_MARGIN;
-	f32 v[16]   = {(f32)p->tiles_x, (f32)p->tiles_y, (f32)size, (f32)p->patterns, // k0
-	               p->scale, p->scale_random, p->rotation, p->rotation_random,      // k1
-	               p->offset_random, p->brightness_random, reach_x, reach_y,        // k2
-	               (f32)(p->seed >> 16), (f32)(p->seed & 0xffff), (f32)p->mode, radius}; // k3, the seed in two halves (a float holds 24 bits)
+	f32 v[16]   = {(f32)p->tiles_x,
+	               (f32)p->tiles_y,
+	               (f32)size,
+	               (f32)p->patterns, // k0
+	               p->scale,
+	               p->scale_random,
+	               p->rotation,
+	               p->rotation_random, // k1
+	               p->offset_random,
+	               p->brightness_random,
+	               reach_x,
+	               reach_y, // k2
+	               (f32)(p->seed >> 16),
+	               (f32)(p->seed & 0xffff),
+	               (f32)p->mode,
+	               radius}; // k3, the seed in two halves (a float holds 24 bits)
 	for (i32 i = 0; i < 16; ++i) {
 		u[i] = v[i];
 	}
@@ -517,20 +530,22 @@ static void tile_generator_node_test_dump(i32 size, tile_generator_params_t *p, 
 #endif
 
 // The pass over the captures: the patterns, then the two small map captures (the render targets of capture k, never read back). Returns the target of
-// the first result (Image rgb, ID in alpha) and hands over the second (Position) with make_image_node_gpu_set_second; NULL when a target or the shader is missing
+// the first result (Image rgb, ID in alpha) and hands over the second (Position) with make_image_node_gpu_set_second; NULL when a target or the shader is
+// missing
 static gpu_texture_t *tile_generator_node_gpu_bake(ui_node_t *node, i32 size, void *params, gpu_texture_t **captures, i32 count) {
-	tile_generator_params_t *p        = params;
+	tile_generator_params_t *p                                      = params;
 	char                    *names[TILE_GENERATOR_MAX_PATTERNS + 2] = {"tile_p0", "tile_p1", "tile_p2", "tile_p3", "tile_ma", "tile_mb"};
 	char                    *inputs[TILE_GENERATOR_MAX_PATTERNS + 2];
 	for (i32 k = 0; k < p->patterns; ++k) {
 		inputs[k] = names[k];
 	}
-	inputs[p->patterns]     = names[TILE_GENERATOR_MAX_PATTERNS];
-	inputs[p->patterns + 1] = names[TILE_GENERATOR_MAX_PATTERNS + 1];
-	char *uniforms[]        = {"float4 k0", "float4 k1", "float4 k2", "float4 k3"};
-	char *formats[]         = {"RGBA64", "RGBA64"};
-	char *body              = tile_generator_node_gpu_body(p->patterns, p->wrap != 0, p->filter == IMAGE_FILTER_NEAREST, p->blend == TILE_GENERATOR_BLEND_MAX);
-	shader_context_t *shader = make_image_node_gpu_shader_with_functions(tile_generator_node_gpu_functions, body, inputs, p->patterns + 2, uniforms, 4, formats, 2);
+	inputs[p->patterns]          = names[TILE_GENERATOR_MAX_PATTERNS];
+	inputs[p->patterns + 1]      = names[TILE_GENERATOR_MAX_PATTERNS + 1];
+	char             *uniforms[] = {"float4 k0", "float4 k1", "float4 k2", "float4 k3"};
+	char             *formats[]  = {"RGBA64", "RGBA64"};
+	char             *body = tile_generator_node_gpu_body(p->patterns, p->wrap != 0, p->filter == IMAGE_FILTER_NEAREST, p->blend == TILE_GENERATOR_BLEND_MAX);
+	shader_context_t *shader =
+	    make_image_node_gpu_shader_with_functions(tile_generator_node_gpu_functions, body, inputs, p->patterns + 2, uniforms, 4, formats, 2);
 	free(body);
 	if (shader == NULL) {
 		return NULL;
@@ -560,18 +575,18 @@ static gpu_texture_t *tile_generator_node_gpu_bake(ui_node_t *node, i32 size, vo
 }
 
 static image_node_type_t tile_generator_node_image_type = {
-    .type          = "TEX_TILE_GENERATOR",
-    .result_format = GPU_TEXTURE_FORMAT_RGBA64,
-    .params_size   = sizeof(tile_generator_params_t),
-    .size          = tile_generator_node_size,
-    .capture       = tile_generator_node_capture,
-    .capture_format = IMAGE_CAPTURE_RGBA32F,
-    .second_result = true,
+    .type                = "TEX_TILE_GENERATOR",
+    .result_format       = GPU_TEXTURE_FORMAT_RGBA64,
+    .params_size         = sizeof(tile_generator_params_t),
+    .size                = tile_generator_node_size,
+    .capture             = tile_generator_node_capture,
+    .capture_format      = IMAGE_CAPTURE_RGBA32F,
+    .second_result       = true,
     .result_by_reference = true,
-    .gpu_bake      = tile_generator_node_gpu_bake,
-    .capture_count = tile_generator_node_capture_count,
-    .capture_size  = tile_generator_node_capture_size,
-    .params        = tile_generator_node_params,
+    .gpu_bake            = tile_generator_node_gpu_bake,
+    .capture_count       = tile_generator_node_capture_count,
+    .capture_size        = tile_generator_node_capture_size,
+    .params              = tile_generator_node_params,
 };
 
 char *tile_generator_node_value(ui_node_t *node, ui_node_socket_t *socket) {
@@ -660,9 +675,21 @@ void tile_generator_node_init() {
 	any_map_set(parser_material_node_vectors, "TEX_TILE_GENERATOR", tile_generator_node_vector);
 	any_map_set(ui_nodes_hidden_rules, "TEX_TILE_GENERATOR", tile_generator_node_item_hidden);
 	ui_node_section_t sections[] = {
-	    {.title = _tr("Maps"), .kind = UI_NODE_ITEM_INPUT, .first = TILE_GENERATOR_SECTION_MAPS_FIRST, .count = TILE_GENERATOR_SECTION_MAPS_COUNT, .closed_by_default = true},
-	    {.title = _tr("Layout"), .kind = UI_NODE_ITEM_INPUT, .first = TILE_GENERATOR_SECTION_LAYOUT_FIRST, .count = TILE_GENERATOR_SECTION_LAYOUT_COUNT, .closed_by_default = false},
-	    {.title = _tr("Randomness"), .kind = UI_NODE_ITEM_INPUT, .first = TILE_GENERATOR_SECTION_RANDOMNESS_FIRST, .count = TILE_GENERATOR_SECTION_RANDOMNESS_COUNT, .closed_by_default = true},
+	    {.title             = _tr("Maps"),
+	     .kind              = UI_NODE_ITEM_INPUT,
+	     .first             = TILE_GENERATOR_SECTION_MAPS_FIRST,
+	     .count             = TILE_GENERATOR_SECTION_MAPS_COUNT,
+	     .closed_by_default = true},
+	    {.title             = _tr("Layout"),
+	     .kind              = UI_NODE_ITEM_INPUT,
+	     .first             = TILE_GENERATOR_SECTION_LAYOUT_FIRST,
+	     .count             = TILE_GENERATOR_SECTION_LAYOUT_COUNT,
+	     .closed_by_default = false},
+	    {.title             = _tr("Randomness"),
+	     .kind              = UI_NODE_ITEM_INPUT,
+	     .first             = TILE_GENERATOR_SECTION_RANDOMNESS_FIRST,
+	     .count             = TILE_GENERATOR_SECTION_RANDOMNESS_COUNT,
+	     .closed_by_default = true},
 	};
 	make_image_node_sections(tile_generator_node_def, sections, 3, TILE_GENERATOR_SECTION_MAPS_FIRST); // General: the settings and Pattern 1 to 4
 	make_image_node_register(&tile_generator_node_image_type);

@@ -224,7 +224,8 @@ static void ui_stops_draw(const ui_stops_t *s, const ui_stops_ops_t *ops, void *
 		int      i      = ui_stops_draw_order(k, n, s->active);
 		bool     locked = ops->is_locked != NULL && ops->is_locked(data, i);
 		uint32_t fill   = ops->fill(data, i);
-		ui_stops_draw_box(locked ? &dim : &h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y, locked ? ui_stops_mix(fill | 0xff000000, bg, 0.65f) : fill);
+		ui_stops_draw_box(locked ? &dim : &h, ui_stops_snap_x(l->x, l->w, ops->get_pos(data, i)), pin_y,
+		                  locked ? ui_stops_mix(fill | 0xff000000, bg, 0.65f) : fill);
 	}
 	for (int k = 0; k < n; ++k) {
 		int  i      = ui_stops_draw_order(k, n, s->active);
@@ -258,10 +259,10 @@ int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const 
 	float mx     = ui->input_x - ui->_window_x;
 	float my     = ui->input_y - ui->_window_y;
 
-	bool can_start = ui->enabled && ui->input_enabled && ui->input_started && !s->drag &&
-	                 (ui->current_window == NULL || ui_input_in_rect(ui->_window_x, ui->_window_y, ui->_window_w, ui->_window_h));
-	float zone_top = ops->flipped ? y - hit_h : y; // Fork only: the handle row is above the bar when flipped
-	float zone_end = ops->flipped ? y + bar_h : y + bar_h + hit_h;
+	bool  can_start = ui->enabled && ui->input_enabled && ui->input_started && !s->drag &&
+	                  (ui->current_window == NULL || ui_input_in_rect(ui->_window_x, ui->_window_y, ui->_window_w, ui->_window_h));
+	float zone_top  = ops->flipped ? y - hit_h : y; // Fork only: the handle row is above the bar when flipped
+	float zone_end  = ops->flipped ? y + bar_h : y + bar_h + hit_h;
 	if (can_start && mx >= x - extent && mx <= x + w + extent && my >= zone_top && my < zone_end) {
 		flags |= UI_STOPS_CONSUMED;
 		bool in_bar = ops->flipped ? my >= y : my < y + bar_h;

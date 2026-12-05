@@ -23,18 +23,22 @@ Ajouter une animation
 
 Ajouter l'échantillon
 
-
 Ajouter nouvel échantillon
+Ajouter la couleur sélectionnée aux échantillons
+
+
 Tout
 Tout le traitement est effectué localement sur l'appareil
 Autoriser la caméra à l'envers
 Alpha
 Rejeter Alpha
+
 Quantité
 Angle
 Rejet par angle
 Animation
 Anisotropie
+
 Ajouter
 Appliquer
 Appliquer déplacement
@@ -53,14 +57,15 @@ Réseau
 Asset
 Attributs
 Auto
-Moyenne
 
+Moyenne
 Axe
 B
 Arrière
 Rendu
 Exporter le matériau...
 Rendu de texture
+
 Rendu des textures
 
 
@@ -114,15 +119,16 @@ Capturer sortie
 Capturer capture d'écran
 
 Capturer une vidéo
+
 Plafond
 Taille de cellule en pixels
+
 Centre
+
 
 Canaux
 
-
 Vérifier les mises à jour...
-
 Texture d'échiquier
 
 Resserrement
@@ -155,8 +161,8 @@ Combiner
 Recomposer couleur
 Recomposer XYZ
 Gizmos XYZ
-Confirmer
 
+Confirmer
 
 Console
 Modèle de console
@@ -176,8 +182,8 @@ Pli
 Créer un calque de couleur
 Créer un matériau
 Produit vectoriel
-Éliminer les faces arrière
 
+Éliminer les faces arrière
 Curseur
 Courbure
 Texture de courbure
@@ -203,7 +209,6 @@ Supprimer groupe de nœuds
 Supprimer l'échantillon
 Supprimer les inutilisées
 
-
 Delta
 Profondeur
 Rejet par profondeur
@@ -213,6 +218,8 @@ Destination
 Détail
 Rugosité du détail
 Échelle du détail
+
+
 Diagonale
 Différence
 Rayon de dilatation
@@ -251,6 +258,7 @@ Dupliquer l'échantillon
 
 
 Modifier
+
 Éditer image
 Modifier nœuds
 Modifier le script
@@ -262,6 +270,7 @@ Modifier dans l'onglet Scripts
 Modifier dans l'éditeur de texte
 Émission
 Vide
+
 Image de fin
 Environnement
 Rotation de l'environnement
@@ -439,6 +448,7 @@ Opacité du calque
 Échelle UV du calque
 Type UV du calque
 Visibilité du calque
+
 Calques
 
 Rayon du ralenti
@@ -497,6 +507,7 @@ Miroir
 Mélanger
 Mélanger couleur
 Mélange de carte de normales
+
 Mobile
 Mode
 Modèle
@@ -588,12 +599,6 @@ Superposer
 
 
 
-
-
-
-
-
-
 PBR
 Embarquer les assets
 Empaqueter dans projet
@@ -620,6 +625,8 @@ Stylo
 Crayon
 Par objet
 
+Par tuile UDIM
+
 Perspective
 Phase
 Décalage de phase
@@ -630,6 +637,8 @@ Sélectionneur
 Pincer
 Ping-pong
 Pivot
+
+
 Taille de pixel
 
 Plateau
@@ -641,6 +650,8 @@ Plugins
 Point
 Pointu
 Position
+
+
 Post-traitement
 Puissance
 Préférences
@@ -660,6 +671,7 @@ Prompt
 Qualité
 Quantifier
 R
+
 Courbes RGB
 RGB vers NB
 RGBA
@@ -682,6 +694,7 @@ Ré-importer le maillage
 Ré-importer les textures
 Décalage relatif
 Supprimer
+
 
 Renommer le calque
 Rendu
@@ -714,6 +727,7 @@ En cours...
 
 
 
+
 SSAO
 Échantillons
 Saturation
@@ -729,9 +743,9 @@ Enregistrement du projet
 Dents de scie
 Échelle
 Échelle X
-
 Écran
 Script
+
 Nœuds de script
 Script ouvert
 Scripts
@@ -780,6 +794,7 @@ Connexion en cours...
 Sinus
 Taille
 Emplacement
+
 Adoucir
 
 
@@ -800,7 +815,6 @@ Séparer
 Séparer par
 Vue partagée
 Diviser le maillage en objets
-
 Racine carrée
 Écrasement
 Étape
@@ -820,6 +834,8 @@ Superéchantillonnage
 Échantillons
 Échantillons...
 Symétrie
+
+
 Tangente
 Cible
 Modèle
@@ -852,9 +868,9 @@ Tuiles Y
 
 Feuille de tuiles
 Animation de feuille de tuiles
-
 Temps
 Chronologie
+
 En degrés
 Vers calque de remplissage
 Vers masque de remplissage
@@ -893,6 +909,7 @@ Carte UV
 Impossible de vérifier les mises à jour.\nVeuillez visiter {url}.
 Étapes d'annulation
 Annuler {step}
+
 Déplier
 Déplier maillage
 Dépliage du maillage
@@ -972,25 +989,8 @@ triangles
 type
 sans titre
 x
+
 {shortcut} et déplacer la souris
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

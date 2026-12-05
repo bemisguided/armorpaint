@@ -60,7 +60,6 @@ typedef struct ui_theme {
 	/*bool*/ int SHADOWS;
 	int          LINK_STYLE;
 	int          VIEWPORT_COL;
-	int          SELECTION_COL; // Selection mark of the asset trays, 0 = HIGHLIGHT_COL. Last: the theme json is read by position
 } ui_theme_t;
 
 typedef struct ui_options {
@@ -539,16 +538,18 @@ typedef enum ui_node_item {
 // the inputs, so the rows are contiguous when the buttons end the button list and the inputs start the input list. One header, in front
 // of the first button; it shows when one of the buttons is shown by the rules.
 typedef struct ui_node_section {
-	const char     *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
-	ui_node_item_t  kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
-	int             first;             // Index of the first member
-	int             count;             // Number of members
-	bool            closed_by_default; // State while the flag bit is clear
-	int             inputs_first;      // Mixed section (kind BUTTON only): index of its first input
-	int             inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
-	bool            after_inputs;      // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button list of the node but come last in the table)
-	int             trailing_first;    // INPUT section only: the buttons trailing_first .. trailing_first + trailing_count - 1 are members of this section too, drawn below ALL the inputs of the node (without a header of their own), hidden while the section is closed
-	int             trailing_count;    // Number of trailing buttons, 0 for none
+	const char    *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
+	ui_node_item_t kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
+	int            first;             // Index of the first member
+	int            count;             // Number of members
+	bool           closed_by_default; // State while the flag bit is clear
+	int            inputs_first;      // Mixed section (kind BUTTON only): index of its first input
+	int            inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
+	bool after_inputs;  // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button
+	                    // list of the node but come last in the table)
+	int trailing_first; // INPUT section only: the buttons trailing_first .. trailing_first + trailing_count - 1 are members of this section too, drawn below
+	                    // ALL the inputs of the node (without a header of their own), hidden while the section is closed
+	int trailing_count; // Number of trailing buttons, 0 for none
 } ui_node_section_t;
 
 typedef struct ui_node {
@@ -636,7 +637,7 @@ typedef enum {
 	UI_FRAME_HIT_EDGE
 } ui_frame_hit_t;
 
-typedef float (*ui_frame_node_h_t)(ui_node_canvas_t *, ui_node_t *);
+typedef float (*ui_frame_node_metric_t)(ui_node_canvas_t *, ui_node_t *);
 
 extern const uint32_t ui_frame_palette[UI_FRAME_PALETTE_COUNT];
 bool                  ui_node_is_frame(ui_node_t *n);
@@ -649,7 +650,7 @@ void                  ui_frame_join(ui_node_canvas_t *c, ui_node_t *frame, const
 int                   ui_frame_free_nodes(ui_node_canvas_t *c, const int *ids, int count, int *out);
 int                   ui_frame_drag_set(ui_node_canvas_t *c, const int *selected, int count, int *out, int max);
 ui_node_t            *ui_frame_drop_target(ui_node_canvas_t *c, float x, float y, const int *drag_ids, int count);
-void                  ui_frame_fit(ui_node_canvas_t *c, ui_frame_node_h_t node_h, ui_frame_node_h_t node_top);
+void                  ui_frame_fit(ui_node_canvas_t *c, ui_frame_node_metric_t node_h, ui_frame_node_metric_t node_top, ui_frame_node_metric_t node_w);
 ui_frame_hit_t        ui_frame_hit(float x, float y, float w, float h, float px, float py, float header_h, float edge);
 float                 ui_frame_label_size(float base, float zoom, float frame_w, float frame_h, float text_w);
 void                  ui_frame_label_plate(float scale, float size, int *px, float *text_y, float *plate_y, float *plate_h);
@@ -755,6 +756,6 @@ typedef struct ui_stops_layout {
 	float hit_h;
 } ui_stops_layout_t;
 
-int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
-int ui_stops_pin_extent(float marker_h);
+int  ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
+int  ui_stops_pin_extent(float marker_h);
 void ui_stops_pin_rings(float marker_h, int *outline, int *frame); // Fork only: Levels lays out its histogram frame with it

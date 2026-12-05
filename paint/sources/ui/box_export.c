@@ -124,7 +124,7 @@ void box_export_tab_export_textures(char *title, bool bake_material) {
 		g_ui->enabled = true;
 
 		ui_row2();
-		g_ui->enabled                       = !bake_material;
+		g_ui->enabled = !bake_material;
 		// Tile modes need a project with tiles other than a lone 1001
 		bool            tiles               = util_udim_active();
 		string_array_t *layers_export_combo = any_array_create_from_raw_tmp(

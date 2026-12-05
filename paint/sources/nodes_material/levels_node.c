@@ -39,15 +39,15 @@
 
 // Input socket indices
 enum {
-	LEVELS_INPUT_IMAGE     = 0,
-	LEVELS_INPUT_IN_LOW    = 1,
-	LEVELS_INPUT_IN_HIGH   = 2,
-	LEVELS_INPUT_IN_MID    = 3,
-	LEVELS_INPUT_OUT_LOW   = 4,
-	LEVELS_INPUT_OUT_HIGH  = 5,
-	LEVELS_INPUT_POSITION  = 6,
-	LEVELS_INPUT_WIDTH     = 7,
-	LEVELS_INPUT_CONTRAST  = 8,
+	LEVELS_INPUT_IMAGE    = 0,
+	LEVELS_INPUT_IN_LOW   = 1,
+	LEVELS_INPUT_IN_HIGH  = 2,
+	LEVELS_INPUT_IN_MID   = 3,
+	LEVELS_INPUT_OUT_LOW  = 4,
+	LEVELS_INPUT_OUT_HIGH = 5,
+	LEVELS_INPUT_POSITION = 6,
+	LEVELS_INPUT_WIDTH    = 7,
+	LEVELS_INPUT_CONTRAST = 8,
 };
 
 // Node button indices (settings)
@@ -73,11 +73,12 @@ enum {
 #define LEVELS_GAMMA_MAX        10.0
 #define LEVELS_HANDLE_GAP       0.001 // Closest In Low, In Mid and In High handles
 #define LEVELS_HISTOGRAM_BINS   256
-#define LEVELS_FINE_BINS        1024 // Resolution of the percentiles
+#define LEVELS_FINE_BINS        1024  // Resolution of the percentiles
 #define LEVELS_AUTO_CLIP        0.001 // Auto Levels clips this fraction of the samples on each side
 #define LEVELS_CAPTURE_SIZE     256   // Width and height of the side capture of the Image input (65536 pixels)
 
-// Histogram of the captured Image kept by the shared pass. Indices of the floats (test natives read them): bins 0..255, min 256, max 257, mean 258, low 259, high 260
+// Histogram of the captured Image kept by the shared pass. Indices of the floats (test natives read them): bins 0..255, min 256, max 257, mean 258, low 259,
+// high 260
 typedef struct levels_summary {
 	f32 bins[LEVELS_HISTOGRAM_BINS]; // Fraction of the samples per bin of the value 0..1, sums to 1
 	f32 min;
@@ -135,8 +136,8 @@ static f32 levels_node_limit(f32 pos, f32 lo, f32 hi) {
 static void levels_node_histogram(const f32 *samples, size_t n, levels_summary_t *out) {
 	u32 fine[LEVELS_FINE_BINS];
 	memset(fine, 0, sizeof(fine));
-	f32    min = 1.0f, max = 0.0f;
-	f64    sum = 0.0;
+	f32 min = 1.0f, max = 0.0f;
+	f64 sum = 0.0;
 	for (size_t i = 0; i < n; ++i) {
 		f32 v = levels_node_clamp01(samples[i]);
 		i32 b = (i32)(v * (f32)LEVELS_FINE_BINS);
@@ -153,15 +154,15 @@ static void levels_node_histogram(const f32 *samples, size_t n, levels_summary_t
 	for (i32 b = 0; b < LEVELS_FINE_BINS; ++b) {
 		out->bins[b / per_bin] += (f32)((f64)fine[b] / (f64)n);
 	}
-	out->min  = min;
-	out->max  = max;
-	out->mean = (f32)(sum / (f64)n);
-	f64 low_target  = LEVELS_AUTO_CLIP * (f64)n;
-	f64 high_target = (1.0 - LEVELS_AUTO_CLIP) * (f64)n;
-	f64 cum         = 0.0;
-	bool low_done   = false;
-	out->low        = min;
-	out->high       = max;
+	out->min         = min;
+	out->max         = max;
+	out->mean        = (f32)(sum / (f64)n);
+	f64  low_target  = LEVELS_AUTO_CLIP * (f64)n;
+	f64  high_target = (1.0 - LEVELS_AUTO_CLIP) * (f64)n;
+	f64  cum         = 0.0;
+	bool low_done    = false;
+	out->low         = min;
+	out->high        = max;
 	for (i32 b = 0; b < LEVELS_FINE_BINS; ++b) {
 		f64 next = cum + (f64)fine[b];
 		if (!low_done && next >= low_target && fine[b] > 0) {
@@ -177,8 +178,8 @@ static void levels_node_histogram(const f32 *samples, size_t n, levels_summary_t
 	out->low  = out->low < min ? min : out->low > max ? max : out->low;
 	out->high = out->high < min ? min : out->high > max ? max : out->high;
 }
-// Auto Levels of the Levels mode: the new In Low, In High and In Mid from the summary. Returns false for a flat image (nothing is set). A linked socket is not set (its flag
-// is true); In Mid becomes the midpoint of the new range (gamma 1) only when In Low, In High and In Mid are all unlinked.
+// Auto Levels of the Levels mode: the new In Low, In High and In Mid from the summary. Returns false for a flat image (nothing is set). A linked socket is not
+// set (its flag is true); In Mid becomes the midpoint of the new range (gamma 1) only when In Low, In High and In Mid are all unlinked.
 static bool levels_node_auto_levels(const levels_summary_t *s, bool low_linked, bool high_linked, bool mid_linked, f32 *in_low, f32 *in_high, f32 *in_mid) {
 	if (!(s->high - s->low > (f32)LEVELS_HANDLE_GAP)) {
 		return false;
@@ -257,7 +258,8 @@ static i32 levels_node_mode(ui_node_t *node) {
 	return (i32)make_image_node_button(node, LEVELS_BUTTON_MODE);
 }
 
-// Which rows of the node are not shown: Levels has no Invert and no Range inputs, Range no Levels inputs and no Intermediary Clamp. A linked socket is never hidden by the caller (ui_nodes_on_item_hidden).
+// Which rows of the node are not shown: Levels has no Invert and no Range inputs, Range no Levels inputs and no Intermediary Clamp. A linked socket is never
+// hidden by the caller (ui_nodes_on_item_hidden).
 static bool levels_node_hidden(i32 mode, ui_node_item_t kind, i32 index) {
 	bool range = mode == LEVELS_MODE_RANGE;
 	if (kind == UI_NODE_ITEM_INPUT) {
@@ -304,13 +306,13 @@ static void levels_node_summarize(u8 *bytes, i32 size, void *params, void *summa
 }
 
 static image_node_type_t levels_node_image_type = {
-    .type          = "LEVELS",
-    .summary_only  = true, // No result texture: the shader below is the output
-    .size          = levels_node_capture_size,
-    .capture       = levels_node_capture,
+    .type           = "LEVELS",
+    .summary_only   = true, // No result texture: the shader below is the output
+    .size           = levels_node_capture_size,
+    .capture        = levels_node_capture,
     .capture_format = IMAGE_CAPTURE_RGBA32F,
-    .summary_size  = sizeof(levels_summary_t),
-    .summarize     = levels_node_summarize,
+    .summary_size   = sizeof(levels_summary_t),
+    .summarize      = levels_node_summarize,
 };
 
 char *levels_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
@@ -358,8 +360,9 @@ static levels_summary_t *levels_node_summary_of(ui_node_t *node) {
 	return make_image_node_summary(node);
 }
 
-// Auto Levels button: In Low and In High from the percentiles of the baked Image and In Mid to the midpoint of the new range (never the Out values), in Range mode the Position from its mean.
-// A linked socket keeps its link and is not set; In Mid is left alone when In Low or In High is linked (no known range to centre in).
+// Auto Levels button: In Low and In High from the percentiles of the baked Image and In Mid to the midpoint of the new range (never the Out values), in Range
+// mode the Position from its mean. A linked socket keeps its link and is not set; In Mid is left alone when In Low or In High is linked (no known range to
+// centre in).
 static void levels_node_auto_button(i32 node_id) {
 	ui_node_t *node = ui_get_node(ui_nodes_get_canvas(true)->nodes, node_id);
 	if (node == NULL) {
@@ -451,14 +454,14 @@ static bool levels_strip_is_locked(void *data, i32 i) {
 // has no value here to bump into, the next one that is not linked (or the end of the axis) limits instead; an In Mid outside the range
 // (set by Auto Levels or a slider) does not limit the ends.
 static void levels_strip_set_input_handle(levels_strip_t *st, i32 i, f32 pos) {
-	ui_node_t *n         = st->node;
-	f32        low       = levels_strip_get_pos(st, 0);
-	f32        high      = levels_strip_get_pos(st, 2);
-	f32        mid       = levels_strip_value(st, LEVELS_INPUT_IN_MID, 0.5f);
-	f32        gap       = (f32)LEVELS_HANDLE_GAP;
-	bool       lo_free   = !levels_strip_is_locked(st, 0);
-	bool       mid_free  = !levels_strip_is_locked(st, 1);
-	bool       hi_free   = !levels_strip_is_locked(st, 2);
+	ui_node_t *n          = st->node;
+	f32        low        = levels_strip_get_pos(st, 0);
+	f32        high       = levels_strip_get_pos(st, 2);
+	f32        mid        = levels_strip_value(st, LEVELS_INPUT_IN_MID, 0.5f);
+	f32        gap        = (f32)LEVELS_HANDLE_GAP;
+	bool       lo_free    = !levels_strip_is_locked(st, 0);
+	bool       mid_free   = !levels_strip_is_locked(st, 1);
+	bool       hi_free    = !levels_strip_is_locked(st, 2);
 	bool       mid_inside = mid_free && mid > low && mid < high;
 	if (i == 0) {
 		f32 top = hi_free ? high - gap : 1.0f;
@@ -530,7 +533,9 @@ static i32 levels_strip_add(void *data, f32 pos) {
 #define LEVELS_STRIP_MARKER_LINES 0.5f  // Row of the output handles
 #define LEVELS_STRIP_BELOW_LINES  0.3f  // Space below the output handles (the press zone reaches into it)
 #define LEVELS_STRIP_HIT_LINES    0.6f  // Press zone of a handle row
-#define LEVELS_STRIP_HEIGHT       (LEVELS_STRIP_TOP_LINES + LEVELS_STRIP_HIST_LINES + LEVELS_STRIP_GAP_LINES + LEVELS_STRIP_BAR_LINES + LEVELS_STRIP_MARKER_LINES + LEVELS_STRIP_BELOW_LINES) // Lines of the node button
+#define LEVELS_STRIP_HEIGHT                                                                                                           \
+	(LEVELS_STRIP_TOP_LINES + LEVELS_STRIP_HIST_LINES + LEVELS_STRIP_GAP_LINES + LEVELS_STRIP_BAR_LINES + LEVELS_STRIP_MARKER_LINES + \
+	 LEVELS_STRIP_BELOW_LINES) // Lines of the node button
 
 static u32 levels_strip_mix(u32 a, u32 b, f32 t) {
 	u32 out = 0xff000000;
@@ -556,7 +561,7 @@ static void levels_strip_rect(f32 x, f32 y, f32 w, f32 h, u32 color) {
 // handle ring width (the roof tips of the input handles touch it), the bars inside. x, w: the track; y, h: the whole box including the frame.
 static void levels_strip_histogram(f32 x, f32 y, f32 w, f32 h, f32 frame, levels_summary_t *summary, u32 text_col, u32 bg_col) {
 	u32 panel = levels_strip_mix(bg_col, 0xff000000, (bg_col & 0xff) > 0x90 ? 0.2f : 0.45f); // A light theme needs less black
-	u32 line  = levels_strip_mix(text_col, bg_col, 0.55f); // The frame grey of the handles
+	u32 line  = levels_strip_mix(text_col, bg_col, 0.55f);                                   // The frame grey of the handles
 	u32 bars  = levels_strip_mix(panel, text_col, 0.55f);
 	levels_strip_rect(x, y, w, h, line);
 	levels_strip_rect(x + frame, y + frame, w - 2 * frame, h - 2 * frame, panel);
@@ -598,14 +603,14 @@ static void levels_node_strip_button(i32 node_id) {
 	if (node == NULL) {
 		return;
 	}
-	ui_nodes_editor_state_t *state = ui_nodes_editor_state(node);
-	levels_strip_t           strip = {.node = node, .canvas = canvas, .range = levels_node_mode(node) == LEVELS_MODE_RANGE};
-	f32 L        = UI_LINE_H();
-	f32 marker_h = L * LEVELS_STRIP_MARKER_LINES;
-	f32 hit_h    = L * LEVELS_STRIP_HIT_LINES;
-	f32 extent   = (f32)ui_stops_pin_extent(marker_h); // Histogram, bar and track are inset so the handles at 0 and 1 stay in the node
-	f32 track_w  = g_ui->_w - 2 * extent;
-	i32 outline, ring;
+	ui_nodes_editor_state_t *state    = ui_nodes_editor_state(node);
+	levels_strip_t           strip    = {.node = node, .canvas = canvas, .range = levels_node_mode(node) == LEVELS_MODE_RANGE};
+	f32                      L        = UI_LINE_H();
+	f32                      marker_h = L * LEVELS_STRIP_MARKER_LINES;
+	f32                      hit_h    = L * LEVELS_STRIP_HIT_LINES;
+	f32                      extent   = (f32)ui_stops_pin_extent(marker_h); // Histogram, bar and track are inset so the handles at 0 and 1 stay in the node
+	f32                      track_w  = g_ui->_w - 2 * extent;
+	i32                      outline, ring;
 	ui_stops_pin_rings(marker_h, &outline, &ring);
 	f32 frame    = (f32)outline;
 	f32 hist_h   = floorf(L * LEVELS_STRIP_HIST_LINES);
@@ -627,12 +632,12 @@ static void levels_node_strip_button(i32 node_id) {
 
 	i32 hit = 0;
 	if (strip.range) { // One row below the bar: window low edge, position, window high edge
-		ui_stops_ops_t ops = {.count     = levels_strip_count,
-		                      .get_pos   = levels_strip_get_pos,
-		                      .set_pos   = levels_strip_set_pos,
-		                      .fill      = levels_strip_fill_cb,
-		                      .add       = levels_strip_add,
-		                      .is_locked = levels_strip_is_locked};
+		ui_stops_ops_t    ops    = {.count     = levels_strip_count,
+		                            .get_pos   = levels_strip_get_pos,
+		                            .set_pos   = levels_strip_set_pos,
+		                            .fill      = levels_strip_fill_cb,
+		                            .add       = levels_strip_add,
+		                            .is_locked = levels_strip_is_locked};
 		ui_stops_layout_t layout = {.x = g_ui->_x + extent, .y = g_ui->_y + bar_y, .w = track_w, .bar_h = bar_h, .marker_h = marker_h, .hit_h = hit_h};
 		hit |= ui_stops_update(&state->stops, &ops, &strip, &layout);
 	}
@@ -678,7 +683,13 @@ static void levels_node_sections(ui_node_t *def) {
 	                                              .inputs_first      = 0,
 	                                              .inputs_count      = 1};
 	// Parameters also holds Intermediary Clamp as a trailing member: drawn below the sliders (hidden with them while the section is closed)
-	list[1]                 = (ui_node_section_t){.title = _tr("Parameters"), .kind = UI_NODE_ITEM_INPUT, .first = 1, .count = def->inputs->length - 1, .closed_by_default = false, .trailing_first = LEVELS_BUTTON_CLAMP, .trailing_count = 1};
+	list[1] = (ui_node_section_t){.title             = _tr("Parameters"),
+	                              .kind              = UI_NODE_ITEM_INPUT,
+	                              .first             = 1,
+	                              .count             = def->inputs->length - 1,
+	                              .closed_by_default = false,
+	                              .trailing_first    = LEVELS_BUTTON_CLAMP,
+	                              .trailing_count    = 1};
 	any_map_set(ui_nodes_sections, def->type, list);
 }
 
@@ -686,9 +697,8 @@ void levels_node_init() {
 	u32 color_socket = 0xffc7c729; // The usual yellow of an RGBA socket
 	u32 value_color  = 0xffa1a1a1;
 
-	ui_node_t *levels_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *levels_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Levels"),
 	                .type   = "LEVELS",
 	                .x      = 0,
@@ -716,24 +726,24 @@ void levels_node_init() {
 	                    (void *[]){
 	                        make_image_node_setting(_tr("Mode"), "ENUM", LEVELS_MODE_LEVELS, "Levels\nRange"),
 	                        make_image_node_setting(_tr("Invert"), "BOOL", 0, NULL),
-	                        ALLOC_INIT(ui_node_button_t, {.name          = "levels_auto_button",
-	                                                      .type          = "CUSTOM",
-	                                                      .output        = -1,
-	                                                      .default_value = f32_array_create_x(0),
-	                                                      .data          = NULL,
-	                                                      .min           = 0.0,
-	                                                      .max           = 1.0,
-	                                                      .precision     = 100,
-	                                                      .height        = 1}),
-	                        ALLOC_INIT(ui_node_button_t, {.name          = "levels_strip_button",
-	                                                      .type          = "CUSTOM",
-	                                                      .output        = -1,
-	                                                      .default_value = f32_array_create_x(0),
-	                                                      .data          = NULL,
-	                                                      .min           = 0.0,
-	                                                      .max           = 1.0,
-	                                                      .precision     = 100,
-	                                                      .height        = LEVELS_STRIP_HEIGHT}),
+	                        ui_node_button_create((ui_node_button_t){.name          = "levels_auto_button",
+	                                                                 .type          = "CUSTOM",
+	                                                                 .output        = -1,
+	                                                                 .default_value = f32_array_create_x(0),
+	                                                                 .data          = NULL,
+	                                                                 .min           = 0.0,
+	                                                                 .max           = 1.0,
+	                                                                 .precision     = 100,
+	                                                                 .height        = 1}),
+	                        ui_node_button_create((ui_node_button_t){.name          = "levels_strip_button",
+	                                                                 .type          = "CUSTOM",
+	                                                                 .output        = -1,
+	                                                                 .default_value = f32_array_create_x(0),
+	                                                                 .data          = NULL,
+	                                                                 .min           = 0.0,
+	                                                                 .max           = 1.0,
+	                                                                 .precision     = 100,
+	                                                                 .height        = LEVELS_STRIP_HEIGHT}),
 	                        make_image_node_setting(_tr("Intermediary Clamp"), "BOOL", 1, NULL),
 	                    },
 	                    5),

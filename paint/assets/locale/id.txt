@@ -23,18 +23,22 @@ Tambah Animasi
 
 Tambah Contoh Warna
 
-
 Tambah contoh warna baru
+Tambah warna yang dipilih ke contoh warna
+
+
 Semua
 Semua pemrosesan dilakukan secara lokal di perangkat
 Izinkan Kamera Terbalik
 Alfa
 Buang Alfa
+
 Jumlah
 Sudut
 Tolak Sudut
 Animasi
 Anisotropi
+
 Tambahkan
 Terapkan
 Terapkan Perpindahan
@@ -53,14 +57,15 @@ Array
 Aset
 Atribut
 Otomatis
-Rata-rata
 
+Rata-rata
 Sumbu
 B
 Belakang
 Bake
 Bake Material...
 Bake Tekstur
+
 Bake ke Tekstur
 
 
@@ -114,15 +119,16 @@ Tangkap Keluaran
 Tangkap Cuplikan Layar
 
 Tangkap Video
+
 Langit-langit
 Ukuran sel dalam piksel
+
 Tengah
+
 
 Kanal
 
-
 Periksa Pembaruan...
-
 Tekstur Kotak-kotak
 
 Batasi
@@ -155,8 +161,8 @@ Gabungkan
 Gabung Warna
 Gabung XYZ
 Kompas
-Konfirmasi
 
+Konfirmasi
 
 Konsol
 Model Konsol
@@ -176,8 +182,8 @@ Lipatan
 Buat Lapisan Warna
 Buat Material
 Hasil Kali Silang
-Buang Muka Belakang
 
+Buang Muka Belakang
 Kursor
 Kelengkungan
 Tekstur Kelengkungan
@@ -203,7 +209,6 @@ Hapus Grup Node
 Hapus Contoh Warna
 Hapus yang Tidak Terpakai
 
-
 Delta
 Kedalaman
 Tolak Kedalaman
@@ -213,6 +218,8 @@ Tujuan
 Detail
 Kekasaran Detail
 Skala Detail
+
+
 Diagonal
 Perbedaan
 Perluas Radius
@@ -251,6 +258,7 @@ Duplikat Contoh Warna
 
 
 Sunting
+
 Sunting Gambar
 Sunting Node
 Sunting Skrip
@@ -262,6 +270,7 @@ Sunting di Tab Skrip
 Sunting di Editor Teks
 Emisi
 Kosong
+
 Bingkai Akhir
 Lingkungan
 Sudut Lingkungan
@@ -439,6 +448,7 @@ Opasitas Lapisan
 Skala UV Lapisan
 Jenis UV Lapisan
 Visibilitas Lapisan
+
 Lapisan
 
 Radius Malas
@@ -497,6 +507,7 @@ Cermin
 Campur
 Campur Warna
 Campur Peta Normal
+
 Seluler
 Mode
 Model
@@ -588,12 +599,6 @@ Hampar
 
 
 
-
-
-
-
-
-
 PBR
 Kemas Aset
 Kemas ke Proyek
@@ -620,6 +625,8 @@ Pena
 Pensil
 Per Objek
 
+Per Tile UDIM
+
 Perspektif
 Fase
 Ofset Fase
@@ -630,6 +637,8 @@ Sematkan ke Header
 Cubit
 Ping-Pong
 Poros
+
+
 Ukuran Piksel
 
 Dataran
@@ -641,6 +650,8 @@ Plugin
 Titik
 Ketajaman
 Posisi
+
+
 Pasca Proses
 Pangkat
 Preferensi
@@ -660,6 +671,7 @@ Prompt
 Kualitas
 Kuantisasi
 R
+
 Kurva RGB
 RGB ke Hitam Putih
 RGBA
@@ -682,6 +694,7 @@ Impor Ulang Mesh
 Impor Ulang Tekstur
 Offset Relatif
 Hapus
+
 
 Ganti Nama Lapisan
 Renderer
@@ -714,6 +727,7 @@ Berjalan...
 
 
 
+
 SSAO
 Sampel
 Saturasi
@@ -729,9 +743,9 @@ Menyimpan proyek
 Gigi Gergaji
 Skala
 Skala X
-
 Layar
 Skrip
+
 Node Skrip
 Skrip dibuka
 Skrip
@@ -780,6 +794,7 @@ Sedang masuk...
 Sinus
 Ukuran
 Slot
+
 Haluskan
 
 
@@ -800,7 +815,6 @@ Pisahkan
 Pisah Berdasarkan
 Tampilan Terpisah
 Pisah mesh menjadi objek
-
 Akar Kuadrat
 Pipihkan
 Tahap
@@ -820,6 +834,8 @@ Super Sampel
 Contoh Warna
 Contoh Warna...
 Simetri
+
+
 Tangen
 Target
 Templat
@@ -852,9 +868,9 @@ Jumlah Petak Y
 
 Tilesheet
 Animasi Tilesheet
-
 Waktu
 Garis Waktu
+
 Ke Derajat
 Ke Lapisan Isi
 Ke Masker Isi
@@ -893,6 +909,7 @@ Peta UV
 Tidak dapat memeriksa pembaruan.\nSilakan kunjungi {url}.
 Langkah Batal
 Batal {step}
+
 Buka Lipatan
 Buka Lipatan Mesh
 Membuka lipatan mesh
@@ -972,25 +989,8 @@ segitiga
 jenis
 tanpa judul
 x
+
 {shortcut} dan gerakkan mouse
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

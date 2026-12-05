@@ -1143,8 +1143,8 @@ typedef struct material_data2_t_array {
 
 typedef struct meta_t_array {
 	meta_t **buffer;
-	int      length;
-	int      capacity;
+	size_t   length;
+	size_t   capacity;
 } meta_t_array_t;
 
 typedef struct ui_node_t_array {
@@ -1258,15 +1258,12 @@ typedef struct image_node_type {
 	// make_image_node_ping_pong_t for passes that read the one before) and returns the render target of the result (result_format, size x size):
 	// a new target or one of the captures. The shared pass deletes the other captures. NULL = failed (Console error, not retried for this
 	// signature). The node is the node of the capture: read its settings from params, not from the node. NULL: the result is capture 0 itself.
-	// A type with second_result hands over the target of its second result (RGBA64 or any format, size x size) with make_image_node_gpu_set_second before returning.
+	// A type with second_result hands over the target of its second result (RGBA64 or any format, size x size) with make_image_node_gpu_set_second before
+	// returning.
 	gpu_texture_t *(*gpu_bake)(ui_node_t *node, i32 size, void *params, gpu_texture_t **captures, i32 count);
 	// false: the result is read at the nearest texel (ids, labels, anything that must not blend). true: cubic on the mesh
 	// (bilinear in a capture), for smooth results (blurs, edges) that would show texel steps and slope jumps when magnified.
 	bool smooth_sample;
-	// true: the node has a second result texture (RGBA64, same size, key "<preview id>_2", sampled with
-	// make_image_node_sample_second), for outputs that do not fit the four channels of the first. process then gets
-	// 2 * size * size * 4 floats: the first result, then the second one.
-	bool second_result;
 	// Optional: a small summary of the captured input that the node keeps with its baked result (a histogram for the
 	// Levels strip). summarize runs on the captured pixels (same format as process gets) right before process and fills
 	// summary_size bytes (zeroed on the first bake); make_image_node_summary returns it while the node is baked.
@@ -1275,6 +1272,10 @@ typedef struct image_node_type {
 	// true: the node has no result texture, its shader output comes from its own node function (a pass-through node such as Levels).
 	// The shared pass only captures the input (size, capture) and keeps the summary: process and result_format are not used, params may be NULL.
 	bool summary_only;
+	// true: the node has a second result texture (RGBA64, same size, key "<preview id>_2", sampled with
+	// make_image_node_sample_second), for outputs that do not fit the four channels of the first. process then gets
+	// 2 * size * size * 4 floats: the first result, then the second one.
+	bool second_result;
 	// Turns the captured pixels (the captures one after the other, see capture_format) into size * size * 4 floats (RGBA).
 	// Returns -1 when memory runs out, else 0 or a count of the type's own (Flood Fill: islands).
 	i32 (*process)(u8 *pixels, i32 size, void *params, f32 *result);
@@ -1305,7 +1306,6 @@ typedef struct make_image_node_ping_pong {
 	gpu_texture_t *targets[2];
 	i32            src; // Index of the target the next pass reads, the other one is written
 } make_image_node_ping_pong_t;
-
 typedef struct util_skin_header {
 	u32 magic;
 	u32 version;

@@ -173,7 +173,7 @@ static gpu_pipeline_t *texture_slot_get_pipe() {
 		gpu_pipeline_t *p          = gpu_create_pipeline();
 		p->vertex_shader           = sys_get_shader("layer_copy.vert");
 		p->fragment_shader         = sys_get_shader("layer_copy.frag");
-		gpu_vertex_structure_t *vs = ALLOC_INIT(gpu_vertex_structure_t, {0});
+		gpu_vertex_structure_t *vs = calloc(1, sizeof(gpu_vertex_structure_t));
 		gpu_vertex_structure_add(vs, "pos", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "tex", GPU_VERTEX_DATA_F32_2X);
 		gpu_vertex_structure_add(vs, "col", GPU_VERTEX_DATA_F32_4X);

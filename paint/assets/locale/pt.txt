@@ -23,18 +23,22 @@ Adicionar Animação
 
 Adicionar Amostra
 
-
 Adicionar nova amostra
+Adicionar cor selecionada às amostras
+
+
 Tudo
 Todo o processamento é feito localmente no dispositivo
 Permitir Câmera Invertida
 Alfa
 Descartar Alfa
+
 Quantidade
 Ângulo
 Rejeição de Ângulo
 Animação
 Anisotropia
+
 Anexar
 Aplicar
 Aplicar Deslocamento
@@ -53,14 +57,15 @@ Matriz
 Ativo
 Atributo
 Automático
-Média
 
+Média
 Eixo
 B
 Costas
 Cozinhar
 Cozinhar Material
 Cozinhar Textura
+
 Cozinhar para Texturas
 
 
@@ -114,15 +119,16 @@ Capturar Saída
 Capturar Tela
 
 Capturar Vídeo
+
 Teto
 Tamanho da célula em pixels
+
 Centro
+
 
 Canais
 
-
 Checar Atualizações...
-
 Textura Quadriculada
 
 Limitar
@@ -155,8 +161,8 @@ Combinar
 Combinar Cor
 Combinar XYZ
 Bússola
-Confirmar
 
+Confirmar
 
 Console
 Modelo do Console
@@ -176,8 +182,8 @@ Vinco
 Criar Camada de Cor
 Criar Material
 Produto Vetorial
-Descartar Faces de Trás
 
+Descartar Faces de Trás
 Cursor
 Curvatura
 Textura de Curvatura
@@ -203,7 +209,6 @@ Apagar Grupo de Nós
 Apagar Amostra
 Apagar Não Usadas
 
-
 Delta
 Profundidade
 Rejeição de Profundidade
@@ -213,6 +218,8 @@ Destino
 Detalhe
 Rugosidade do Detalhe
 Escala do Detalhe
+
+
 Diagonal
 Diferença
 Dilatar Raio
@@ -251,6 +258,7 @@ Duplicar Amostra
 
 
 Editar
+
 Editar Imagem
 Editar Nós
 Editar Script
@@ -262,6 +270,7 @@ Editar na Aba de Script
 Editar em Editor de Texto
 Emissão
 Vazio
+
 Quadro Final
 Ambiente
 Ângulo do Ambiente
@@ -439,6 +448,7 @@ Opacidade da Camada
 Escala UV da Camada
 Tipo de UV da Camada
 Visibilidade da Camada
+
 Camadas
 
 Raio Preguiçoso
@@ -497,6 +507,7 @@ Espelhar
 Misturar
 Misturar Cor
 Misturar Mapa de Normais
+
 Móvel
 Modo
 Modelo
@@ -588,12 +599,6 @@ Sobrepor
 
 
 
-
-
-
-
-
-
 PBR
 Empacotar Ativos
 Empacotar no Projeto
@@ -620,6 +625,8 @@ Caneta
 Lápis
 Por Objeto
 
+Por Telha UDIM
+
 Perspectiva
 Fase
 Deslocamento de Fase
@@ -630,6 +637,8 @@ Fixar no Cabeçalho
 Beliscar
 Ping-Pong
 Pivô
+
+
 Tamanho do Pixel
 
 Platô
@@ -641,6 +650,8 @@ Extensões
 Ponto
 Pontualidade
 Posição
+
+
 Pós-processamento
 Potência
 Preferências
@@ -660,6 +671,7 @@ Prompt
 Qualidade
 Quantizar
 R
+
 Curvas RGB
 RGB para P&B
 RGBA
@@ -682,6 +694,7 @@ Reimportar Malha
 Reimportar Texturas
 Deslocamento Relativo
 Remover
+
 
 Renomear Camada
 Renderizador
@@ -714,6 +727,7 @@ Executando...
 
 
 
+
 SSAO
 Amostras
 Saturação
@@ -729,9 +743,9 @@ Salvando projeto
 Serra
 Escala
 Escala X
-
 Tela
 Script
+
 Nós de Script
 Script aberto
 Scripts
@@ -780,6 +794,7 @@ Entrando...
 Seno
 Tamanho
 Slot
+
 Suavizar
 
 
@@ -800,7 +815,6 @@ Dividir
 Separar Por
 Dividir Visualização
 Dividir malha em objetos
-
 Raiz Quadrada
 Achatamento
 Etapa
@@ -820,6 +834,8 @@ Super Amostragem
 Amostras
 Amostras...
 Simetria
+
+
 Tangente
 Destino
 Modelo
@@ -852,9 +868,9 @@ Blocos Y
 
 Folha de Blocos
 Animação de Folha de Blocos
-
 Tempo
 Linha do Tempo
+
 Para Graus
 Para Camada de Preenchimento
 Para Máscara de Preenchimento
@@ -893,6 +909,7 @@ Mapa UV
 Não foi possível verificar atualizações.\nPor favor visite {url}.
 Passos de Desfazer
 Desfazer {step}
+
 Desenrolar
 Desenrolar Malha
 Desenrolando malha
@@ -972,25 +989,8 @@ triângulos
 tipo
 sem título
 x
+
 {shortcut} e mover mouse
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

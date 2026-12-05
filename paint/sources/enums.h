@@ -632,7 +632,6 @@ typedef enum {
 // Asset bake keys, all i32: bake type (bake_type_persistent_t), encoding (asset_encoding_t), object (mesh paint_id), tile (udim id, absent = any).
 // Layer coverage (util_layer_coverage.c): all objects (bool, absent = true), objects (i32 array of paint ids, absent = empty),
 // all tiles (bool, absent = true), tiles (i32 array of udim tile ids, absent = empty).
-// Asset bake keys, all i32: bake type (bake_type_persistent_t), encoding (asset_encoding_t), object (mesh paint_id), tile (udim id, absent = any).
 typedef enum {
 	META_BAKE_TYPE   = 0,
 	META_ENCODING    = 1,
@@ -672,11 +671,12 @@ typedef enum {
 } bake_type_persistent_t;
 
 // Image node colors (rule in specs/image-nodes/IMAGE_NODES.md, section Colour).
-// Header of a node that bakes a texture for its output (own Size and Baked state row), and socket of a tileable image: the result of a bake, a channel of a bake (Mask, Area, ID, Distance, Height) or an image space input of a baked node
+// Header of a node that bakes a texture for its output (own Size and Baked state row), and socket of a tileable image: the result of a bake, a channel of a
+// bake (Mask, Area, ID, Distance, Height) or an image space input of a baked node
 #define NODES_MATERIAL_IMAGE_COLOR 0xffc78a29
 // Header of every other image node (a shader value computed on the mesh from its inputs, whatever it captures to do so)
 #define NODES_MATERIAL_PASS_THROUGH_COLOR 0xff62676d
 // Standard sockets by data type: colors/RGBA, values, vectors and directions (Position, Normal stay vector colored even when baked)
-#define NODES_MATERIAL_RGBA_COLOR 0xffc7c729
-#define NODES_MATERIAL_VALUE_COLOR 0xffa1a1a1
+#define NODES_MATERIAL_RGBA_COLOR   0xffc7c729
+#define NODES_MATERIAL_VALUE_COLOR  0xffa1a1a1
 #define NODES_MATERIAL_VECTOR_COLOR 0xff6363c7

@@ -354,7 +354,6 @@ static void util_mesh_merge_worker(void *param) {
 				}
 			}
 			memcpy(job->va1 + (voff + lo) * 2, nor + lo * 2, (hi - lo) * 2 * sizeof(i16));
-			// Tex, already in atlas space
 			memcpy(job->va2 + (voff + lo) * 2, tex + lo * 2, (hi - lo) * 2 * sizeof(i16));
 			if (job->vatex1 != NULL) {
 				memcpy(job->vatex1 + (voff + lo) * 2, vas->buffer[job->tex1i]->values->buffer + lo * 2, (hi - lo) * 2 * sizeof(i16));
@@ -590,7 +589,7 @@ mesh_object_t_array_t *util_mesh_get_merged_objects() {
 }
 
 bool util_mesh_merged_partial() {
-	if (util_mesh_merged_objects == NULL) {
+	if (!g_context->merged_object_is_subset || util_mesh_merged_objects == NULL) {
 		return false;
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {

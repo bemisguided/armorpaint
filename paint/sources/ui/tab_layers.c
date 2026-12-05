@@ -486,8 +486,8 @@ static void tab_layers_tiles_items_draw(slot_layer_t *l) {
 	bool changed = tab_layers_coverage_all_check(l, true);
 	ui_menu_separator();
 	for (i32 i = 0; i < util_udim_count(); ++i) {
-		i32  tile     = util_udim_tile(i);
-		bool excluded = !layer_ancestors_cover_tile(l, tile);
+		i32   tile     = util_udim_tile(i);
+		bool  excluded = !layer_ancestors_cover_tile(l, tile);
 		char *text     = string_tmp("%d", tile);
 		if (!tab_meshes_tile_used(tile)) {
 			any_map_t *vars = any_map_create();
@@ -1032,14 +1032,8 @@ void tab_layers_draw_layer_context_menu_draw() {
 
 	if (!slot_layer_is_group(l)) {
 		ui_menu_align();
-		string_array_t *aruv = any_array_create_from_raw(
-		    (void *[]){
-		        "uv0",
-		    },
-		    1);
-		if (mesh_data_get_vertex_array(g_context->paint_object->data, "tex1") != NULL) {
-			any_array_push(aruv, "uv1");
-		}
+		bool            has_uv1 = mesh_data_get_vertex_array(g_context->paint_object->data, "tex1") != NULL;
+		string_array_t *aruv    = any_array_create_from_raw_tmp((void *[]){"uv0", "uv1"}, has_uv1 ? 2 : 1);
 		ui_combo(&l->uv_map, aruv, tr("UV Map"), true, UI_ALIGN_LEFT, true);
 		if (ui_item_changed()) {
 			make_material_parse_paint_material(true);
