@@ -116,6 +116,8 @@ Ceil
 Cell size in pixels
 Cells
 Center
+Center X
+Center Y
 Channels
 Chebyshev
 Check for Updates...
@@ -151,6 +153,7 @@ Combine
 Combine Color
 Combine XYZ
 Compass
+Cone
 Confirm
 Connectivity
 Console
@@ -344,6 +347,7 @@ Geometry
 Geometry to Origin
 Get Started
 Grab
+Gradient Generator
 Gradient Texture
 Gravity X
 Gravity Y
@@ -359,6 +363,7 @@ Height
 Height Blend
 Height to Normal
 Help
+Hemisphere
 Hide 3D View
 High Poly
 History
@@ -763,6 +768,7 @@ Snap
 Snippets
 Socket
 Soft Light
+Softness
 Sort
 Sound
 Sound imported:

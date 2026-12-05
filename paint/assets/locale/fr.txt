@@ -116,6 +116,8 @@ Plafond
 Taille de cellule en pixels
 
 Centre
+
+
 Canaux
 
 Vérifier les mises à jour...
@@ -151,6 +153,7 @@ Combiner
 Recomposer couleur
 Recomposer XYZ
 Gizmos XYZ
+
 Confirmer
 
 Console
@@ -344,6 +347,7 @@ Géométrie
 Géométrie vers origine
 Commencer
 Saisir
+
 Texture de dégradé
 Gravité X
 Gravité Y
@@ -359,6 +363,7 @@ Hauteur
 Mélange hauteur
 
 Aide
+
 Masquer la vue 3D
 High Poly
 Historique
@@ -763,6 +768,7 @@ Accrocher
 Extraits
 Connecteur
 Lumière douce
+
 Trier
 Son
 Son importé :

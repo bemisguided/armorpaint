@@ -116,6 +116,8 @@ Zaokrouhlit nahoru
 Velikost buňky v pixelech
 
 Střed
+
+
 Kanály
 
 Zkontrolovat aktualizace...
@@ -151,6 +153,7 @@ Kombinovat
 Kombinovat barvu
 Kombinovat XYZ
 Kompas
+
 Potvrdit
 
 Konzole
@@ -344,6 +347,7 @@ Geometrie
 Geometrie do počátku
 Začít
 Uchopit
+
 Přechodová textura
 Gravitace X
 Gravitace Y
@@ -359,6 +363,7 @@ Výška
 Míchání výšky
 
 Nápověda
+
 Skrýt 3D pohled
 Vysoký počet polygonů
 Historie
@@ -763,6 +768,7 @@ Přichytit
 Úryvky
 Zásuvka
 Měkké světlo
+
 Seřadit
 Zvuk
 Zvuk importován:

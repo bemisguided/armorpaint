@@ -64,6 +64,7 @@
 #include "nodes_material/gamma_node.c"
 #include "nodes_material/geometry_node.c"
 #include "nodes_material/edge_detect_node.c"
+#include "nodes_material/gradient_generator_node.c"
 #include "nodes_material/gradient_texture_node.c"
 #include "nodes_material/group_node.c"
 #include "nodes_material/height_to_normal_node.c"
@@ -309,6 +310,7 @@ void _kickstart() {
 	_render_path_cached_shader_contexts = any_map_create();
 	ui_nodes_custom_buttons             = any_map_create();
 	ui_nodes_hidden_rules               = any_map_create();
+	ui_nodes_settle_rules               = any_map_create();
 	ui_nodes_sections                   = any_map_create();
 
 	box_export_channels = any_array_create_from_raw(

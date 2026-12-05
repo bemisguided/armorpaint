@@ -116,6 +116,8 @@ Teto
 Tamanho da célula em pixels
 
 Centro
+
+
 Canais
 
 Checar Atualizações...
@@ -151,6 +153,7 @@ Combinar
 Combinar Cor
 Combinar XYZ
 Bússola
+
 Confirmar
 
 Console
@@ -344,6 +347,7 @@ Geometria
 Geometria para Origem
 Começar
 Agarrar
+
 Textura de Gradiente
 Gravidade X
 Gravidade Y
@@ -359,6 +363,7 @@ Altura
 Mistura de Altura
 
 Ajuda
+
 Ocultar Visualização 3D
 Alto Polígonos
 Histórico
@@ -763,6 +768,7 @@ Ajustar
 Trechos
 Soquete
 Luz Suave
+
 Ordenar
 Som
 Som importado:

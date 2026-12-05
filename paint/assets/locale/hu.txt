@@ -116,6 +116,8 @@ Plafon (Ceil)
 Cella mérete pixelben
 
 Középpont
+
+
 Csatornák
 
 Frissítések keresése...
@@ -151,6 +153,7 @@ Kombinálás
 Szín egyesítése
 XYZ egyesítése
 Iránytű
+
 Megerősítés
 
 Konzol
@@ -344,6 +347,7 @@ Geometria
 Geometria az origóba
 Kezdés
 Megfogás
+
 Színátmenet textúra
 Gravitáció X
 Gravitáció Y
@@ -359,6 +363,7 @@ Magasság
 Magasság keverése
 
 Súgó
+
 3D Nézet elrejtése
 High Poly
 Előzmények
@@ -763,6 +768,7 @@ Illesztés
 Kódrészletek
 Aljzat
 Lágy fény
+
 Rendezés
 Hang
 Hang importálva:
