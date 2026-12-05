@@ -38,7 +38,7 @@ void (*ui_nodes_on_link_drag)(int, bool)                 = NULL;
 void (*ui_nodes_on_node_remove)(ui_node_t *)             = NULL;
 void (*ui_nodes_on_node_changed)(ui_node_t *)            = NULL;
 bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int) = NULL; // Whether an input, output or button of a node is not shown
-const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *) = NULL; // The sections of a node, ends with an entry without title
+const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *)     = NULL; // The sections of a node, ends with an entry without title
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
 int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
@@ -309,14 +309,20 @@ static void ui_arrow_tri_points(float cx, float cy, float size, bool right, floa
 	float b = size * 0.5;
 	float h = size * 0.375;
 	if (right) {
-		p[0] = cx - h; p[1] = cy - b;
-		p[2] = cx + h; p[3] = cy;
-		p[4] = cx - h; p[5] = cy + b;
+		p[0] = cx - h;
+		p[1] = cy - b;
+		p[2] = cx + h;
+		p[3] = cy;
+		p[4] = cx - h;
+		p[5] = cy + b;
 	}
 	else {
-		p[0] = cx - b; p[1] = cy - h;
-		p[2] = cx + b; p[3] = cy - h;
-		p[4] = cx;     p[5] = cy + h;
+		p[0] = cx - b;
+		p[1] = cy - h;
+		p[2] = cx + b;
+		p[3] = cy - h;
+		p[4] = cx;
+		p[5] = cy + h;
 	}
 }
 
@@ -1013,8 +1019,8 @@ void ui_node_draw(ui_node_t *node, ui_node_canvas_t *canvas) {
 	if (hover && current->input_started) {
 		node->flags ^= UI_NODE_FLAG_COLLAPSED;
 	}
-	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_header_arrow_cy(ui_p(1), ny), ui_p(UI_NODE_ARROW_BASE), (node->flags & UI_NODE_FLAG_COLLAPSED) != 0,
-	                  hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
+	ui_draw_arrow_tri(ui_node_arrow_cx(ui_p(1), nx), ui_node_header_arrow_cy(ui_p(1), ny), ui_p(UI_NODE_ARROW_BASE),
+	                  (node->flags & UI_NODE_FLAG_COLLAPSED) != 0, hover ? current->ops->theme->LABEL_COL : current->ops->theme->HOVER_COL);
 
 	// Eye button
 	hover = current->input_x > wx + nx + w - ui_p(20) && current->input_x < wx + nx + w && current->input_y > wy + ny && current->input_y < wy + ny + ui_p(20);
