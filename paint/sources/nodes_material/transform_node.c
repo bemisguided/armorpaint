@@ -254,9 +254,8 @@ char *transform_node_value(ui_node_t *node, ui_node_socket_t *socket) {
 void transform_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
-	ui_node_t *transform_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
+	ui_node_t *transform_node_def = ui_node_create(
+	    (ui_node_t){.id     = 0,
 	                .name   = _tr("Transform"),
 	                .type   = "TEX_TRANSFORM",
 	                .x      = 0,
