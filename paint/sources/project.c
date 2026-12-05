@@ -251,6 +251,7 @@ void project_new(bool reset_layers) {
 	g_context->ddirty           = 4;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
+	ui_dock_redraw(TAB_AREA_STATUS);
 
 	if (reset_layers) {
 		bool res_changed = g_project->_->layers->buffer[0]->texpaint->width != config_get_texture_res_x() ||
