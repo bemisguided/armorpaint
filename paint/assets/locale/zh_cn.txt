@@ -872,3 +872,4 @@ sRGB
 x
 
 {shortcut} 并移动鼠标
+

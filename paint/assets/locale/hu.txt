@@ -872,3 +872,4 @@ Névtelen
 x
 
 {shortcut} és egér mozgatása
+
