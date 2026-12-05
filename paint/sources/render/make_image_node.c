@@ -118,9 +118,9 @@ static ui_node_canvas_t        *make_image_node_capture_group      = NULL;
 static ui_node_t_array_t       *make_image_node_capture_parents    = NULL;
 static i32                      make_image_node_capture_k          = 0;    // Capture of a type with several, see make_image_node_capture_index
 static void                    *make_image_node_capture_params_ptr = NULL; // See make_image_node_capture_params
-static i32                      make_image_node_capture_input   = 0; // Input of make_image_node_input_value
-static gpu_texture_t           *make_image_node_gpu_second_result = NULL; // Set by gpu_bake of a second_result type, see make_image_node_gpu_set_second
-static u64                      make_image_node_capture_skip_hash = 0; // Capture shader text hash that needs no render (0: always render), see make_image_node_capture_shader
+static i32                      make_image_node_capture_input      = 0;    // Input of make_image_node_input_value
+static gpu_texture_t           *make_image_node_gpu_second_result  = NULL; // Set by gpu_bake of a second_result type, see make_image_node_gpu_set_second
+static u64 make_image_node_capture_skip_hash = 0; // Capture shader text hash that needs no render (0: always render), see make_image_node_capture_shader
 
 static void make_image_node_update(void *_);
 static void make_image_node_state_row(i32 node_id);
@@ -463,8 +463,8 @@ shader_context_t *make_image_node_gpu_shader(char *body, char **inputs, i32 inpu
 
 // The same with helper functions: functions is kong source of one or more functions (float f(float a) { ... }, hash helpers, a sampler written once)
 // that the body calls; NULL for none. A function cannot take a texture, the body reads the textures.
-shader_context_t *make_image_node_gpu_shader_with_functions(char *functions, char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats,
-                                                            i32 target_count) {
+shader_context_t *make_image_node_gpu_shader_with_functions(char *functions, char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count,
+                                                            char **formats, i32 target_count) {
 	make_image_node_pass_t p = make_image_node_pass_begin(formats, target_count);
 	if (functions != NULL) {
 		node_shader_add_function(p.kong, functions);
@@ -1349,8 +1349,8 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		make_image_node_bake_reference(s, id);
 		return;
 	}
-	image_node_type_t *t      = s->type;
-	i32                size   = s->pending_size;
+	image_node_type_t *t            = s->type;
+	i32                size         = s->pending_size;
 	size_t             plane        = (size_t)size * size * 4;
 	size_t             result_bytes = plane * (t->second_result ? 2 : 1) * sizeof(f32);
 	f32               *result       = make_image_node_plane_alloc(result_bytes);
@@ -1372,7 +1372,7 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 	}
 	if (status < 0) {
 		console_error(tr("Image node bake: out of memory"));
-		make_image_node_delete_result(id); // Black result, not the previous texture
+		make_image_node_delete_result(id);                     // Black result, not the previous texture
 		make_image_node_delete_result(string_tmp("%s_2", id)); // The second result of a node that has one
 		s->has_baked        = false;
 		s->failed           = true;
