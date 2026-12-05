@@ -1719,7 +1719,8 @@ bool render_path_paint_dilate_by_mask(gpu_texture_t *t, gpu_texture_t *mask) {
 		render_path_paint_dilate_mask_index = gpu_create_render_target(mask->width, mask->height, GPU_TEXTURE_FORMAT_R32);
 	}
 	if (render_path_paint_dilate_mask_temp != NULL &&
-	    (render_path_paint_dilate_mask_temp->width != t->width || render_path_paint_dilate_mask_temp->height != t->height || render_path_paint_dilate_mask_temp->format != t->format)) {
+	    (render_path_paint_dilate_mask_temp->width != t->width || render_path_paint_dilate_mask_temp->height != t->height ||
+	     render_path_paint_dilate_mask_temp->format != t->format)) {
 		gpu_delete_texture(render_path_paint_dilate_mask_temp);
 		render_path_paint_dilate_mask_temp = NULL;
 	}

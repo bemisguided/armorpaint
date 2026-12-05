@@ -744,8 +744,8 @@ Fogazott
 Méretezés
 X méretezés
 Képernyő (Screen)
+Képernyő (Screen)
 Szkript
-
 Szkript csomópontok
 Szkript megnyitva
 Szkriptek
@@ -867,10 +867,10 @@ Mozaikok X
 Mozaikok Y
 
 Mozaiklap
+Mozaiklap
 Mozaiklap animáció
 Idő
 Időszalag
-
 Fokra
 Kitöltő réteggé
 Kitöltő maszkká
@@ -1017,6 +1017,7 @@ x
 
 
 
+Atlasz
 
 
 
