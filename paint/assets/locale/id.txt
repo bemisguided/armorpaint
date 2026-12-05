@@ -21,6 +21,7 @@ Tambah Contoh Warna
 Tambah contoh warna baru
 Tambah warna yang dipilih ke contoh warna
 
+
 Semua
 Semua pemrosesan dilakukan secara lokal di perangkat
 Izinkan Kamera Terbalik
@@ -46,6 +47,7 @@ Arkusinus
 Arktangen2
 Arkutangen
 Array
+
 Aset
 Atribut
 Otomatis
@@ -865,6 +867,7 @@ Jendela
 Wireframe
 Ruang Kerja
 Dunia
+
 Bungkus Mouse
 Bungkus mouse di sekitar batas tampilan saat mengontrol kamera
 X

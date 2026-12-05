@@ -21,6 +21,7 @@ Ajouter l'échantillon
 Ajouter nouvel échantillon
 Ajouter la couleur sélectionnée aux échantillons
 
+
 Tout
 Tout le traitement est effectué localement sur l'appareil
 Autoriser la caméra à l'envers
@@ -46,6 +47,7 @@ Arc sinus
 Arc tangente 2
 Arc tangente
 Réseau
+
 Asset
 Attributs
 Auto
@@ -865,6 +867,7 @@ Fenêtre
 Fil de fer
 Espace de travail
 Monde
+
 Boucler la souris
 Boucler la souris autour des limites de la vue pendant le contrôle caméra
 X

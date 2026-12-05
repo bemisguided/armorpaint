@@ -21,6 +21,7 @@ Dodaj próbkę
 Dodaj nową próbkę
 Dodaj wybrany kolor do próbek
 
+
 Wszystkie
 Wszystkie przetwarzanie odbywa się lokalnie na urządzeniu
 Zezwól na odwróconą kamerę
@@ -46,6 +47,7 @@ Arcus sinus
 Arcus tangens 2
 Arcus tangens
 Szyk
+
 Zasób
 Atrybut
 Automatyczny
@@ -865,6 +867,7 @@ Okno
 Siatka
 Przestrzeń robocza
 Świat
+
 Zawijaj mysz
 Zawijaj mysz wokół granic widoku podczas sterowania kamerą
 X

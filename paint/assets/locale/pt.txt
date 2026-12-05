@@ -21,6 +21,7 @@ Adicionar Amostra
 Adicionar nova amostra
 Adicionar cor selecionada às amostras
 
+
 Tudo
 Todo o processamento é feito localmente no dispositivo
 Permitir Câmera Invertida
@@ -46,6 +47,7 @@ Arcoseno
 Arctan2
 Arco tangente
 Matriz
+
 Ativo
 Atributo
 Automático
@@ -865,6 +867,7 @@ Janela
 Aramado
 Área de Trabalho
 Mundo
+
 Envolver Mouse
 Envolver mouse nas bordas da visualização durante controle da câmera
 X

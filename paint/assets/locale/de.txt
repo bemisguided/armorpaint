@@ -21,6 +21,7 @@ Farbfeld hinzufügen
 Neues Farbfeld hinzufügen
 Gewählte Farbe zu Farbfeldern hinzufügen
 
+
 Alle
 Alle Verarbeitung erfolgt lokal auf dem Gerät
 Kamera über Kopf erlauben
@@ -46,6 +47,7 @@ Arkussinus
 Arkustangens 2
 Arkustangens
 Array
+
 Asset
 Attribut
 Automatisch
@@ -865,6 +867,7 @@ Fenster
 Drahtgitter
 Arbeitsbereich
 Welt
+
 Maus herumführen
 Bei der Steuerung der Kamera die Maus um die Ansichtsgrenzen herumführen.
 X

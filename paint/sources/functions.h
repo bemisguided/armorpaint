@@ -1791,6 +1791,7 @@ void              uv_map_node_init();
 void              wave_texture_node_init();
 void              clamp_node_init();
 void              curvature_bake_node_init();
+void              advanced_blur_node_init();
 void              sky_texture_node_init();
 void              terrain_node_init();
 void              blur_node_init();

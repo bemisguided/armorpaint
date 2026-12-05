@@ -21,6 +21,7 @@ Színminta hozzáadása
 Új színminta hozzáadása
 Kiválasztott szín hozzáadása a mintákhoz
 
+
 Összes
 Minden feldolgozás helyben történik
 Fejjel lefelé álló kamera engedélyezése
@@ -46,6 +47,7 @@ Arkusz szinusz
 Arkusz tangens 2
 Arkusz tangens
 Tömb
+
 Asset
 Attribútum
 Auto
@@ -865,6 +867,7 @@ Ablak
 Drótváz
 Munkaterület
 Világ
+
 Egér átfordítása
 Kamera mozgatása közben az egér átfordul a képernyő szélein
 X

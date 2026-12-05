@@ -21,6 +21,7 @@ Add color stop
 Add new swatch
 Add picked color to swatches
 Add to all
+Advanced Blur
 All
 All processing is done locally on device
 Allow Upside Down Camera
@@ -46,6 +47,7 @@ Arcsine
 Arctan2
 Arctangent
 Array
+Aspect
 Asset
 Attribute
 Auto
@@ -865,6 +867,7 @@ Window
 Wireframe
 Workspace
 World
+Wrap Edges
 Wrap Mouse
 Wrap mouse around view boundaries during camera control
 X

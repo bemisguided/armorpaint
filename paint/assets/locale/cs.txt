@@ -21,6 +21,7 @@ Přidat vzorek
 Přidat nový vzorek
 Přidat vybranou barvu do vzorků
 
+
 Vše
 Veškeré zpracování probíhá lokálně na zařízení
 Povolit převrácenou kameru
@@ -46,6 +47,7 @@ Arkussinus
 Arktangens 2
 Arktangens
 Pole
+
 Asset
 Atribut
 Automaticky
@@ -865,6 +867,7 @@ Okno
 Drátěný model
 Pracovní prostor
 Svět
+
 Obtáčet myš
 Obtáčet myš kolem hranic pohledu při ovládání kamery
 X
