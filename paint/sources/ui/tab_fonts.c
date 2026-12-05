@@ -160,7 +160,8 @@ void tab_fonts_draw(i32 *htab) {
 				g_ui->image_scroll_align = true;
 
 				if (state == UI_STATE_HOVERED && base_drag_font != NULL && string_equals(search, "") && !ui_asset_tags_active(META_CATEGORY_FONT)) {
-					tab_fonts_drag_pos = (mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
+					// The built-in font stays first, a project save skips index 0
+					tab_fonts_drag_pos = (i == 0 || mouse_x > uix + g_ui->_window_x + imgw_val / 2.0) ? i + 1 : i;
 					drag_pos_set       = true;
 				}
 
@@ -253,7 +254,7 @@ void tab_fonts_draw(i32 *htab) {
 }
 
 void tab_fonts_accept_font_drop(slot_font_t *font) {
-	if (tab_fonts_drag_pos == -1) {
+	if (tab_fonts_drag_pos == -1 || string_equals(font->file, "")) {
 		return;
 	}
 
