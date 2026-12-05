@@ -227,7 +227,8 @@ void ui_viewnodes_on_link_drag(i32 link_drag_id, bool is_new_link) {
 		link_y += UI_OUTPUT_Y(ui_nodes_get_canvas(true), node, link_drag->from_socket);
 	}
 	else {
-		link_y += ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(ui_nodes_get_canvas(true), node, -1) + UI_BUTTONS_H(node);
+		link_y +=
+		    ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(ui_nodes_get_canvas(true), node, -1) + UI_BUTTONS_H(node);
 	}
 
 	if (math_abs(mouse_x - link_x) > 5 || math_abs(mouse_y - link_y) > 5) { // Link length
@@ -428,7 +429,8 @@ void ui_viewnodes_on_canvas_context_menu() {
 		}
 	}
 	image_node_type_t *selected_image_type = selected != NULL ? make_image_node_type_of(selected->type) : NULL;
-	if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && selected_image_type != NULL && !selected_image_type->summary_only) { // Summary only nodes have no result to regenerate
+	if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && selected_image_type != NULL &&
+	    !selected_image_type->summary_only) { // Summary only nodes have no result to regenerate
 		if (ui_menu_button(tr("Regenerate Image Nodes"), "", ICON_SYNC)) {
 			make_image_node_regenerate();
 		}
