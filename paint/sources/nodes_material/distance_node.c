@@ -90,17 +90,18 @@ static char *distance_node_capture(ui_node_t *node) {
 	char              *image  = parser_material_parse_value_input(node->inputs->buffer[DISTANCE_INPUT_IMAGE], false);
 	char              *inside = string_tmp("%s_inside", parser_material_store_var_name(node));
 	parser_material_write(parser_material_kong, string_tmp("float %s = 0.0;", inside));
-	parser_material_write(parser_material_kong, string_tmp("if (clamp(%s, 0.0, 1.0) >= %s) { %s = 1.0; }", image, distance_node_literal(distance_node_threshold(p->threshold)), inside));
+	parser_material_write(parser_material_kong, string_tmp("if (clamp(%s, 0.0, 1.0) >= %s) { %s = 1.0; }", image,
+	                                                       distance_node_literal(distance_node_threshold(p->threshold)), inside));
 	return string_tmp("float4(%s, %s, %s, 1.0)", inside, inside, inside);
 }
 
 static void distance_node_params(ui_node_t *node, void *params) {
 	distance_params_t *p = params;
-	p->mode           = (i32)make_image_node_button(node, DISTANCE_BUTTON_MODE);
-	p->wrap           = make_image_node_button(node, DISTANCE_BUTTON_WRAP) != 0.0;
-	p->distance       = make_image_node_input_value(node, DISTANCE_INPUT_DISTANCE);
-	p->smoothing      = make_image_node_input_value(node, DISTANCE_INPUT_SMOOTHING);
-	p->threshold      = make_image_node_input_value(node, DISTANCE_INPUT_THRESHOLD);
+	p->mode              = (i32)make_image_node_button(node, DISTANCE_BUTTON_MODE);
+	p->wrap              = make_image_node_button(node, DISTANCE_BUTTON_WRAP) != 0.0;
+	p->distance          = make_image_node_input_value(node, DISTANCE_INPUT_DISTANCE);
+	p->smoothing         = make_image_node_input_value(node, DISTANCE_INPUT_SMOOTHING);
+	p->threshold         = make_image_node_input_value(node, DISTANCE_INPUT_THRESHOLD);
 }
 
 // Squared distance transform of f over n samples (d[q] = min over p of (q - p)^2 + f[p]): the lower envelope of the parabolas
@@ -164,13 +165,13 @@ static void distance_node_edt_run(const f64 *line, f64 *work, f64 *d, i32 *v, f6
 // Columns [begin, end): the distance to the nearest feature of the same column (squared)
 static void distance_node_edt_columns(void *param, i32 begin, i32 end) {
 	distance_edt_ctx_t *c    = param;
-	i32              size = c->size;
-	i32              n    = c->wrap ? size * 3 : size;
-	f64             *line = malloc((size_t)size * sizeof(f64));
-	f64             *work = malloc((size_t)n * sizeof(f64));
-	f64             *d    = malloc((size_t)n * sizeof(f64));
-	i32             *v    = malloc((size_t)n * sizeof(i32));
-	f64             *z    = malloc((size_t)(n + 1) * sizeof(f64));
+	i32                 size = c->size;
+	i32                 n    = c->wrap ? size * 3 : size;
+	f64                *line = malloc((size_t)size * sizeof(f64));
+	f64                *work = malloc((size_t)n * sizeof(f64));
+	f64                *d    = malloc((size_t)n * sizeof(f64));
+	i32                *v    = malloc((size_t)n * sizeof(i32));
+	f64                *z    = malloc((size_t)(n + 1) * sizeof(f64));
 	if (line != NULL && work != NULL && d != NULL && v != NULL && z != NULL) {
 		for (i32 x = begin; x < end; ++x) {
 			for (i32 y = 0; y < size; ++y) {
@@ -196,13 +197,13 @@ static void distance_node_edt_columns(void *param, i32 begin, i32 end) {
 // Rows [begin, end): the transform of the column distances along the row, then the square root, half a pixel nearer
 static void distance_node_edt_rows(void *param, i32 begin, i32 end) {
 	distance_edt_ctx_t *c    = param;
-	i32              size = c->size;
-	i32              n    = c->wrap ? size * 3 : size;
-	f64             *line = malloc((size_t)size * sizeof(f64));
-	f64             *work = malloc((size_t)n * sizeof(f64));
-	f64             *d    = malloc((size_t)n * sizeof(f64));
-	i32             *v    = malloc((size_t)n * sizeof(i32));
-	f64             *z    = malloc((size_t)(n + 1) * sizeof(f64));
+	i32                 size = c->size;
+	i32                 n    = c->wrap ? size * 3 : size;
+	f64                *line = malloc((size_t)size * sizeof(f64));
+	f64                *work = malloc((size_t)n * sizeof(f64));
+	f64                *d    = malloc((size_t)n * sizeof(f64));
+	i32                *v    = malloc((size_t)n * sizeof(i32));
+	f64                *z    = malloc((size_t)(n + 1) * sizeof(f64));
 	if (line != NULL && work != NULL && d != NULL && v != NULL && z != NULL) {
 		for (i32 y = begin; y < end; ++y) {
 			for (i32 x = 0; x < size; ++x) {
@@ -212,7 +213,7 @@ static void distance_node_edt_rows(void *param, i32 begin, i32 end) {
 			f64 *out = c->wrap ? d + size : d;
 			for (i32 x = 0; x < size; ++x) {
 				// The pixel centres sit half a pixel from the edge between an inside and an outside pixel
-				f64 px                         = out[x] >= DISTANCE_FAR ? DISTANCE_FAR : sqrt(out[x]) - 0.5;
+				f64 px                        = out[x] >= DISTANCE_FAR ? DISTANCE_FAR : sqrt(out[x]) - 0.5;
 				c->dist[(size_t)y * size + x] = (f32)(px < 0.0 ? 0.0 : px);
 			}
 		}
@@ -257,7 +258,7 @@ typedef struct distance_shape_ctx {
 // Rows [begin, end): the height (R) and the plain distance (G) of every pixel
 static void distance_node_shape_rows(void *param, i32 begin, i32 end) {
 	distance_shape_ctx_t *c    = param;
-	i32                size = c->size;
+	i32                   size = c->size;
 	for (i32 y = begin; y < end; ++y) {
 		for (i32 x = 0; x < size; ++x) {
 			size_t i      = (size_t)y * size + x;
@@ -295,15 +296,15 @@ static void distance_node_shape_rows(void *param, i32 begin, i32 end) {
 }
 
 static i32 distance_node_process(u8 *bytes, i32 size, void *params, f32 *result) {
-	u8            *pixels = bytes; // R8 capture: 255 inside (Image at or above the Threshold), 0 outside
-	distance_params_t p      = *(distance_params_t *)params;
-	size_t         n      = (size_t)size * size;
-	u8            *inside = malloc(n);
-	u8            *edge   = malloc(n);
-	size_t         plane_bytes = n * sizeof(f32);
-	f32           *g           = make_image_node_plane_alloc(plane_bytes);
-	f32           *inner       = p.mode != DISTANCE_MODE_OUTER ? make_image_node_plane_alloc(plane_bytes) : NULL;
-	f32           *outer       = p.mode != DISTANCE_MODE_INNER ? make_image_node_plane_alloc(plane_bytes) : NULL;
+	u8               *pixels      = bytes; // R8 capture: 255 inside (Image at or above the Threshold), 0 outside
+	distance_params_t p           = *(distance_params_t *)params;
+	size_t            n           = (size_t)size * size;
+	u8               *inside      = malloc(n);
+	u8               *edge        = malloc(n);
+	size_t            plane_bytes = n * sizeof(f32);
+	f32              *g           = make_image_node_plane_alloc(plane_bytes);
+	f32              *inner       = p.mode != DISTANCE_MODE_OUTER ? make_image_node_plane_alloc(plane_bytes) : NULL;
+	f32              *outer       = p.mode != DISTANCE_MODE_INNER ? make_image_node_plane_alloc(plane_bytes) : NULL;
 	if (inside == NULL || edge == NULL || g == NULL || (p.mode != DISTANCE_MODE_OUTER && inner == NULL) || (p.mode != DISTANCE_MODE_INNER && outer == NULL)) {
 		free(inside);
 		free(edge);
@@ -312,7 +313,7 @@ static i32 distance_node_process(u8 *bytes, i32 size, void *params, f32 *result)
 		make_image_node_plane_free(outer, plane_bytes);
 		return -1;
 	}
-	bool ok        = true;
+	bool ok = true;
 	for (size_t i = 0; i < n; ++i) {
 		inside[i] = pixels[i] > 127 ? 1 : 0;
 	}
@@ -333,10 +334,11 @@ static i32 distance_node_process(u8 *bytes, i32 size, void *params, f32 *result)
 		make_image_node_plane_free(outer, plane_bytes);
 		return -1;
 	}
-	f32 width_px = p.distance * (f32)size;
-	width_px     = width_px < 1.0f ? 1.0f : width_px;
-	f32 smooth   = p.smoothing < 0.0f ? 0.0f : p.smoothing > 1.0f ? 1.0f : p.smoothing;
-	distance_shape_ctx_t sc = {.inner = inner, .outer = outer, .inside = inside, .result = result, .size = size, .mode = p.mode, .width_px = width_px, .smoothing = smooth};
+	f32 width_px                = p.distance * (f32)size;
+	width_px                    = width_px < 1.0f ? 1.0f : width_px;
+	f32                  smooth = p.smoothing < 0.0f ? 0.0f : p.smoothing > 1.0f ? 1.0f : p.smoothing;
+	distance_shape_ctx_t sc     = {
+	    .inner = inner, .outer = outer, .inside = inside, .result = result, .size = size, .mode = p.mode, .width_px = width_px, .smoothing = smooth};
 	make_image_node_parallel(size, distance_node_shape_rows, &sc);
 	free(inside);
 	free(edge);
@@ -347,15 +349,15 @@ static i32 distance_node_process(u8 *bytes, i32 size, void *params, f32 *result)
 }
 
 static image_node_type_t distance_node_image_type = {
-    .type          = "TEX_DISTANCE",
-    .result_format = GPU_TEXTURE_FORMAT_RGBA128, // RGBA128 on purpose: the result is a height, a Bump node reads its slope, half floats would band at 4096
-    .params_size   = sizeof(distance_params_t),
-    .size          = distance_node_size,
-    .capture       = distance_node_capture,
+    .type           = "TEX_DISTANCE",
+    .result_format  = GPU_TEXTURE_FORMAT_RGBA128, // RGBA128 on purpose: the result is a height, a Bump node reads its slope, half floats would band at 4096
+    .params_size    = sizeof(distance_params_t),
+    .size           = distance_node_size,
+    .capture        = distance_node_capture,
     .capture_format = IMAGE_CAPTURE_R8,
-    .smooth_sample = true,
-    .params        = distance_node_params,
-    .process       = distance_node_process,
+    .smooth_sample  = true,
+    .params         = distance_node_params,
+    .process        = distance_node_process,
 };
 
 char *distance_node_value(ui_node_t *node, ui_node_socket_t *socket) {
