@@ -232,6 +232,8 @@ Ecset duplikálása
 Réteg duplikálása
 Anyag duplikálása
 Színminta duplikálása
+
+
 Szerkesztés
 
 Kép szerkesztése
@@ -801,6 +803,7 @@ Festő maszkká
 Radiánra
 Teljes képernyő ki/be
 Fejléc ki/be
+
 Eszközök
 Fent
 Érintőképernyős UI

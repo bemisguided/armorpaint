@@ -232,6 +232,8 @@ Duplicar Pincel
 Duplicar Camada
 Duplicar Material
 Duplicar Amostra
+
+
 Editar
 
 Editar Imagem
@@ -801,6 +803,7 @@ Para Máscara de Pintura
 Para Radianos
 Alternar Tela Cheia
 Alternar cabeçalho
+
 Ferramentas
 Superior
 Interface Touch

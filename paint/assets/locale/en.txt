@@ -232,6 +232,8 @@ Duplicate Brush
 Duplicate Layer
 Duplicate Material
 Duplicate Swatch
+Edge Detect
+Edge Width
 Edit
 Edit Details
 Edit Image
@@ -801,6 +803,7 @@ To Paint Mask
 To Radians
 Toggle Fullscreen
 Toggle header
+Tolerance
 Tools
 Top
 Touch UI

@@ -232,6 +232,8 @@ Pinsel duplizieren
 Ebene duplizieren
 Material duplizieren
 Farbfeld duplizieren
+
+
 Bearbeiten
 
 Bild bearbeiten
@@ -801,6 +803,7 @@ Zu Zeichenmaske
 Nach Bogenmaß
 In Vollbild umschalten
 Werkzeugleiste umschalten
+
 Werkzeuge
 Oben
 Touch UI

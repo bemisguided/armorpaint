@@ -232,6 +232,8 @@ Duplikuj pędzel
 Duplikuj warstwę
 Duplikuj materiał
 Duplikuj próbkę koloru
+
+
 Edytuj
 
 Edytuj obraz
@@ -801,6 +803,7 @@ Do maski malowania
 Do radianów
 Przełącz pełny ekran
 Przełącz nagłówek
+
 Narzędzia
 Góra
 Interfejs dotykowy
