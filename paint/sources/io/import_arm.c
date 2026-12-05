@@ -1290,12 +1290,6 @@ void import_arm_run_project(char *path) {
 	}
 	else if (import_arm_is_old(b)) {
 		project = import_arm_from_old(b);
-		if (project == NULL) { // Unknown version
-			console_error(string("Unsupported project version in %s.", path));
-			import_arm_close_blob(path, b, mapped);
-			ui_header_draw_progress(1.0);
-			return;
-		}
 	}
 	else {
 		project = project_format_decode(b);
