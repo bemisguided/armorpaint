@@ -54,6 +54,7 @@ void nodes_material_init() {
 	distance_node_init();
 	edge_detect_node_init();
 	height_to_normal_node_init();
+	normal_to_height_node_init();
 
 	nodes_material_color = any_array_create_from_raw((void *[]){}, 0);
 	blur_node_init();
