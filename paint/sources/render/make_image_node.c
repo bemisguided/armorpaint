@@ -879,10 +879,10 @@ void make_image_node_sample_rgba(f32 *pixels, i32 size, f32 u, f32 v, i32 filter
 	f32 tx  = fx - flx;
 	f32 ty  = fy - fly;
 	// Float error must not blur a read that lands on a texel centre
-	tx      = tx < 1e-4f ? 0.0f : tx > 1.0f - 1e-4f ? 1.0f : tx;
-	ty      = ty < 1e-4f ? 0.0f : ty > 1.0f - 1e-4f ? 1.0f : ty;
-	i32 ix  = (i32)flx;
-	i32 iy  = (i32)fly;
+	tx     = tx < 1e-4f ? 0.0f : tx > 1.0f - 1e-4f ? 1.0f : tx;
+	ty     = ty < 1e-4f ? 0.0f : ty > 1.0f - 1e-4f ? 1.0f : ty;
+	i32 ix = (i32)flx;
+	i32 iy = (i32)fly;
 	f32 wx[4];
 	f32 wy[4];
 	i32 n0;
