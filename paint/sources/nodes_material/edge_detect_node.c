@@ -2,7 +2,8 @@
 
 // Edge Detect (Filter menu): edges of the Image input. An image node (render/make_image_node.c): the Image input is
 // evaluated in image space (grey, 32 bit float so smooth inputs do not band) and the edge image is computed by passes on the GPU (the render target of the
-// last pass is the node's result, no readback, IMAGE_NODES.md section 11) into one RGBA64 texture per node, R = Image (the edge mask). The texture is sampled like an Image Texture at tex_coord, repeating (Tile UV places it on the uv).
+// last pass is the node's result, no readback, IMAGE_NODES.md section 11) into one RGBA64 texture per node, R = Image (the edge mask). The texture is sampled
+// like an Image Texture at tex_coord, repeating (Tile UV places it on the uv).
 //
 // A one pixel edge (Sobel gradient magnitude) widened by Edge Width (a fraction of Size) with an isotropic blur, see
 // edge_detect_node_gpu_bake. Edge Width 0 (below about 0.0007 at Size 1024) is not widened but antialiased: the captured
@@ -77,54 +78,53 @@ static void edge_detect_node_params(ui_node_t *node, void *params) {
 //   3. the largest magnitude of the image: passes that halve the size taking the maximum of 2 x 2 texels until 1 x 1 (no blend max, no compute)
 //   4. normalise: Gradient (v - Tolerance) / (max - Tolerance), Boundary v > Tolerance (the 1 x 1 maximum is a texture input)
 //   5. Width > 0 only: three box blurs in x and y, the last applies the gain and, in Boundary, the smoothstep (RGBA64). A box narrower than
-//      EDGE_DETECT_WIDE_MIN_BOX texels is one pass of w taps (x, y, x, y, x, y); a wider one two passes (edge_detect_node_wide_box, about 2 sqrt(w) taps instead of w)
-//      and the order is x, x, x, y, y, y (the boxes of the two axes commute)
+//      EDGE_DETECT_WIDE_MIN_BOX texels is one pass of w taps (x, y, x, y, x, y); a wider one two passes (edge_detect_node_wide_box, about 2 sqrt(w) taps
+//      instead of w) and the order is x, x, x, y, y, y (the boxes of the two axes commute)
 // k = (size, wrap, x, y) of every pass; the texel index of a tap is computed in float (exact for the sizes up to 4096).
-#define EDGE_DETECT_TAP(var, x, y)                                                                                                                         \
-	"float " var "_x = " x "; float " var "_y = " y "; "                                                                                                   \
-	"float " var "_cx = clamp(" var "_x, 0.0, s - 1.0); float " var "_cy = clamp(" var "_y, 0.0, s - 1.0); "                                               \
-	var "_x = " var "_cx + (" var "_x - s * floor(" var "_x / s) - " var "_cx) * wrapf; "                                                                  \
-	var "_y = " var "_cy + (" var "_y - s * floor(" var "_y / s) - " var "_cy) * wrapf; "                                                                  \
+#define EDGE_DETECT_TAP(var, x, y)                                                                                                                \
+	"float " var "_x = " x "; float " var "_y = " y "; "                                                                                          \
+	"float " var "_cx = clamp(" var "_x, 0.0, s - 1.0); float " var "_cy = clamp(" var "_y, 0.0, s - 1.0); " var "_x = " var "_cx + (" var        \
+	"_x - s * floor(" var "_x / s) - " var "_cx) * wrapf; " var "_y = " var "_cy + (" var "_y - s * floor(" var "_y / s) - " var "_cy) * wrapf; " \
 	"float " var " = sample_lod(in0, sampler_point, float2((" var "_x + 0.5) * inv, (" var "_y + 0.5) * inv), 0.0).r; "
 
-#define EDGE_DETECT_PRE                                                                                                                                    \
+#define EDGE_DETECT_PRE \
 	"float s = constants.k.x; float wrapf = constants.k.y; float inv = 1.0 / s; float px = floor(tex_coord.x * s); float py = floor(tex_coord.y * s); "
 
 // k.z = 0.25, or 0.25 * 4 / 3 for the smoothed input
-static char *edge_detect_node_sobel_body =
-    EDGE_DETECT_PRE EDGE_DETECT_TAP("a", "px - 1.0", "py - 1.0") EDGE_DETECT_TAP("b", "px", "py - 1.0") EDGE_DETECT_TAP("c", "px + 1.0", "py - 1.0")
-        EDGE_DETECT_TAP("d", "px - 1.0", "py") EDGE_DETECT_TAP("f", "px + 1.0", "py") EDGE_DETECT_TAP("g", "px - 1.0", "py + 1.0")
-            EDGE_DETECT_TAP("h", "px", "py + 1.0") EDGE_DETECT_TAP("i", "px + 1.0", "py + 1.0")
-                "float gx = (c + 2.0 * f + i) - (a + 2.0 * d + g); float gy = (g + 2.0 * h + i) - (a + 2.0 * b + c); "
-                "output = float4(sqrt(gx * gx + gy * gy) * constants.k.z, 0.0, 0.0, 1.0);";
+static char *edge_detect_node_sobel_body = EDGE_DETECT_PRE EDGE_DETECT_TAP("a", "px - 1.0", "py - 1.0") EDGE_DETECT_TAP("b", "px", "py - 1.0")
+    EDGE_DETECT_TAP("c", "px + 1.0", "py - 1.0") EDGE_DETECT_TAP("d", "px - 1.0", "py") EDGE_DETECT_TAP("f", "px + 1.0", "py")
+        EDGE_DETECT_TAP("g", "px - 1.0", "py + 1.0") EDGE_DETECT_TAP("h", "px", "py + 1.0")
+            EDGE_DETECT_TAP("i", "px + 1.0", "py + 1.0") "float gx = (c + 2.0 * f + i) - (a + 2.0 * d + g); float gy = (g + 2.0 * h + i) - (a + 2.0 * b + c); "
+                                                         "output = float4(sqrt(gx * gx + gy * gy) * constants.k.z, 0.0, 0.0, 1.0);";
 
 // (k.z, k.w) = (1, 0) for x, (0, 1) for y
-static char *edge_detect_node_binomial_body =
-    EDGE_DETECT_PRE EDGE_DETECT_TAP("a", "px - constants.k.z", "py - constants.k.w") EDGE_DETECT_TAP("b", "px", "py")
-        EDGE_DETECT_TAP("c", "px + constants.k.z", "py + constants.k.w") "output = float4(0.25 * a + 0.5 * b + 0.25 * c, 0.0, 0.0, 1.0);";
+static char *edge_detect_node_binomial_body = EDGE_DETECT_PRE EDGE_DETECT_TAP("a", "px - constants.k.z", "py - constants.k.w") EDGE_DETECT_TAP("b", "px", "py")
+    EDGE_DETECT_TAP("c", "px + constants.k.z", "py + constants.k.w") "output = float4(0.25 * a + 0.5 * b + 0.25 * c, 0.0, 0.0, 1.0);";
 
 // Largest of 2 x 2 texels of the source: constants.s is the size of a source texel in uv, the taps sit at the centres of the four texels
-static char *edge_detect_node_reduce_body =
-    "float t = constants.s * 0.5; "
-    "float a = sample_lod(in0, sampler_point, tex_coord + float2(0.0 - t, 0.0 - t), 0.0).r; float b = sample_lod(in0, sampler_point, tex_coord + float2(t, 0.0 - t), 0.0).r; "
-    "float c = sample_lod(in0, sampler_point, tex_coord + float2(0.0 - t, t), 0.0).r; float d = sample_lod(in0, sampler_point, tex_coord + float2(t, t), 0.0).r; "
-    "output = float4(max(max(a, b), max(c, d)), 0.0, 0.0, 1.0);";
+static char *edge_detect_node_reduce_body = "float t = constants.s * 0.5; "
+                                            "float a = sample_lod(in0, sampler_point, tex_coord + float2(0.0 - t, 0.0 - t), 0.0).r; float b = sample_lod(in0, "
+                                            "sampler_point, tex_coord + float2(t, 0.0 - t), 0.0).r; "
+                                            "float c = sample_lod(in0, sampler_point, tex_coord + float2(0.0 - t, t), 0.0).r; float d = sample_lod(in0, "
+                                            "sampler_point, tex_coord + float2(t, t), 0.0).r; "
+                                            "output = float4(max(max(a, b), max(c, d)), 0.0, 0.0, 1.0);";
 
 // k = (size, wrap, Tolerance, Boundary). in0 the magnitude, in1 the 1 x 1 maximum. A flat image (maximum 0) gives 0 in Gradient mode, never a division by 0.
 // Writes R32 (Width above 0, blurred next) or RGBA64 (the result): the grey in R, G and B.
-static char *edge_detect_node_normalise_body =
-    EDGE_DETECT_PRE EDGE_DETECT_TAP("v", "px", "py")
-        "float m = sample_lod(in1, sampler_point, float2(0.5, 0.5), 0.0).r; float tol = constants.k.z; float r = 0.0; "
-        "if (constants.k.w > 0.5) { if (v > tol) { r = 1.0; } } "
-        "else { float ramp = m - tol; if (v > tol && ramp > 0.0001) { r = min((v - tol) / ramp, 1.0); } } "
-        "output = float4(r, r, r, 1.0);";
+static char        *edge_detect_node_normalise_body =
+    EDGE_DETECT_PRE EDGE_DETECT_TAP("v", "px",
+                                    "py") "float m = sample_lod(in1, sampler_point, float2(0.5, 0.5), 0.0).r; float tol = constants.k.z; float r = 0.0; "
+                                          "if (constants.k.w > 0.5) { if (v > tol) { r = 1.0; } } "
+                                          "else { float ramp = m - tol; if (v > tol && ramp > 0.0001) { r = min((v - tol) / ramp, 1.0); } } "
+                                          "output = float4(r, r, r, 1.0);";
 
-// One box blur of odd width along (k.z, k.w); m = (half width, 1 / width, gain, Boundary). The last pass (RGBA64) scales by the gain (1 / the peak of a one pixel
-// wide line), clamps to 1 and, in Boundary, takes the smoothstep from 0.4 to 0.6 (a band of constant width with soft sides).
-#define EDGE_DETECT_BOX_LOOP                                                                                                                               \
-	EDGE_DETECT_PRE "float sum = 0.0; int hh = int(constants.m.x); "                                                                                       \
-	                "for (int j = 0 - hh; j <= hh; j += 1) { float o = float(j); " EDGE_DETECT_TAP("t", "px + constants.k.z * o", "py + constants.k.w * o") "sum += t; } " \
-	                "float v = sum * constants.m.y; "
+// One box blur of odd width along (k.z, k.w); m = (half width, 1 / width, gain, Boundary). The last pass (RGBA64) scales by the gain (1 / the peak of a one
+// pixel wide line), clamps to 1 and, in Boundary, takes the smoothstep from 0.4 to 0.6 (a band of constant width with soft sides).
+#define EDGE_DETECT_BOX_LOOP                                                                                                                \
+	EDGE_DETECT_PRE "float sum = 0.0; int hh = int(constants.m.x); "                                                                        \
+	                "for (int j = 0 - hh; j <= hh; j += 1) { float o = float(j); " EDGE_DETECT_TAP("t", "px + constants.k.z * o",           \
+	                                                                                               "py + constants.k.w * o") "sum += t; } " \
+	                                                                                                                         "float v = sum * constants.m.y; "
 
 static char *edge_detect_node_box_body = EDGE_DETECT_BOX_LOOP "output = float4(v, 0.0, 0.0, 1.0);";
 
@@ -139,28 +139,30 @@ static char *edge_detect_node_box_last_body =
 //            of s wrapped or clamped like the one pass box, so that A is correct outside the image too)
 //   stage 2: out(x) = (A(x - h) + A(x - h + a) + ... (b blocks) + s(x - h + a b) + ... (c texels)) / w
 // a, b and c are picked to minimise a + b + c taps (about 2 sqrt(w) + c instead of w). The result is the one pass box up to the float rounding. k:
-//   um = (target width, target height, 1 for the y axis, Wrap Edges); ud = (size, extent of A along the axis, offset of A to s, a); ur = (b, c, 1 / w, gain); ub = Boundary
+//   um = (target width, target height, 1 for the y axis, Wrap Edges); ud = (size, extent of A along the axis, offset of A to s, a); ur = (b, c, 1 / w, gain);
+//   ub = Boundary
 // The index of a tap along the axis of the s texels: clamped, or wrapped when Wrap Edges (wrapf = 1).
-#define EDGE_DETECT_WIDE_PRE                                                                                                                               \
-	"float n = constants.ud.x; float vert = constants.um.z; float wrapf = constants.um.w; float inv = 1.0 / n; "                                           \
-	"float cx = floor(tex_coord.x * constants.um.x); float cy = floor(tex_coord.y * constants.um.y); "                                                      \
+#define EDGE_DETECT_WIDE_PRE                                                                                     \
+	"float n = constants.ud.x; float vert = constants.um.z; float wrapf = constants.um.w; float inv = 1.0 / n; " \
+	"float cx = floor(tex_coord.x * constants.um.x); float cy = floor(tex_coord.y * constants.um.y); "           \
 	"float pa = cx + vert * (cy - cx); float pq = cy + vert * (cx - cy); float sum = 0.0; "
-#define EDGE_DETECT_WIDE_S_TAP(texture, index)                                                                                                             \
-	"{ float i = " index "; float ic = clamp(i, 0.0, n - 1.0); i = ic + (i - n * floor(i / n) - ic) * wrapf; "                                             \
-	"float tx = i + vert * (pq - i); float ty = pq + vert * (i - pq); "                                                                                    \
+#define EDGE_DETECT_WIDE_S_TAP(texture, index)                                                                 \
+	"{ float i = " index "; float ic = clamp(i, 0.0, n - 1.0); i = ic + (i - n * floor(i / n) - ic) * wrapf; " \
+	"float tx = i + vert * (pq - i); float ty = pq + vert * (i - pq); "                                        \
 	"sum += sample_lod(" texture ", sampler_point, float2((tx + 0.5) * inv, (ty + 0.5) * inv), 0.0).r; } "
 
-static char *edge_detect_node_wide_a_body =
-    EDGE_DETECT_WIDE_PRE "int na = int(constants.ud.w); "
-                         "for (int j = 0; j < na; j += 1) " EDGE_DETECT_WIDE_S_TAP("in0", "pa + constants.ud.z + float(j)")
-                         "output = float4(sum, 0.0, 0.0, 1.0);";
+static char *edge_detect_node_wide_a_body = EDGE_DETECT_WIDE_PRE
+    "int na = int(constants.ud.w); "
+    "for (int j = 0; j < na; j += 1) " EDGE_DETECT_WIDE_S_TAP("in0", "pa + constants.ud.z + float(j)") "output = float4(sum, 0.0, 0.0, 1.0);";
 
-#define EDGE_DETECT_WIDE_BOX                                                                                                                               \
-	EDGE_DETECT_WIDE_PRE "float ae = constants.ud.y; float aw = ae + vert * (n - ae); float ah = n + vert * (ae - n); "                                    \
-	"int nb = int(constants.ur.x); int nc = int(constants.ur.y); float blk = constants.ud.w; "                                                             \
-	"for (int m = 0; m < nb; m += 1) { float i = pa + float(m) * blk; float tx = i + vert * (pq - i); float ty = pq + vert * (i - pq); "                  \
-	"sum += sample_lod(in0, sampler_point, float2((tx + 0.5) / aw, (ty + 0.5) / ah), 0.0).r; } "                                                          \
-	"for (int j = 0; j < nc; j += 1) " EDGE_DETECT_WIDE_S_TAP("in1", "pa + blk * float(nb) + constants.ud.z + float(j)") "float v = sum * constants.ur.z; "
+#define EDGE_DETECT_WIDE_BOX                                                                                                                 \
+	EDGE_DETECT_WIDE_PRE                                                                                                                     \
+	    "float ae = constants.ud.y; float aw = ae + vert * (n - ae); float ah = n + vert * (ae - n); "                                       \
+	    "int nb = int(constants.ur.x); int nc = int(constants.ur.y); float blk = constants.ud.w; "                                           \
+	    "for (int m = 0; m < nb; m += 1) { float i = pa + float(m) * blk; float tx = i + vert * (pq - i); float ty = pq + vert * (i - pq); " \
+	    "sum += sample_lod(in0, sampler_point, float2((tx + 0.5) / aw, (ty + 0.5) / ah), 0.0).r; } "                                         \
+	    "for (int j = 0; j < nc; j += 1) " EDGE_DETECT_WIDE_S_TAP("in1",                                                                     \
+	                                                              "pa + blk * float(nb) + constants.ud.z + float(j)") "float v = sum * constants.ur.z; "
 
 static char *edge_detect_node_wide_box_body = EDGE_DETECT_WIDE_BOX "output = float4(v, 0.0, 0.0, 1.0);";
 
@@ -170,8 +172,8 @@ static char *edge_detect_node_wide_last_body =
                          "if (constants.ub > 0.5) { float u = clamp((g - 0.4) / 0.2, 0.0, 1.0); g = u * u * (3.0 - 2.0 * u); } "
                          "output = float4(g, g, g, 1.0);";
 
-// Box widths from this many texels are computed in two passes (measured on an Apple M5 Pro: the direct sum of w taps is as fast up to about 16, the two passes win
-// above: Size 4096 Edge Width 0.02 90 -> 29 ms, 0.1 417 -> 44 ms)
+// Box widths from this many texels are computed in two passes (measured on an Apple M5 Pro: the direct sum of w taps is as fast up to about 16, the two passes
+// win above: Size 4096 Edge Width 0.02 90 -> 29 ms, 0.1 417 -> 44 ms)
 #define EDGE_DETECT_WIDE_MIN_BOX 16
 
 // Splits w = a b + c (c < a) for the fewest taps a + b + c
@@ -189,40 +191,41 @@ static void edge_detect_node_wide_split(i32 w, i32 *a, i32 *b, i32 *c) {
 }
 
 // One box (two passes) along an axis: s -> acc (A, size + 2 h along the axis) -> dst, size x size
-static void edge_detect_node_wide_box(shader_context_t *stage1, shader_context_t *stage2, gpu_texture_t *s, gpu_texture_t *acc, gpu_texture_t *dst, i32 size, bool vertical, i32 w,
-                                      f32 wrap, f32 gain, f32 boundary) {
+static void edge_detect_node_wide_box(shader_context_t *stage1, shader_context_t *stage2, gpu_texture_t *s, gpu_texture_t *acc, gpu_texture_t *dst, i32 size,
+                                      bool vertical, i32 w, f32 wrap, f32 gain, f32 boundary) {
 	i32 h = w / 2;
 	i32 a, b, c;
 	edge_detect_node_wide_split(w, &a, &b, &c);
-	f32 ext = (f32)(size + 2 * h);
-	f32 vert = vertical ? 1.0f : 0.0f;
-	f32 u[13] = {vertical ? (f32)size : ext, vertical ? ext : (f32)size, vert, wrap, (f32)size, ext, (f32)(-h), (f32)a, (f32)b, (f32)c, 1.0f / (f32)w, gain, boundary};
+	f32 ext   = (f32)(size + 2 * h);
+	f32 vert  = vertical ? 1.0f : 0.0f;
+	f32 u[13] = {
+	    vertical ? (f32)size : ext, vertical ? ext : (f32)size, vert, wrap, (f32)size, ext, (f32)(-h), (f32)a, (f32)b, (f32)c, 1.0f / (f32)w, gain, boundary};
 	gpu_texture_t *in[2];
 	in[0] = s;
 	make_image_node_gpu_pass(stage1, &acc, 1, in, 1, u);
-	u[0] = (f32)size;
-	u[1] = (f32)size;
+	u[0]  = (f32)size;
+	u[1]  = (f32)size;
 	in[0] = acc;
 	in[1] = s;
 	make_image_node_gpu_pass(stage2, &dst, 1, in, 2, u);
 }
 
 // The edge image from the captured grey (captures[0], R32F, Size x Size): returns the result render target (RGBA64, the mask in R, G and B), NULL when a
-// target could not be created. The capture is used as scratch (the shared code deletes it), so a bake holds three planes: the capture, one more R32 and the result.
-// Sobel gradient magnitude (a step of 1 gives 1), then the Edge Width: the edge is blurred (three box passes in x and y, a Gaussian within a few percent,
-// isotropic) and scaled back so a straight edge peaks at 1. Every direction is treated alike, so a diagonal border has no gaps or stairs. Sigma is 0.85 times
-// the Edge Width in pixels, so the ridge is about twice Edge Width wide at half height. Without widening (sigma < 0.6) the input is smoothed with [1 2 1] / 4
-// (x then y) before the Sobel and the magnitude is scaled by 4 / 3, so a step of 1 still gives 1 but its slope spreads over two pixels: a diagonal border
-// does not show the texel staircase of the capture (which has no coverage information) in the surface slope Bump reads.
+// target could not be created. The capture is used as scratch (the shared code deletes it), so a bake holds three planes: the capture, one more R32 and the
+// result. Sobel gradient magnitude (a step of 1 gives 1), then the Edge Width: the edge is blurred (three box passes in x and y, a Gaussian within a few
+// percent, isotropic) and scaled back so a straight edge peaks at 1. Every direction is treated alike, so a diagonal border has no gaps or stairs. Sigma is
+// 0.85 times the Edge Width in pixels, so the ridge is about twice Edge Width wide at half height. Without widening (sigma < 0.6) the input is smoothed with [1
+// 2 1] / 4 (x then y) before the Sobel and the magnitude is scaled by 4 / 3, so a step of 1 still gives 1 but its slope spreads over two pixels: a diagonal
+// border does not show the texel staircase of the capture (which has no coverage information) in the surface slope Bump reads.
 static gpu_texture_t *edge_detect_node_gpu_bake(ui_node_t *node, i32 size, void *params, gpu_texture_t **captures, i32 count) {
-	edge_detect_params_t p = *(edge_detect_params_t *)params;
-	f32 width_px           = p.edge_width * (f32)size;
-	width_px               = width_px > (f32)size ? (f32)size : width_px; // The box width is capped to the size below anyway
-	f32  tol               = p.tolerance < 0.0 ? 0.0 : p.tolerance > 1.0 ? 1.0 : p.tolerance;
-	f32  sigma             = 0.85f * width_px;
-	bool smooth            = sigma < 0.6f; // No widening follows: antialias the input instead
-	f32  wrap              = p.wrap ? 1.0f : 0.0f;
-	f32  boundary          = p.boundary ? 1.0f : 0.0f;
+	edge_detect_params_t p        = *(edge_detect_params_t *)params;
+	f32                  width_px = p.edge_width * (f32)size;
+	width_px                      = width_px > (f32)size ? (f32)size : width_px; // The box width is capped to the size below anyway
+	f32  tol                      = p.tolerance < 0.0 ? 0.0 : p.tolerance > 1.0 ? 1.0 : p.tolerance;
+	f32  sigma                    = 0.85f * width_px;
+	bool smooth                   = sigma < 0.6f; // No widening follows: antialias the input instead
+	f32  wrap                     = p.wrap ? 1.0f : 0.0f;
+	f32  boundary                 = p.boundary ? 1.0f : 0.0f;
 
 	gpu_texture_t *a      = captures[0]; // The grey, then scratch
 	gpu_texture_t *b      = gpu_create_render_target(size, size, GPU_TEXTURE_FORMAT_R32);
@@ -252,29 +255,29 @@ static gpu_texture_t *edge_detect_node_gpu_bake(ui_node_t *node, i32 size, void 
 		return NULL;
 	}
 
-	char *in0[]    = {"in0"};
-	char *in01[]   = {"in0", "in1"};
-	char *k4[]     = {"float4 k"};
-	char *k4m4[]   = {"float4 k", "float4 m"};
-	char *s1[]     = {"float s"};
-	char *r32[]    = {"R32"};
-	char *rgba64[] = {"RGBA64"};
-	shader_context_t *sobel  = make_image_node_gpu_shader(edge_detect_node_sobel_body, in0, 1, k4, 1, r32, 1);
-	shader_context_t *reduce = make_image_node_gpu_shader(edge_detect_node_reduce_body, in0, 1, s1, 1, r32, 1);
-	shader_context_t *norm   = make_image_node_gpu_shader(edge_detect_node_normalise_body, in01, 2, k4, 1, smooth ? rgba64 : r32, 1);
-	shader_context_t *bin    = smooth ? make_image_node_gpu_shader(edge_detect_node_binomial_body, in0, 1, k4, 1, r32, 1) : NULL;
+	char             *in0[]    = {"in0"};
+	char             *in01[]   = {"in0", "in1"};
+	char             *k4[]     = {"float4 k"};
+	char             *k4m4[]   = {"float4 k", "float4 m"};
+	char             *s1[]     = {"float s"};
+	char             *r32[]    = {"R32"};
+	char             *rgba64[] = {"RGBA64"};
+	shader_context_t *sobel    = make_image_node_gpu_shader(edge_detect_node_sobel_body, in0, 1, k4, 1, r32, 1);
+	shader_context_t *reduce   = make_image_node_gpu_shader(edge_detect_node_reduce_body, in0, 1, s1, 1, r32, 1);
+	shader_context_t *norm     = make_image_node_gpu_shader(edge_detect_node_normalise_body, in01, 2, k4, 1, smooth ? rgba64 : r32, 1);
+	shader_context_t *bin      = smooth ? make_image_node_gpu_shader(edge_detect_node_binomial_body, in0, 1, k4, 1, r32, 1) : NULL;
 	// The width of the three boxes: odd, sigma^2 = (w^2 - 1) / 4 for three of them
-	i32 w = 2 * (i32)((sqrtf(4.0f * sigma * sigma + 1.0f) - 1.0f) * 0.5f + 0.5f) + 1;
-	w     = w > size - 1 ? size - 1 : w;
-	bool wide = !smooth && w >= EDGE_DETECT_WIDE_MIN_BOX;
-	char *um_ud[]       = {"float4 um", "float4 ud"};
-	char *um_ud_ur[]    = {"float4 um", "float4 ud", "float4 ur"};
-	char *um_ud_ur_ub[] = {"float4 um", "float4 ud", "float4 ur", "float ub"};
-	shader_context_t *box    = smooth || wide ? NULL : make_image_node_gpu_shader(edge_detect_node_box_body, in0, 1, k4m4, 2, r32, 1);
-	shader_context_t *last   = smooth || wide ? NULL : make_image_node_gpu_shader(edge_detect_node_box_last_body, in0, 1, k4m4, 2, rgba64, 1);
-	shader_context_t *wide_a = wide ? make_image_node_gpu_shader(edge_detect_node_wide_a_body, in0, 1, um_ud, 2, r32, 1) : NULL;
-	shader_context_t *wide_b = wide ? make_image_node_gpu_shader(edge_detect_node_wide_box_body, in01, 2, um_ud_ur, 3, r32, 1) : NULL;
-	shader_context_t *wide_l = wide ? make_image_node_gpu_shader(edge_detect_node_wide_last_body, in01, 2, um_ud_ur_ub, 4, rgba64, 1) : NULL;
+	i32 w                           = 2 * (i32)((sqrtf(4.0f * sigma * sigma + 1.0f) - 1.0f) * 0.5f + 0.5f) + 1;
+	w                               = w > size - 1 ? size - 1 : w;
+	bool              wide          = !smooth && w >= EDGE_DETECT_WIDE_MIN_BOX;
+	char             *um_ud[]       = {"float4 um", "float4 ud"};
+	char             *um_ud_ur[]    = {"float4 um", "float4 ud", "float4 ur"};
+	char             *um_ud_ur_ub[] = {"float4 um", "float4 ud", "float4 ur", "float ub"};
+	shader_context_t *box           = smooth || wide ? NULL : make_image_node_gpu_shader(edge_detect_node_box_body, in0, 1, k4m4, 2, r32, 1);
+	shader_context_t *last          = smooth || wide ? NULL : make_image_node_gpu_shader(edge_detect_node_box_last_body, in0, 1, k4m4, 2, rgba64, 1);
+	shader_context_t *wide_a        = wide ? make_image_node_gpu_shader(edge_detect_node_wide_a_body, in0, 1, um_ud, 2, r32, 1) : NULL;
+	shader_context_t *wide_b        = wide ? make_image_node_gpu_shader(edge_detect_node_wide_box_body, in01, 2, um_ud_ur, 3, r32, 1) : NULL;
+	shader_context_t *wide_l        = wide ? make_image_node_gpu_shader(edge_detect_node_wide_last_body, in01, 2, um_ud_ur_ub, 4, rgba64, 1) : NULL;
 
 	f32            u[4] = {(f32)size, wrap, 0.25f, 0.0f};
 	gpu_texture_t *in[2];
@@ -319,7 +322,7 @@ static gpu_texture_t *edge_detect_node_gpu_bake(ui_node_t *node, i32 size, void 
 		f32 fw   = (f32)w;
 		f32 gain = (4.0f * fw * fw * fw) / (3.0f * fw * fw + 1.0f);
 		// x, x, x then y, y, y (the boxes of the two axes commute, also with clamped indices: every box clamps its own input along its own axis)
-		gpu_texture_t *acc = gpu_create_render_target(size + 2 * (w / 2), size, GPU_TEXTURE_FORMAT_R32);
+		gpu_texture_t *acc  = gpu_create_render_target(size + 2 * (w / 2), size, GPU_TEXTURE_FORMAT_R32);
 		gpu_texture_t *accy = NULL;
 		bool           done = acc != NULL;
 		if (done) {
@@ -342,9 +345,9 @@ static gpu_texture_t *edge_detect_node_gpu_bake(ui_node_t *node, i32 size, void 
 		}
 	}
 	else if (!smooth) {
-		f32 fw        = (f32)w;
-		f32 gain      = (4.0f * fw * fw * fw) / (3.0f * fw * fw + 1.0f); // 1 / peak of a one pixel wide line
-		f32 bu[8]     = {(f32)size, wrap, 1.0f, 0.0f, (f32)(w / 2), 1.0f / fw, gain, boundary};
+		f32            fw    = (f32)w;
+		f32            gain  = (4.0f * fw * fw * fw) / (3.0f * fw * fw + 1.0f); // 1 / peak of a one pixel wide line
+		f32            bu[8] = {(f32)size, wrap, 1.0f, 0.0f, (f32)(w / 2), 1.0f / fw, gain, boundary};
 		gpu_texture_t *from = a, *to = b;
 		for (i32 k = 0; k < 6; ++k) {
 			bool horizontal = k % 2 == 0;
@@ -382,7 +385,7 @@ static gpu_texture_t *edge_detect_node_gpu_bake(ui_node_t *node, i32 size, void 
 }
 
 static image_node_type_t edge_detect_node_image_type = {
-    .type          = "TEX_EDGE_DETECT",
+    .type                = "TEX_EDGE_DETECT",
     .result_format       = GPU_TEXTURE_FORMAT_RGBA64, // A mask in 0..1 with ramps no wider than the blur: half floats keep at least a pixel per step
     .result_by_reference = true,                      // The render target of the last pass is the result: no readback, no cpu process, no upload
     .params_size         = sizeof(edge_detect_params_t),
