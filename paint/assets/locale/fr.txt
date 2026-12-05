@@ -72,6 +72,7 @@ Biseau
 Biais
 Bits
 Masque noir
+
 Exécutable Blender
 Chemin vers l'exécutable Blender non défini
 Mode de fusion
@@ -699,6 +700,7 @@ Script ouvert
 Scripts
 Sculpture
 Calque sculpture
+
 Rechercher
 Rechercher des nœuds
 
