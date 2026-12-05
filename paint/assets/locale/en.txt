@@ -119,6 +119,7 @@ Capture Output
 Capture Screenshot
 Capture Size
 Capture Video
+Cavity
 Ceil
 Cell size in pixels
 Cells

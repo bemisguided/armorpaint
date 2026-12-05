@@ -119,6 +119,7 @@ Capturer sortie
 Capturer capture d'écran
 
 Capturer une vidéo
+
 Plafond
 Taille de cellule en pixels
 
