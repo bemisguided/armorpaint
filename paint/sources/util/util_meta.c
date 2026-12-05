@@ -342,8 +342,9 @@ char *meta_item_name(meta_category_t category, i32 index) {
 	return item != NULL ? meta_category_item_name(category, item) : "";
 }
 
-static i32 asset_bake_types[] = {BTP_AO,         BTP_CURVATURE, BTP_THICKNESS, BTP_HEIGHT,       BTP_NORMAL,    BTP_NORMAL_OBJECT, BTP_BENT_NORMAL,
-                                 BTP_DERIVATIVE, BTP_POSITION,  BTP_TEXCOORD,  BTP_MATERIAL_ID,  BTP_OBJECT_ID, BTP_VERTEX_COLOR,  BTP_LIGHTMAP,  BTP_CAVITY};
+static i32 asset_bake_types[] = {BTP_AO,           BTP_CURVATURE,  BTP_THICKNESS, BTP_HEIGHT,   BTP_NORMAL,      BTP_NORMAL_OBJECT,
+                                 BTP_BENT_NORMAL,  BTP_DERIVATIVE, BTP_POSITION,  BTP_TEXCOORD, BTP_MATERIAL_ID, BTP_OBJECT_ID,
+                                 BTP_VERTEX_COLOR, BTP_LIGHTMAP,   BTP_CAVITY};
 
 i32 asset_bake_type_count() {
 	return sizeof(asset_bake_types) / sizeof(asset_bake_types[0]);
