@@ -744,8 +744,8 @@ Gigi Gergaji
 Skala
 Skala X
 Layar
+Layar
 Skrip
-
 Node Skrip
 Skrip dibuka
 Skrip
@@ -867,10 +867,10 @@ Jumlah Petak X
 Jumlah Petak Y
 
 Tilesheet
+Tilesheet
 Animasi Tilesheet
 Waktu
 Garis Waktu
-
 Ke Derajat
 Ke Lapisan Isi
 Ke Masker Isi
@@ -1016,7 +1016,7 @@ x
 
 
 
-
+Atlas
 
 
 

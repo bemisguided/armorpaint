@@ -744,8 +744,8 @@ Dents de scie
 Échelle
 Échelle X
 Écran
+Écran
 Script
-
 Nœuds de script
 Script ouvert
 Scripts
@@ -867,10 +867,10 @@ Tuiles X
 Tuiles Y
 
 Feuille de tuiles
+Feuille de tuiles
 Animation de feuille de tuiles
 Temps
 Chronologie
-
 En degrés
 Vers calque de remplissage
 Vers masque de remplissage
@@ -1016,7 +1016,7 @@ x
 
 
 
-
+Atlas
 
 
 

@@ -744,8 +744,8 @@ Serra
 Escala
 Escala X
 Tela
+Tela
 Script
-
 Nós de Script
 Script aberto
 Scripts
@@ -867,10 +867,10 @@ Blocos X
 Blocos Y
 
 Folha de Blocos
+Folha de Blocos
 Animação de Folha de Blocos
 Tempo
 Linha do Tempo
-
 Para Graus
 Para Camada de Preenchimento
 Para Máscara de Preenchimento
@@ -1016,7 +1016,7 @@ x
 
 
 
-
+Atlas
 
 
 

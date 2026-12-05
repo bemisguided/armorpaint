@@ -744,8 +744,8 @@ Sierra
 Escala
 Escalar en X
 Trama
+Trama
 Script
-
 Nodos de script
 Script abierto
 Scripts
@@ -867,10 +867,10 @@ Mosaicos X
 Mosaicos Y
 
 Hoja de mosaicos
+Hoja de mosaicos
 Animación de hoja de mosaicos
 Tiempo
 Línea de tiempo
-
 A grados
 Rellenar Capa
 a máscara de relleno
@@ -1016,7 +1016,7 @@ x
 
 
 
-
+Atlas
 
 
 
