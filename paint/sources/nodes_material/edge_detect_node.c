@@ -405,35 +405,36 @@ char *edge_detect_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
 void edge_detect_node_init() {
 
 	ui_node_t *edge_detect_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
-	                .name   = _tr("Edge Detect"),
-	                .type   = "TEX_EDGE_DETECT",
-	                .x      = 0,
-	                .y      = 0,
-	                .color  = NODES_MATERIAL_IMAGE_COLOR,
-	                .inputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Edge Width"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(EDGE_DETECT_DEFAULT_WIDTH), 0.0, EDGE_DETECT_WIDTH_MAX, 1000),
-	                        make_image_node_socket(_tr("Tolerance"), "VALUE", NODES_MATERIAL_VALUE_COLOR, f32_array_create_x(EDGE_DETECT_DEFAULT_TOLERANCE), 0.0, 1.0, 100),
-	                    },
-	                    3),
-	                .outputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                    },
-	                    1),
-	                .buttons = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_setting(_tr("Size"), "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS),
-	                        make_image_node_state_button(),
-	                        make_image_node_setting(_tr("Mode"), "ENUM", 0, "Gradient\nBoundary"),
-	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                    },
-	                    4),
-	                .width = 0,
-	                .flags = 0});
+	    ui_node_create((ui_node_t){.id     = 0,
+	                               .name   = _tr("Edge Detect"),
+	                               .type   = "TEX_EDGE_DETECT",
+	                               .x      = 0,
+	                               .y      = 0,
+	                               .color  = NODES_MATERIAL_IMAGE_COLOR,
+	                               .inputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Image"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(1.0), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Edge Width"), "VALUE", NODES_MATERIAL_VALUE_COLOR,
+	                                                              f32_array_create_x(EDGE_DETECT_DEFAULT_WIDTH), 0.0, EDGE_DETECT_WIDTH_MAX, 1000),
+	                                       make_image_node_socket(_tr("Tolerance"), "VALUE", NODES_MATERIAL_VALUE_COLOR,
+	                                                              f32_array_create_x(EDGE_DETECT_DEFAULT_TOLERANCE), 0.0, 1.0, 100),
+	                                   },
+	                                   3),
+	                               .outputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Image"), "VALUE", NODES_MATERIAL_IMAGE_COLOR, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                   },
+	                                   1),
+	                               .buttons = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_setting(_tr("Size"), "ENUM", 1, MAKE_IMAGE_NODE_SIZE_ITEMS),
+	                                       make_image_node_state_button(),
+	                                       make_image_node_setting(_tr("Mode"), "ENUM", 0, "Gradient\nBoundary"),
+	                                       make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	                                   },
+	                                   4),
+	                               .width = 0,
+	                               .flags = 0});
 
 	any_array_push(nodes_material_filter, edge_detect_node_def);
 	any_map_set(parser_material_node_values, "TEX_EDGE_DETECT", edge_detect_node_value);
