@@ -6,8 +6,9 @@
 // image_node_type_t.image_input2, in both directions: the Map is evaluated in image space like the Image, as the baked node did, so a Map
 // node with an unlinked Vector sees the image uv, not bposition of the mesh); the material shader reads the Image at p + d, repeating,
 // so the warp, the smear and every number are in the shader and a slider never captures again. An unlinked Map is a literal. An Image or Map linked
-// straight to the Image output of a baked node reads that node's result instead (no copy). With Wrap Edges on (the default) the image repeats, so the warp wraps around the edges; off, samples outside
-// the image (the warp tap and the Map reads) clamp to the nearest edge pixel. This is Directional Warp and Slope Blur in one node.
+// straight to the Image output of a baked node reads that node's result instead (no copy). With Wrap Edges on (the default) the image repeats, so the warp
+// wraps around the edges; off, samples outside the image (the warp tap and the Map reads) clamp to the nearest edge pixel. This is Directional Warp and Slope
+// Blur in one node.
 //
 // Every output pixel reads the image at p + d, like the Warp node of the Color menu (tex_coord + direction * mask): the content
 // moves AGAINST d, so with a positive Strength it moves against the Angle (a negative Strength moves it along the Angle):
@@ -81,10 +82,10 @@ static char *image_warp_node_capture(ui_node_t *node) {
 }
 
 static image_node_type_t image_warp_node_image_type = {
-    .type                 = "TEX_IMAGE_WARP",
-    .size                 = image_warp_node_size,
-    .capture              = image_warp_node_capture,
-    .capture_format       = IMAGE_CAPTURE_R32F, // A float plane per capture: the slope of the Map is a difference times the Capture Size, half floats would be noise
+    .type           = "TEX_IMAGE_WARP",
+    .size           = image_warp_node_size,
+    .capture        = image_warp_node_capture,
+    .capture_format = IMAGE_CAPTURE_R32F, // A float plane per capture: the slope of the Map is a difference times the Capture Size, half floats would be noise
     .pass_through_capture = true,
     .image_input          = IMAGE_WARP_INPUT_IMAGE,
     .image_input2         = image_warp_node_second_input,
@@ -112,7 +113,8 @@ static char *image_warp_node_warp(ui_node_t *node) {
 		if (image_warp_node_second_input(node) >= 0) {
 			// Central differences of the Map one capture pixel to each side, 0..1 clamped, in Map units per image width
 			static const char *sides[4]   = {"r", "l", "u", "d"};
-			static const char *offsets[4] = {"float2(1.0 / %s_size, 0.0)", "float2(-1.0 / %s_size, 0.0)", "float2(0.0, 1.0 / %s_size)", "float2(0.0, -1.0 / %s_size)"};
+			static const char *offsets[4] = {"float2(1.0 / %s_size, 0.0)", "float2(-1.0 / %s_size, 0.0)", "float2(0.0, 1.0 / %s_size)",
+			                                 "float2(0.0, -1.0 / %s_size)"};
 			for (i32 i = 0; i < 4; ++i) {
 				char *var = string_tmp("%s_m%s", name, sides[i]);
 				char *uv  = string_tmp("%s_p + %s", name, string_tmp((char *)offsets[i], name));
@@ -123,8 +125,8 @@ static char *image_warp_node_warp(ui_node_t *node) {
 			parser_material_write(parser_material_kong,
 			                      string_tmp("float %s_gy = (clamp(%s_mu.r, 0.0, 1.0) - clamp(%s_md.r, 0.0, 1.0)) * 0.5 * %s_size;", name, name, name, name));
 			parser_material_write(parser_material_kong, string_tmp("float %s_g = sqrt(%s_gx * %s_gx + %s_gy * %s_gy);", name, name, name, name, name));
-			parser_material_write(parser_material_kong, string_tmp("float2 %s_d = float2(%s_gx, %s_gy) * (min(%s_g, 1.0) / max(%s_g, 0.000001) * %s_strength);", name, name,
-			                                                       name, name, name, name));
+			parser_material_write(parser_material_kong, string_tmp("float2 %s_d = float2(%s_gx, %s_gy) * (min(%s_g, 1.0) / max(%s_g, 0.000001) * %s_strength);",
+			                                                       name, name, name, name, name, name));
 		}
 		else {
 			parser_material_write(parser_material_kong, string_tmp("float2 %s_d = float2(0.0, 0.0);", name)); // A flat Map does not move anything
@@ -142,8 +144,8 @@ static char *image_warp_node_warp(ui_node_t *node) {
 		}
 		char *angle = parser_material_parse_value_input(node->inputs->buffer[IMAGE_WARP_INPUT_ANGLE], false);
 		parser_material_write(parser_material_kong, string_tmp("float %s_angle = (%s) * (3.14159265 / 180.0);", name, angle));
-		parser_material_write(parser_material_kong, string_tmp("float2 %s_d = float2(cos(%s_angle), sin(%s_angle)) * (%s_strength * clamp(%s, 0.0, 1.0));", name,
-		                                                       name, name, name, map));
+		parser_material_write(parser_material_kong, string_tmp("float2 %s_d = float2(cos(%s_angle), sin(%s_angle)) * (%s_strength * clamp(%s, 0.0, 1.0));",
+		                                                       name, name, name, name, map));
 	}
 	ui_node_socket_t *blur_socket = node->inputs->buffer[IMAGE_WARP_INPUT_BLUR];
 	if (parser_material_get_input_link(blur_socket) == NULL && blur_socket->default_value->buffer[0] <= 0.0f) {
@@ -163,7 +165,8 @@ static char *image_warp_node_warp(ui_node_t *node) {
 	parser_material_write(parser_material_kong, string_tmp("float %s_sum = 0.0;", name));
 	parser_material_write(parser_material_kong, string_tmp("for (int i = 0; i < int(%s_taps); i += 1) {", name));
 	// 0 to 1 along the segment from p + d * (1 - blur) to p + d
-	parser_material_write(parser_material_kong, string_tmp("float %s_k = 1.0 - %s_blur + %s_blur * (float(i) / max(%s_taps - 1.0, 1.0));", name, name, name, name));
+	parser_material_write(parser_material_kong,
+	                      string_tmp("float %s_k = 1.0 - %s_blur + %s_blur * (float(i) / max(%s_taps - 1.0, 1.0));", name, name, name, name));
 	parser_material_write(parser_material_kong, string_tmp("if (%s_taps < 1.5) {", name));
 	parser_material_write(parser_material_kong, string_tmp("%s_k = 1.0;", name));
 	parser_material_write(parser_material_kong, "}");
