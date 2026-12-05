@@ -486,8 +486,8 @@ static void tab_layers_tiles_items_draw(slot_layer_t *l) {
 	bool changed = tab_layers_coverage_all_check(l, true);
 	ui_menu_separator();
 	for (i32 i = 0; i < util_udim_count(); ++i) {
-		i32  tile     = util_udim_tile(i);
-		bool excluded = !layer_ancestors_cover_tile(l, tile);
+		i32   tile     = util_udim_tile(i);
+		bool  excluded = !layer_ancestors_cover_tile(l, tile);
 		char *text     = string_tmp("%d", tile);
 		if (!tab_meshes_tile_used(tile)) {
 			any_map_t *vars = any_map_create();

@@ -9,7 +9,7 @@
 #define UTIL_UDIM_MAX_SIDE 8192
 
 #define UTIL_UDIM_FIRST_TILE 1001
-#define UTIL_UDIM_LAST_TILE 2000
+#define UTIL_UDIM_LAST_TILE  2000
 
 int util_udim_compare_i32(const void *a, const void *b) {
 	i32 x = *(i32 *)a;
