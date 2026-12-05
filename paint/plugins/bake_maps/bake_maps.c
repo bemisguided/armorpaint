@@ -119,12 +119,12 @@ typedef struct bake_rays_pair {
 	i32 slot;   // Udim atlas slot
 } bake_rays_pair_t;
 
-static bool              bake_rays_per_object = false; // Udim project, set with the pairs
-static bake_rays_pair_t *bake_rays_pairs      = NULL;
-static i32               bake_rays_pair_count = 0;
-static u64               bake_rays_pairs_key  = 0;
-static u8              **bake_rays_outs       = NULL; // RGBA8 per pair
-static i32               bake_rays_outs_count = 0;
+static bool              bake_rays_per_object  = false; // Udim project, set with the pairs
+static bake_rays_pair_t *bake_rays_pairs       = NULL;
+static i32               bake_rays_pair_count  = 0;
+static u64               bake_rays_pairs_key   = 0;
+static u8              **bake_rays_outs        = NULL; // RGBA8 per pair
+static i32               bake_rays_outs_count  = 0;
 static i32               bake_rays_texmap_pair = -2; // Pair the texmap is built for, -1 the whole layout, -2 none
 static i32               bake_rays_bake_pair   = -1; // Pair being baked
 static i32               bake_rays_current     = 0;  // Result shown by the preview and edited by the inpaint tool
@@ -2340,10 +2340,10 @@ static minic_val_t bake_maps_end(minic_val_t *a, int n) {
 #define INPAINT_PATCH     4 // Patch half size, 9x9 patches
 #define INPAINT_PREVIEW   1024
 
-static u8            *inpaint_mask      = NULL; // At the layout resolution of the map being repaired
-static i32            inpaint_mask_w    = 0;
-static i32            inpaint_mask_h    = 0;
-static i32            inpaint_mask_pair = -2; // Pair of the layout the mask is in, -1 the whole layout
+static u8 *inpaint_mask      = NULL; // At the layout resolution of the map being repaired
+static i32 inpaint_mask_w    = 0;
+static i32 inpaint_mask_h    = 0;
+static i32 inpaint_mask_pair = -2; // Pair of the layout the mask is in, -1 the whole layout
 // Stamps of the stroke (center xyz, radius), replayed into the mask when a map of another layout is repaired:
 // per object results (one tile) and gpu atlas maps can be repaired by the same stroke
 static f32           *inpaint_stamps      = NULL;
@@ -3142,9 +3142,9 @@ static minic_val_t bake_maps_set_result(minic_val_t *a, int n) {
 			inpaint_mask        = NULL;
 			inpaint_mask_pair   = -2;
 			inpaint_stamp_count = 0;
-			inpaint_has_mask = false;
-			inpaint_has_last = false;
-			inpaint_dirty    = true;
+			inpaint_has_mask    = false;
+			inpaint_has_last    = false;
+			inpaint_dirty       = true;
 		}
 	}
 	return minic_val_int(bake_rays_pair_count);
