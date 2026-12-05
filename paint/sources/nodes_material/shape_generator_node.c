@@ -222,39 +222,38 @@ void shape_generator_node_init() {
 	u32 value_color = NODES_MATERIAL_VALUE_COLOR;
 
 	ui_node_t *shape_generator_node_def =
-	    ALLOC_INIT(ui_node_t,
-	               {.id     = 0,
-	                .name   = _tr("Shape Generator"),
-	                .type   = "SHAPE_GENERATOR",
-	                .x      = 0,
-	                .y      = 0,
-	                .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
-	                .inputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Width"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Height"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Position X"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Position Y"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
-	                        make_image_node_socket(_tr("Rotation"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
-	                        make_image_node_socket(_tr("Corner Radius"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 0.5, 100),
-	                        make_image_node_socket(_tr("Edge Softness"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                        make_image_node_vector_socket(),
-	                    },
-	                    SHAPE_GENERATOR_INPUT_COUNT),
-	                .outputs = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
-	                    },
-	                    1),
-	                .buttons = any_array_create_from_raw(
-	                    (void *[]){
-	                        make_image_node_setting(_tr("Shape"), "ENUM", 0, "Circle\nSquare\nRectangle"),
-	                        make_image_node_setting(_tr("Invert"), "BOOL", 0, NULL),
-	                        make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
-	                    },
-	                    SHAPE_GENERATOR_BUTTON_COUNT),
-	                .width = 0,
-	                .flags = 0});
+	    ui_node_create((ui_node_t){.id     = 0,
+	                               .name   = _tr("Shape Generator"),
+	                               .type   = "SHAPE_GENERATOR",
+	                               .x      = 0,
+	                               .y      = 0,
+	                               .color  = NODES_MATERIAL_PASS_THROUGH_COLOR, // A pass-through node, not an orange image node
+	                               .inputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Width"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Height"), "VALUE", value_color, f32_array_create_x(0.5), 0.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Position X"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Position Y"), "VALUE", value_color, f32_array_create_x(0.0), -1.0, 1.0, 100),
+	                                       make_image_node_socket(_tr("Rotation"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 360.0, 10),
+	                                       make_image_node_socket(_tr("Corner Radius"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 0.5, 100),
+	                                       make_image_node_socket(_tr("Edge Softness"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                       make_image_node_vector_socket(),
+	                                   },
+	                                   SHAPE_GENERATOR_INPUT_COUNT),
+	                               .outputs = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_socket(_tr("Image"), "VALUE", value_color, f32_array_create_x(0.0), 0.0, 1.0, 100),
+	                                   },
+	                                   1),
+	                               .buttons = any_array_create_from_raw(
+	                                   (void *[]){
+	                                       make_image_node_setting(_tr("Shape"), "ENUM", 0, "Circle\nSquare\nRectangle"),
+	                                       make_image_node_setting(_tr("Invert"), "BOOL", 0, NULL),
+	                                       make_image_node_setting(_tr("Wrap Edges"), "BOOL", 1, NULL),
+	                                   },
+	                                   SHAPE_GENERATOR_BUTTON_COUNT),
+	                               .width = 0,
+	                               .flags = 0});
 
 	any_array_push(nodes_material_pattern, shape_generator_node_def);
 	any_map_set(parser_material_node_values, "SHAPE_GENERATOR", shape_generator_node_value);
