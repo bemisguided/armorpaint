@@ -20,6 +20,7 @@ Absoluto
 
 Añadir
 Añadir animación
+
 Añadir muestra
 
 Añadir nueva muestra
@@ -691,6 +692,7 @@ Reimportar malla
 Reimportar texturas
 Desplazamiento relativo
 Eliminar
+
 
 Renombrar capa
 Renderizar

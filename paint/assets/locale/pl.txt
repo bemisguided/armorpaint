@@ -20,6 +20,7 @@ Bezwględna
 
 Dodaj
 Dodaj animację
+
 Dodaj próbkę
 
 Dodaj nową próbkę
@@ -691,6 +692,7 @@ Zaimportuj model ponownie
 Zaimportuj tekstury ponownie
 Przesunięcie względne
 Usuń
+
 
 Zmień nazwę warstwy
 Renderer

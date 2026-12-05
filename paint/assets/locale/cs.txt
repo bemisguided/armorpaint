@@ -20,6 +20,7 @@ Absolutní
 
 Přidat
 Přidat animaci
+
 Přidat vzorek
 
 Přidat nový vzorek
@@ -691,6 +692,7 @@ Znovu importovat síť
 Znovu importovat textury
 Relativní posun
 Odstranit
+
 
 Přejmenovat vrstvu
 Renderovací engine

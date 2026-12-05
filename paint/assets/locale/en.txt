@@ -20,6 +20,7 @@ Absolute
 Active stop
 Add
 Add Animation
+Add Frame
 Add Swatch
 Add color stop
 Add new swatch
@@ -692,6 +693,7 @@ Reimport Textures
 Relative Offset
 Remove
 Rename
+Remove from Frame
 Rename Layer
 Renderer
 Reoriented
