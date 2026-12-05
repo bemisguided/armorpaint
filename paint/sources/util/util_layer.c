@@ -1751,17 +1751,7 @@ bool layers_object_slot_mask(mesh_object_t *o, i32 slot) {
 	draw_set_pipeline(NULL);
 	draw_end();
 
-	if (g_config->dilate_radius > 0) {
-		gpu_texture_t *dilatemap = util_uv_dilatemap;
-		util_uv_dilatemap        = rt->_image;
-		_gpu_begin(pipes_temp_mask_image, NULL, NULL, GPU_CLEAR_NONE, 0, 0.0);
-		_layers_coverage_scissor(slot);
-		render_path_bind_target("coverage_mask", "tex");
-		render_path_draw_shader_keep_target("Scene/dilate_pass/dilate_pass");
-		gpu_disable_scissor();
-		gpu_end();
-		util_uv_dilatemap = dilatemap;
-	}
+	_layers_coverage_dilate(rt->_image, NULL, -1, slot);
 	return true;
 }
 
