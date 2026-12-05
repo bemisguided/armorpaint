@@ -25,9 +25,9 @@
 // Udim: udim_tiles is the project tile list, mesh_tiles[i] the tile index per vertex of paint object i (empty = none, linked
 // duplicates store none), and the "tex" vertex array of mesh_datas always holds tile-local uvs, never the runtime atlas uvs.
 
-static i16_array_t     project_format_no_tiles    = {0};  // Mesh with no tile data, every vertex is in 1001
-static any_array_t    *project_format_saved_tiles = NULL; // Copies of the tile arrays project_t.mesh_tiles points to since the last save
-static i32_array_t     project_format_no_values   = {0};  // i32 array value of a key that has none
+static i16_array_t  project_format_no_tiles    = {0};  // Mesh with no tile data, every vertex is in 1001
+static any_array_t *project_format_saved_tiles = NULL; // Copies of the tile arrays project_t.mesh_tiles points to since the last save
+static i32_array_t  project_format_no_values   = {0};  // i32 array value of a key that has none
 
 // One metas entry, fields in declaration order
 static void project_format_encode_meta(meta_t *m) {
