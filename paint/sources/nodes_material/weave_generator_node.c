@@ -5,20 +5,22 @@
 // pixel in the material shader: no baked result, no Size, no state row, no Texture section, resolution independent, every number input linkable per
 // pixel. Fork only (never proposed upstream). Spec: armorpaint-admin specs/image-nodes/WEAVE_GENERATOR_PROPOSAL.md (decisions of 2026-11-23).
 //
-// Outputs (all grey VALUE): Height (0 = black corner squares, the grey of the thread underneath in a gap line, up to 1 on a ribbon), Mask (1 on a ribbon, 0 in a gap) and ID (one
-// value per ribbon, 0..1, a hash of the ribbon's start cell and orientation, so it can drive a Color Ramp or a Tile UV).
-// Inputs (Parameters, the order of the Substance Designer node): Tile X, Tile Y (1..20), Shape (0..1), Weave (1..10, rounded per pixel), Gap X, Gap Y (0..1), then the Vector coordinate
-// input LAST. Setting (General): Wrap Edges (on). The coordinate comes from make_image_node_coord (the rule of all coordinate generators).
+// Outputs (all grey VALUE): Height (0 = black corner squares, the grey of the thread underneath in a gap line, up to 1 on a ribbon), Mask (1 on a ribbon, 0 in
+// a gap) and ID (one value per ribbon, 0..1, a hash of the ribbon's start cell and orientation, so it can drive a Color Ramp or a Tile UV). Inputs (Parameters,
+// the order of the Substance Designer node): Tile X, Tile Y (1..20), Shape (0..1), Weave (1..10, rounded per pixel), Gap X, Gap Y (0..1), then the Vector
+// coordinate input LAST. Setting (General): Wrap Edges (on). The coordinate comes from make_image_node_coord (the rule of all coordinate generators).
 //
-// The structure (measured on real Substance Designer outputs, spec section 8; ALL formulas are in the shader text, the tuning constants at its top): the lattice has 2 Tile Weave cells per
-// axis; a ribbon is Weave cells long and ONE cell wide; the ribbons form a diagonal basket: the cell (cx, cy) is horizontal when (cx - cy) mod 2 Weave is 0 or above Weave and vertical
-// otherwise (Weave 1: the plain weave checker). Two parallel neighbouring ribbons are separated by a grey gap line (Gap X, Gap Y: the thickness of a vertical, a horizontal line in cells, 0..1); where a ribbon END meets the side of a perpendicular one, the ending ribbon dives UNDER: it continues beneath the band and is shaded by a drop shadow
-// (depth 0.5 at the edge, falling with the square of the distance, length 0.5 Shape Weave cells), the other ribbon is cut sharply at half a gap from the cell edge; a black square sits on every
-// lattice vertex. Both ends of every ribbon are shaded alike.
+// The structure (measured on real Substance Designer outputs, spec section 8; ALL formulas are in the shader text, the tuning constants at its top): the
+// lattice has 2 Tile Weave cells per axis; a ribbon is Weave cells long and ONE cell wide; the ribbons form a diagonal basket: the cell (cx, cy) is horizontal
+// when (cx - cy) mod 2 Weave is 0 or above Weave and vertical otherwise (Weave 1: the plain weave checker). Two parallel neighbouring ribbons are separated by
+// a grey gap line (Gap X, Gap Y: the thickness of a vertical, a horizontal line in cells, 0..1); where a ribbon END meets the side of a perpendicular one, the
+// ending ribbon dives UNDER: it continues beneath the band and is shaded by a drop shadow (depth 0.5 at the edge, falling with the square of the distance,
+// length 0.5 Shape Weave cells), the other ribbon is cut sharply at half a gap from the cell edge; a black square sits on every lattice vertex. Both ends of
+// every ribbon are shaded alike.
 //
-// Anti-aliasing (decision D9): the pixel is the screen space uv derivative as in the Shape Generator. Ribbon edges are filtered by the area covered in one pixel, and when the cells are
-// smaller than a pixel the pattern fades to its mean value (closed form per output).
-// Tiling: the weave has period 2 Weave cells and the lattice 2 Tile Weave, so the unit square repeats seamlessly for EVERY Tile X and Tile Y.
+// Anti-aliasing (decision D9): the pixel is the screen space uv derivative as in the Shape Generator. Ribbon edges are filtered by the area covered in one
+// pixel, and when the cells are smaller than a pixel the pattern fades to its mean value (closed form per output). Tiling: the weave has period 2 Weave cells
+// and the lattice 2 Tile Weave, so the unit square repeats seamlessly for EVERY Tile X and Tile Y.
 
 // The shader (kong). Written in the common subset of kong and C (plain float functions, no ints, no ternary) so that the host test compiles this very
 // text. Units: u and v are the (wrapped) texture coordinate, px is the uv size of one pixel.
@@ -202,7 +204,8 @@ static char *weave_generator_node_pixel(char *store, char *uv) {
 	if (!parser_material_is_frag) {
 		return "0.0009765625";
 	}
-	parser_material_write(parser_material_kong, string_tmp("float %s_px = max(abs(ddx(%s.x)) + abs(ddy(%s.x)), abs(ddx(%s.y)) + abs(ddy(%s.y)));", store, uv, uv, uv, uv));
+	parser_material_write(parser_material_kong,
+	                      string_tmp("float %s_px = max(abs(ddx(%s.x)) + abs(ddy(%s.x)), abs(ddx(%s.y)) + abs(ddy(%s.y)));", store, uv, uv, uv, uv));
 	return string_tmp("%s_px", store);
 }
 
@@ -216,8 +219,9 @@ static char *weave_generator_node_value_at(ui_node_t *node, char *uv, char *uv_u
 		in[i] = i < node->inputs->length ? parser_material_parse_value_input(node->inputs->buffer[i], false) : "0.0";
 	}
 	char *px = weave_generator_node_pixel(store, uv_unwrapped);
-	return string_tmp("weave_eval(%d.0, %s.x, %s.y, %s, %s, %s, %s, %s, %s, %s)", weave_generator_node_output, uv, uv, in[WEAVE_GENERATOR_INPUT_TILE_X], in[WEAVE_GENERATOR_INPUT_TILE_Y],
-	                  in[WEAVE_GENERATOR_INPUT_SHAPE], in[WEAVE_GENERATOR_INPUT_WEAVE], in[WEAVE_GENERATOR_INPUT_GAP_X], in[WEAVE_GENERATOR_INPUT_GAP_Y], px);
+	return string_tmp("weave_eval(%d.0, %s.x, %s.y, %s, %s, %s, %s, %s, %s, %s)", weave_generator_node_output, uv, uv, in[WEAVE_GENERATOR_INPUT_TILE_X],
+	                  in[WEAVE_GENERATOR_INPUT_TILE_Y], in[WEAVE_GENERATOR_INPUT_SHAPE], in[WEAVE_GENERATOR_INPUT_WEAVE], in[WEAVE_GENERATOR_INPUT_GAP_X],
+	                  in[WEAVE_GENERATOR_INPUT_GAP_Y], px);
 }
 
 // The float expression of one output (a stored variable, written once per output): one evaluation per projection under triplanar for an unlinked Vector
@@ -231,7 +235,8 @@ static char *weave_generator_node_output_value(ui_node_t *node, ui_node_socket_t
 	}
 	weave_generator_node_output = output;
 	bool wrap                   = make_image_node_button(node, WEAVE_GENERATOR_BUTTON_WRAP) != 0.0;
-	return make_image_node_eval_coord(node, WEAVE_GENERATOR_INPUT_VECTOR, wrap, string_tmp("%s_weave%d", parser_material_store_var_name(node), output), weave_generator_node_value_at);
+	return make_image_node_eval_coord(node, WEAVE_GENERATOR_INPUT_VECTOR, wrap, string_tmp("%s_weave%d", parser_material_store_var_name(node), output),
+	                                  weave_generator_node_value_at);
 }
 
 char *weave_generator_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
