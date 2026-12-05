@@ -806,6 +806,15 @@ i32                    script_image_node_rule_state(ui_node_t *node);
 i32                    script_flood_fill_islands(ui_node_t *node);
 i32                    script_flood_fill_width(ui_node_t *node);
 f32                    script_flood_fill_pixel(ui_node_t *node, f32 u, f32 v, i32 channel);
+f32                    script_image_node_stat(ui_node_t *node, i32 which);
+f32                    script_image_node_capture_info(ui_node_t *node, i32 which);
+f32                    script_image_node_gpu_stat(ui_node_t *node, i32 which);
+f32                    script_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel);
+void                   script_image_node_test_register();
+i32                    script_image_node_result_hash(ui_node_t *node, i32 half);
+i32                    script_image_node_result_save(ui_node_t *node, char *path);
+i32                    script_image_node_dump(ui_node_t *node, char *path, i32 channel);
+f32                    script_image_node_test_capture(i32 format, i32 size, i32 x, i32 y, i32 channel);
 void                   script_flood_fill_bake(ui_node_t *node);
 void                   script_flood_fill_new_plane();
 void                   script_flood_fill_view_top();
@@ -1171,6 +1180,9 @@ i32                       make_image_node_capture_count();
 f64                       make_image_node_gpu_stat(ui_node_t *node, i32 which);
 #ifdef ARMORPAINT_TEST_NATIVES
 f64                       make_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel);
+f64                       make_image_node_stat(ui_node_t *node, i32 which);
+f64                       make_image_node_test_capture(i32 format, i32 size, i32 x, i32 y, i32 channel);
+u64                       make_image_node_result_hash(void *bytes, size_t n);
 void                      make_image_node_test_register();
 #endif
 shader_context_t         *make_image_node_gpu_shader(char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats, i32 target_count);
