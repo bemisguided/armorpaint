@@ -746,7 +746,7 @@ static f32 make_image_node_def_button_default(ui_node_t *node, i32 i) {
 
 // Copies of the items of a definition for a saved node (the shared definition is never used directly). Sockets get free ids in nodes.
 static ui_node_socket_t *make_image_node_socket_copy(ui_node_socket_t *d, ui_node_t *node, ui_node_t_array_t *nodes) {
-	ui_node_socket_t *soc = ALLOC_INIT(ui_node_socket_t, {0});
+	ui_node_socket_t *soc = calloc(1, sizeof(ui_node_socket_t));
 	soc->id               = ui_get_socket_id(nodes);
 	soc->node_id          = node->id;
 	soc->name             = string_copy(d->name);
@@ -761,7 +761,7 @@ static ui_node_socket_t *make_image_node_socket_copy(ui_node_socket_t *d, ui_nod
 }
 
 static ui_node_button_t *make_image_node_button_copy(ui_node_button_t *d) {
-	ui_node_button_t *but = ALLOC_INIT(ui_node_button_t, {0});
+	ui_node_button_t *but = calloc(1, sizeof(ui_node_button_t));
 	but->name             = string_copy(d->name);
 	but->type             = string_copy(d->type);
 	but->output           = d->output;
