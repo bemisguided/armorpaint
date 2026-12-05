@@ -235,6 +235,7 @@ static void gpo_dispatch() {
 }
 
 // Float target into the pair's RGBA8 buffer, then dilated like a cpu result.
+// Thickness is a hit distance in world units, divided by the world scale to the mesh units of the cpu bake.
 static bool gpo_readback(i32 pair) {
 	buffer_t *pixels = gpu_get_texture_pixels(gpo_target);
 	u8       *out    = bake_maps_gpo_result(pair);
@@ -242,10 +243,11 @@ static bool gpo_readback(i32 pair) {
 	if (pixels == NULL || out == NULL || (size_t)pixels->length < count * 16) {
 		return false;
 	}
-	f32 *fp = (f32 *)pixels->buffer;
+	f32 *fp       = (f32 *)pixels->buffer;
+	f32  to_units = gpo_type == BAKE_TYPE_THICKNESS ? 1.0f / gpo_world_scale() : 1.0f;
 	for (size_t i = 0; i < count; ++i) {
 		for (i32 c = 0; c < 3; ++c) {
-			f32 v          = fp[i * 4 + c];
+			f32 v          = fp[i * 4 + c] * to_units;
 			v              = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
 			out[i * 4 + c] = (u8)(v * 255.0f + 0.5f);
 		}
