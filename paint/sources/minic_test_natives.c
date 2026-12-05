@@ -309,10 +309,127 @@ f32 script_flood_fill_pixel(ui_node_t *node, f32 u, f32 v, i32 channel) {
 	script_gpu_end(current, in_use);
 	i32 x = (i32)math_floor(math_min(math_max(u, 0.0), 0.9999) * image->width);
 	i32 y = (i32)math_floor(math_min(math_max(v, 0.0), 0.9999) * image->height);
+	i32 bytes_per_pixel = gpu_texture_format_size(image->format);
+	if (b == NULL || bytes_per_pixel <= 0 || (i64)b->length < (i64)(y * image->width + x + 1) * bytes_per_pixel) {
+		// The readback is shorter than the texture says (a stale texture): report instead of reading outside
+		console_error(string("script_flood_fill_pixel: readback of %d bytes for a %d x %d texture of format %d (node %s)", b != NULL ? (i32)b->length : -1,
+		                     image->width, image->height, (i32)image->format, node->type));
+		return -2.0;
+	}
+	i32 index = y * image->width + x;
+	// A pass-through node keeps its capture, in the format of the capture (a grey capture is one channel R32F: its value is in every channel)
+	if (image->format == GPU_TEXTURE_FORMAT_R32) {
+		return buffer_get_f32(b, index * 4);
+	}
+	if (image->format == GPU_TEXTURE_FORMAT_R16) {
+		return buffer_get_f16(b, index * 2);
+	}
+	if (image->format == GPU_TEXTURE_FORMAT_R8) {
+		return (f32)buffer_get_u8(b, index) / 255.0;
+	}
+	if (image->format == GPU_TEXTURE_FORMAT_RGBA32) {
+		return (f32)buffer_get_u8(b, index * 4 + channel) / 255.0;
+	}
 	if (image->format == GPU_TEXTURE_FORMAT_RGBA128) {
 		return buffer_get_f32(b, ((y * image->width + x) * 4 + channel) * 4);
 	}
 	return buffer_get_f16(b, ((y * image->width + x) * 4 + channel) * 2);
+}
+
+// Capture of a pass-through node (Tile UV): 0 renders of its capture so far, 1 width of its capture target (0: none), 2 the input is a baked
+// result bound directly (0/1), 3 captures that found the shader text unchanged (make_image_node_pass_through_info); -1 for an unknown node
+f32 script_image_node_capture_info(ui_node_t *node, i32 which) {
+	return script_image_node_ready(node) ? (f32)make_image_node_pass_through_info(node, which) : -1.0;
+}
+
+// Numbers of the node's last capture and bake (make_image_node_stat): 0 capture bytes, 1 readback bytes, 2 renders, 3 capture ms, 4 process ms
+f32 script_image_node_stat(ui_node_t *node, i32 which) {
+	return script_image_node_ready(node) ? (f32)make_image_node_stat(node, which) : -1.0;
+}
+
+// Numbers of a node with a result by reference (make_image_node_gpu_stat): 0 renders since the start, 1 ms of its last render
+f32 script_image_node_gpu_stat(ui_node_t *node, i32 which) {
+	return script_image_node_ready(node) ? (f32)make_image_node_gpu_stat(node, which) : -1.0;
+}
+
+// The GPU pass helper (make_image_node_test_gpu_pass): the value at pixel (x, y), channel, of a ping-pong result (which 0 and 2) or of the second
+// of two targets written at once (which 1)
+f32 script_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel) {
+	gpu_texture_t *current;
+	bool           in_use;
+	script_gpu_begin(&current, &in_use);
+	f32 v = (f32)make_image_node_test_gpu_pass(which, x, y, channel);
+	script_gpu_end(current, in_use);
+	return v;
+}
+
+// Registers the test only image node TEX_TEST_GPU_BAKE (make_image_node_test_register: two captures, a gpu_bake with two passes, result = Image + 0.125)
+void script_image_node_test_register() {
+	make_image_node_test_register();
+}
+
+// Hash of the bytes of the baked result texture (xxHash64 of the readback), half 0 = low 31 bits, 1 = high 31 bits; -1 when not baked.
+// Bit identical results give the same hash: the proof that a capture format change did not change a bake.
+i32 script_image_node_result_hash(ui_node_t *node, i32 half) {
+	gpu_texture_t *image = script_flood_fill_result(node);
+	if (image == NULL) {
+		return -1;
+	}
+	gpu_texture_t *current;
+	bool           in_use;
+	script_gpu_begin(&current, &in_use);
+	buffer_t *b = gpu_get_texture_pixels(image);
+	script_gpu_end(current, in_use);
+	u64 h = make_image_node_result_hash(b->buffer, (size_t)b->length);
+	return (i32)(half == 0 ? (h & 0x7fffffffu) : ((h >> 32) & 0x7fffffffu));
+}
+
+// Writes one channel (0..3) of the baked result texture of node to path as raw float32 (width * height values, row after row from the top), for
+// the host comparison of a GPU bake with its cpu reference; returns the width, -1 when the node has no result or the file cannot be written.
+i32 script_image_node_dump(ui_node_t *node, char *path, i32 channel) {
+	gpu_texture_t *image = script_flood_fill_result(node);
+	if (image == NULL || channel < 0 || channel > 3 || image->format != GPU_TEXTURE_FORMAT_RGBA128) {
+		return -1;
+	}
+	gpu_texture_t *current;
+	bool           in_use;
+	script_gpu_begin(&current, &in_use);
+	buffer_t *b = gpu_get_texture_pixels(image);
+	script_gpu_end(current, in_use);
+	i32       n   = image->width * image->height;
+	buffer_t *out = buffer_create(n * 4);
+	for (i32 i = 0; i < n; ++i) {
+		buffer_set_f32(out, i * 4, buffer_get_f32(b, (i * 4 + channel) * 4));
+	}
+	iron_file_save_bytes(script_resolve_path(path), out, (u64)(n * 4));
+	return image->width;
+}
+
+// Saves the raw bytes of the baked result texture of a node (the readback as the GPU holds it: 8 bytes per pixel for RGBA64, 16 for RGBA128, row after row)
+// to a file; returns the byte count, -1 when the node has no result. For host comparisons of a GPU baked result with a reference (Edge Detect).
+i32 script_image_node_result_save(ui_node_t *node, char *path) {
+	gpu_texture_t *image = script_flood_fill_result(node);
+	if (image == NULL || path == NULL) {
+		return -1;
+	}
+	gpu_texture_t *current;
+	bool           in_use;
+	script_gpu_begin(&current, &in_use);
+	buffer_t *b = gpu_get_texture_pixels(image);
+	script_gpu_end(current, in_use);
+	iron_file_save_bytes(path, b, (i32)b->length);
+	return (i32)b->length;
+}
+
+// Capture format round trip (make_image_node_test_capture): the value of float4(u, v, 0.25, 1) at pixel (x, y), channel c, of a size x size
+// capture in a format (IMAGE_CAPTURE_*); channel -1 the channels of the format, -2 the bytes, -3 the start of the next capture
+f32 script_image_node_test_capture(i32 format, i32 size, i32 x, i32 y, i32 channel) {
+	gpu_texture_t *current;
+	bool           in_use;
+	script_gpu_begin(&current, &in_use);
+	f32 v = (f32)make_image_node_test_capture(format, size, x, y, channel);
+	script_gpu_end(current, in_use);
+	return v;
 }
 
 void script_flood_fill_bake(ui_node_t *node) {
