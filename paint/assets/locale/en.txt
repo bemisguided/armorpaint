@@ -316,6 +316,7 @@ Fill Mask
 Fill Mode
 Filter
 Filter Textures
+Filter...
 Flat
 Flatten
 Flip X
@@ -538,6 +539,7 @@ New White Mask
 Next
 Next stop
 No
+No matches
 No response
 Node
 Node Previews
@@ -676,6 +678,9 @@ Random
 Randomness
 Range
 Ratio
+Receiver Node
+Receiver has no Sender named
+Receiver loop, Sender depends on its own Receiver:
 Recent
 Redo {step}
 Reflect
@@ -753,6 +758,7 @@ Select Hidden
 Select Material
 Select Visible
 Selected
+Sender Node
 Sensitivity
 Separate Color
 Separate Vector

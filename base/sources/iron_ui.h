@@ -506,6 +506,7 @@ typedef enum ui_node_flag {
 	UI_NODE_FLAG_COLLAPSED = 1,
 	UI_NODE_FLAG_PREVIEW   = 2,
 	UI_NODE_FLAG_CODE_HIDE = 4,
+	UI_NODE_FLAG_DOT       = 8,
 	// Bits 8 and up: section n (ui_node_section_t, index in the list of its node type) uses bit 8 + n, at most UI_NODE_SECTIONS_MAX sections.
 	// A set bit means "toggled away from the default of the section" (closed_by_default), so 0, the value of every node saved before and of every new node,
 	// is the default state of all sections. Presentation only: no undo step, no compile, no format change (flags is saved as is).
@@ -514,6 +515,11 @@ typedef enum ui_node_flag {
 	// the order was changed (Texture first), remapped once on load by make_image_node_sections_remap. Every node of the new layout carries it.
 	UI_NODE_FLAG_SECTIONS_V2 = 128,
 } ui_node_flag_t;
+
+typedef enum ui_dot_state {
+	UI_DOT_PARTNER = 1,
+	UI_DOT_ERROR   = 2,
+} ui_dot_state_t;
 
 #define UI_NODE_SECTIONS_MAX 23
 
@@ -638,6 +644,22 @@ extern bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int);
 extern const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *);
 extern bool ui_nodes_grid_snap;
 extern int  ui_nodes_value_decimals;
+extern char *(*ui_nodes_on_dot_label)(ui_node_t *);
+extern int (*ui_nodes_on_dot_state)(ui_node_t *);
+extern void (*ui_nodes_on_dot_frame)(ui_node_canvas_t *);
+extern void (*ui_nodes_on_dot_overlay)(ui_node_canvas_t *);
+extern void (*ui_nodes_on_dot_label_double_click)(ui_node_t *);
+extern void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *);
+extern void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int);
+
+void       ui_nodes_dot_edit_label(ui_node_t *node);
+void       ui_node_dot_center(ui_node_t *node, float *x, float *y);
+ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas);
+void       ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color);
+void       ui_popup(int x, int y, int w, int h, void (*commands)(ui_t *, void *, void *), void *data, void *data2);
+extern int ui_popup_h;
+extern int ui_popup_handle_node_id;
+extern void (*ui_popup_commands)(ui_t *, void *, void *);
 
 void   ui_node_canvas_encode(ui_node_canvas_t *canvas);
 size_t ui_node_canvas_encoded_size(ui_node_canvas_t *canvas);

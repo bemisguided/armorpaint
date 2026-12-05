@@ -316,6 +316,7 @@ Füllmaske
 Füllmodus
 Filter
 Texturen filtern
+
 Flach
 Abflachen
 
@@ -538,6 +539,7 @@ Neue weiße Maske
 Weiter
 
 Nein
+
 Keine Antwort
 Node
 Node Vorschauen
@@ -676,6 +678,9 @@ Zufall
 Zufälligkeit
 Bereich
 Verhältnis
+
+
+
 Neuste
 Wiederherstellen {step}
 Spiegeln
@@ -753,6 +758,7 @@ Verborgene auswählen
 Material wählen
 Sichtbare auswählen
 Ausgewählt
+
 Sensibilität
 Farbe aufteilen
 Vektor aufteilen
