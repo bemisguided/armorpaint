@@ -2261,8 +2261,8 @@ ui_node_button_t *make_image_node_state_button() {
 // Registers the sections of a pass-through node (pass_through_capture): the button order of its definition is Capture Size
 // (make_image_node_capture_size_setting), then the other settings. Like make_image_node_sections the list is in DISPLAY order and its index
 // is the flag bit (8 + index): 0 General: the other settings and the first n_general_inputs inputs, open; then the own sections (own, may be
-// NULL); without own sections the remaining inputs form one open section Parameters (n_general_inputs < 0: neither General nor Parameters, the inputs stay plain rows, Seamless); last Texture: Capture Size alone, closed by default,
-// drawn below the inputs (after_inputs). No state row, no Size.
+// NULL); without own sections the remaining inputs form one open section Parameters (n_general_inputs < 0: neither General nor Parameters, the inputs stay
+// plain rows, Seamless); last Texture: Capture Size alone, closed by default, drawn below the inputs (after_inputs). No state row, no Size.
 void make_image_node_sections_capture(ui_node_t *def, ui_node_section_t *own, i32 own_count, i32 n_general_inputs) {
 	i32                n_buttons = def->buttons->length;
 	i32                n_inputs  = def->inputs->length;

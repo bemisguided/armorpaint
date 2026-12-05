@@ -81,7 +81,8 @@ static char *seamless_node_blend(ui_node_t *node) {
 	parser_material_write(parser_material_kong, string_tmp("float %s_w10 = (1.0 - %s_w.x) * %s_w.y;", v, v, v));
 	parser_material_write(parser_material_kong, string_tmp("float %s_w01 = %s_w.x * (1.0 - %s_w.y);", v, v, v));
 	parser_material_write(parser_material_kong, string_tmp("float %s_w11 = (1.0 - %s_w.x) * (1.0 - %s_w.y);", v, v, v));
-	parser_material_write(parser_material_kong, string_tmp("float4 %s = float4(%s.rgb * %s_w00 + %s.rgb * %s_w10 + %s.rgb * %s_w01 + %s.rgb * %s_w11, 1.0);", res, a, v, b, v, c, v, d, v));
+	parser_material_write(parser_material_kong, string_tmp("float4 %s = float4(%s.rgb * %s_w00 + %s.rgb * %s_w10 + %s.rgb * %s_w01 + %s.rgb * %s_w11, 1.0);",
+	                                                       res, a, v, b, v, c, v, d, v));
 	return res;
 }
 
