@@ -287,7 +287,7 @@ i32 script_flood_fill_islands(ui_node_t *node) {
 
 // Float number index of the node's summary (the Levels histogram: 0..255 bins, 256 min, 257 max, 258 mean, 259 low, 260 high percentile), -1 when there is none
 f32 script_image_node_summary(ui_node_t *node, i32 index) {
-	f32 *summary = node != NULL ? make_image_node_summary(node) : NULL;
+	f32 *summary = script_image_node_ready(node) ? make_image_node_summary(node) : NULL;
 	return summary != NULL && index >= 0 ? summary[index] : -1.0;
 }
 

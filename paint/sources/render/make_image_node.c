@@ -1966,7 +1966,7 @@ bool make_image_node_test_ready(ui_node_t *node) {
 		make_image_node_run(force_all);
 		make_image_node_redraw_nodes();
 		s = make_image_node_state_of(node, &id);
-		if (s == NULL || make_image_node_result(node) == NULL) {
+		if (s == NULL || (make_image_node_result(node) == NULL && !(s->type != NULL && s->type->summary_only))) {
 			console_error(string("image node %s: requested by the script but no result after the bake", node->type));
 			return false;
 		}
@@ -2017,10 +2017,12 @@ void make_image_node_bake_now(ui_node_t *node) {
 }
 #endif
 
-// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none
+// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none.
+// It is shown in the node, so asking for it is a request.
 void *make_image_node_summary(ui_node_t *node) {
 	char                    *id;
 	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	make_image_node_request_state(s);
 	return s != NULL && s->has_baked ? s->summary : NULL;
 }
 
