@@ -757,7 +757,8 @@ bool make_image_node_reconcile(ui_node_t *node, ui_node_canvas_t *canvas) {
 		return false;
 	}
 	bool longer = node->inputs->length > def->inputs->length || node->outputs->length > def->outputs->length || node->buttons->length > def->buttons->length;
-	if (!longer && node->inputs->length == def->inputs->length && node->outputs->length == def->outputs->length && node->buttons->length == def->buttons->length) {
+	if (!longer && node->inputs->length == def->inputs->length && node->outputs->length == def->outputs->length &&
+	    node->buttons->length == def->buttons->length) {
 		return false;
 	}
 	if (longer) {
