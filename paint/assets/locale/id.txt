@@ -46,6 +46,7 @@ Arkuskosinus
 Arkusinus
 Arktangen2
 Arkutangen
+
 Array
 
 Aset
@@ -147,6 +148,7 @@ Gabung Warna
 Gabung XYZ
 Kompas
 Konfirmasi
+
 Konsol
 Model Konsol
 Konstan
@@ -296,6 +298,7 @@ Filter Tekstur
 Rata
 Ratakan
 Kurva Float
+
 Lantai
 Modulo Lantai
 Terbang
@@ -461,6 +464,7 @@ Mesh
 Logam
 Min
 Min Maks
+
 Minimum
 Cermin
 Campur
@@ -682,6 +686,7 @@ Sculpt
 Lapisan Sculpt
 Cari
 Cari node
+
 Segmen
 Pilih
 Pilih Semua

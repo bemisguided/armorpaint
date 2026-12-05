@@ -46,6 +46,7 @@ Arcocosseno
 Arcoseno
 Arctan2
 Arco tangente
+
 Matriz
 
 Ativo
@@ -147,6 +148,7 @@ Combinar Cor
 Combinar XYZ
 Bússola
 Confirmar
+
 Console
 Modelo do Console
 Constante
@@ -296,6 +298,7 @@ Filtrar Texturas
 Plano
 Achatar
 Curva de Float
+
 Chão
 Módulo Piso
 Voar
@@ -461,6 +464,7 @@ Malhas
 Metálico
 Mínimo
 Mínimo Máximo
+
 Mínimo
 Espelhar
 Misturar
@@ -682,6 +686,7 @@ Escultura
 Camada de Escultura
 Procurar
 Procurar por Nós
+
 Segmentos
 Selecionar
 Selecionar Tudo

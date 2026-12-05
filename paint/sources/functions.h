@@ -1795,6 +1795,7 @@ void              advanced_blur_node_init();
 void              sky_texture_node_init();
 void              terrain_node_init();
 void              blur_node_init();
+void              flood_fill_node_init();
 void              tile_uv_node_init();
 void              levels_node_init();
 void              distance_node_init();

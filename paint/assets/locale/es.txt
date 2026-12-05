@@ -46,6 +46,7 @@ Arc coseno
 Arc seno
 Arc tangente 2
 Arc tangente
+
 Matriz
 
 Recurso
@@ -147,6 +148,7 @@ Combinar color
 Combinar XYZ
 Gizmo orientación
 Confirmar
+
 Consola
 Modelo de consola
 Constante
@@ -296,6 +298,7 @@ Filtrar texturas
 Plano
 Aplanar
 Curva de valor
+
 Piso
 Módulo hacia abajo
 Volar
@@ -461,6 +464,7 @@ Mallas
 Metálico
 Mín
 Mín Máx
+
 Mínimo
 Espejo
 Mezcla
@@ -682,6 +686,7 @@ Escultura
 Capa de escultura
 Buscar
 Buscar nodos
+
 Segmentos
 Seleccionar
 Seleccionar todo

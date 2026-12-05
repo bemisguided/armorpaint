@@ -46,6 +46,7 @@ Arkusz koszinusz
 Arkusz szinusz
 Arkusz tangens 2
 Arkusz tangens
+
 Tömb
 
 Asset
@@ -147,6 +148,7 @@ Szín egyesítése
 XYZ egyesítése
 Iránytű
 Megerősítés
+
 Konzol
 Konzol modell
 Állandó
@@ -296,6 +298,7 @@ Textúrák szűrése
 Lapos
 Lapítás
 Float görbe
+
 Padló
 Lefelé kerekített modulo
 Repülés (Fly)
@@ -461,6 +464,7 @@ Hálók
 Fémes (Metallic)
 Min
 Min Max
+
 Minimum
 Tükrözés
 Keverés
@@ -682,6 +686,7 @@ Szobrászat
 Szobrász réteg
 Keresés
 Csomópontok keresése
+
 Szegmensek
 Kijelölés
 Összes kijelölése
