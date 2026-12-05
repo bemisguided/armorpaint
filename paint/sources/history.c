@@ -664,10 +664,13 @@ bool history_copy_to_undo(i32 from_id, i32 to_id, bool is_mask) {
 	return true;
 }
 
+// Returns false and leaves the undo ring as it was when one of the layers cannot be copied
 bool history_copy_merging_layers2(slot_layer_t_array_t *layers) {
 	for (i32 i = 0; i < layers->length; ++i) {
 		slot_layer_t *layer = layers->buffer[i];
 		if (!history_copy_to_undo(layer->id, history_undo_i, slot_layer_is_mask(layer))) {
+			history_undo_i = (history_undo_i + g_config->undo_steps - i % g_config->undo_steps) % g_config->undo_steps;
+			history_pending_undo_slots -= i;
 			return false;
 		}
 	}
