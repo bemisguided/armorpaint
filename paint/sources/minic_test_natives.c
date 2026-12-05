@@ -306,7 +306,8 @@ f32 script_flood_fill_pixel(ui_node_t *node, f32 u, f32 v, i32 channel) {
 	i32 bytes_per_pixel = gpu_texture_format_size(image->format);
 	if (b == NULL || bytes_per_pixel <= 0 || (i64)b->length < (i64)(y * image->width + x + 1) * bytes_per_pixel) {
 		// The readback is shorter than the texture says (a stale texture): report instead of reading outside
-		console_error(string("script_flood_fill_pixel: readback of %d bytes for a %d x %d texture of format %d (node %s)", b != NULL ? (i32)b->length : -1, image->width, image->height, (i32)image->format, node->type));
+		console_error(string("script_flood_fill_pixel: readback of %d bytes for a %d x %d texture of format %d (node %s)", b != NULL ? (i32)b->length : -1,
+		                     image->width, image->height, (i32)image->format, node->type));
 		return -2.0;
 	}
 	i32 index = y * image->width + x;
