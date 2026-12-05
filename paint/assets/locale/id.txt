@@ -113,8 +113,10 @@ Tangkap Cuplikan Layar
 Tangkap Video
 Langit-langit
 Ukuran sel dalam piksel
+
 Tengah
 Kanal
+
 Periksa Pembaruan...
 Tekstur Kotak-kotak
 Batasi
@@ -166,6 +168,7 @@ Lipatan
 Buat Lapisan Warna
 Buat Material
 Hasil Kali Silang
+
 Buang Muka Belakang
 Kursor
 Kelengkungan
@@ -215,6 +218,7 @@ Disk
 Displacement
 Tampilan
 Jarak
+
 Distorsi
 Bebas Gangguan
 Bagi
@@ -234,6 +238,7 @@ Duplikat Kuas
 Duplikat Lapisan
 Duplikat Material
 Duplikat Contoh Warna
+
 
 
 Sunting
@@ -264,6 +269,7 @@ Kesalahan: Tidak dapat menemukan tekstur
 Kesalahan: Gagal membaca data font
 Kesalahan: Gagal membaca data mesh
 Kesalahan: Format aset tidak dikenal
+
 Eksklusi
 Keluar
 Fitur Eksperimental
@@ -287,6 +293,7 @@ Faktor
 Gagal mengimpor material
 Gagal membaca suara:
 Cepat
+
 Keluaran Fitur
 Berkas
 Isi
@@ -437,6 +444,7 @@ Lokasi
 Logaritma
 Tekstur Ajaib
 Jadikan Unik
+
 Manual
 Petakan Rentang
 Pemetaan
@@ -463,10 +471,12 @@ Keluaran Mesh
 Mesh...
 Mesh
 Logam
+
 Min
 Min Maks
 
 Minimum
+
 Cermin
 Campur
 Campur Warna
@@ -510,6 +520,7 @@ Tidak ada respons
 Node
 Pratinjau Node
 Node
+
 Butiran Noise
 Tekstur Noise
 Tidak Ada
@@ -573,6 +584,8 @@ Jeda
 Pena
 Pensil
 Per Objek
+
+Per Tile UDIM
 
 Perspektif
 Fase
@@ -728,6 +741,8 @@ Ukuran
 Slot
 
 Haluskan
+
+
 Oleskan
 Snap
 Snippet
@@ -789,6 +804,7 @@ Ketebalan
 Petak
 Petak X
 Petak Y
+
 Diubin
 Jumlah Petak X
 Jumlah Petak Y
@@ -865,6 +881,7 @@ Masker Viewport
 Mode Viewport
 Vignet
 Terlihat
+
 Tekstur Voronoi
 Warp
 Profil Gelombang

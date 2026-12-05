@@ -113,8 +113,10 @@ Zachytit snímek obrazovky
 Zachytit video
 Zaokrouhlit nahoru
 Velikost buňky v pixelech
+
 Střed
 Kanály
+
 Zkontrolovat aktualizace...
 Šachovnicová textura
 Omezit
@@ -166,6 +168,7 @@ Záhyb
 Vytvořit barevnou vrstvu
 Vytvořit materiál
 Vektorový součin
+
 Vyřadit zadní plochy
 Kurzor
 Zakřivení
@@ -215,6 +218,7 @@ Disk
 Posunutí
 Zobrazení
 Vzdálenost
+
 Zkreslení
 Bez rušení
 Dělit
@@ -234,6 +238,7 @@ Duplikovat štětec
 Duplikovat vrstvu
 Duplikovat materiál
 Duplikovat vzorek
+
 
 
 Upravit
@@ -264,6 +269,7 @@ Chyba: Nelze najít texturu
 Chyba: Selhání čtení dat písma
 Chyba: Selhání čtení dat sítě
 Chyba: Neznámý formát assetu
+
 Vyloučení
 Ukončit
 Experimentální funkce
@@ -287,6 +293,7 @@ Faktor
 Selhal import materiálu
 Nepodařilo se načíst zvuk:
 Rychlý
+
 Výstup funkce
 Soubor
 Vyplnit
@@ -437,6 +444,7 @@ Umístění
 Logaritmus
 Magická textura
 Učinit jedinečným
+
 Manuál
 Mapovat rozsah
 Mapování
@@ -463,10 +471,12 @@ Výstup sítě
 Síť...
 Sítě
 Kovovost
+
 Min
 Min Max
 
 Minimum
+
 Zrcadlit
 Smíchat
 Smíchat barvu
@@ -510,6 +520,7 @@ Ne
 Uzel
 Náhledy uzlů
 Uzly
+
 Šum zrna
 Šumová textura
 Žádný
@@ -573,6 +584,8 @@ Pozastavit
 Pero
 Tužka
 Na objekt
+
+Na UDIM dlaždici
 
 Perspektiva
 Fáze
@@ -728,6 +741,8 @@ Velikost
 Slot
 
 Vyhladit
+
+
 Rozmazat
 Přichytit
 Úryvky
@@ -789,6 +804,7 @@ Tloušťka
 Dlaždice
 Dlaždice X
 Dlaždice Y
+
 Dlaždicový
 Dlaždic X
 Dlaždic Y
@@ -865,6 +881,7 @@ Maska viewportu
 Režim viewportu
 Vinětace
 Viditelný
+
 Voronoi textura
 Deformovat
 Profil vlny

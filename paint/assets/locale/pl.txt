@@ -113,8 +113,10 @@ Przechwyć zrzut ekranu
 Przechwyć wideo
 Zaokrąglij w górę
 Rozmiar komórki w pikselach
+
 Środek
 Kanały
+
 Sprawdź dostępność aktualizacji...
 Tekstura szachownicy
 Ogranicz
@@ -166,6 +168,7 @@ Zagięcie
 Utwórz warstwę koloru
 Utwórz materiał
 Iloczyn wektorowy
+
 Ukrywanie backface'ów
 Kursor
 Krzywizna
@@ -215,6 +218,7 @@ Dysk
 Przemieszczenie
 Wyświetlanie
 Dystans
+
 Zniekształcenie
 Tryb bez rozpraszaczy
 Dzielenie
@@ -234,6 +238,7 @@ Duplikuj pędzel
 Duplikuj warstwę
 Duplikuj materiał
 Duplikuj próbkę koloru
+
 
 
 Edytuj
@@ -264,6 +269,7 @@ Błąd: Nie można zlokalizować tekstury
 Błąd: Nie udało się odczytać danych czcionki
 Błąd: Nie udało się odczytać danych modelu
 Błąd: Nieznany format zasobu
+
 Wykluczenie
 Wyjście
 Funkcje eksperymentalne
@@ -287,6 +293,7 @@ Współczynnik
 Nie udało się zaimportować materiału
 Nie udało się odczytać dźwięku:
 Szybki
+
 Wyjście cechy
 Plik
 Wypełnienie
@@ -437,6 +444,7 @@ Pozycja
 Logarytm
 Tekstura magiczna
 Uczyń unikalnym
+
 Instrukcja
 Mapa zakresu
 Mapowanie
@@ -463,10 +471,12 @@ Wyjście modelu
 Model...
 Modele
 Metaliczność
+
 Min
 Min Maks
 
 Minimum
+
 Lustro
 Mieszaj
 Mieszaj kolor
@@ -510,6 +520,7 @@ Brak odpowiedzi
 Węzeł
 Podglądy węzłów
 Węzły
+
 Ziarnistość szumu
 Tekstura szumu
 Brak
@@ -573,6 +584,8 @@ Pauza
 Pióro
 Ołówek
 Na obiekt
+
+Na kafel UDIM
 
 Perspektywiczny
 Faza
@@ -728,6 +741,8 @@ Rozmiar
 Slot
 
 Wygładzanie
+
+
 Rozmazanie
 Przyciągaj
 Fragmenty
@@ -789,6 +804,7 @@ Grubość
 Kafelek
 Kafelek X
 Kafelek Y
+
 Kafelkowany
 Kafelków X
 Kafelków Y
@@ -865,6 +881,7 @@ Maska rzutni
 Tryb rzutni
 Winieta
 Widoczny
+
 Tekstura Voronoi
 Zniekształć
 Profil fali

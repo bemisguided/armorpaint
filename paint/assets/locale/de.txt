@@ -113,8 +113,10 @@ Bildschirmfoto aufnehmen
 Video aufnehmen
 Aufrunden
 Zellengröße in Pixeln
+
 Mitte
 Kanäle
+
 Auf Updates prüfen...
 Schach Textur
 Begrenzen
@@ -166,6 +168,7 @@ Falte
 Farbebene erzeugen
 Material erzeugen
 Kreuzprodukt
+
 Rückseiten ausblenden
 Cursor
 Krümmung
@@ -215,6 +218,7 @@ Festplatte
 Displacement
 Anzeige
 Abstand
+
 Verzerrung
 Interface ein-/ausblenden
 Dividieren
@@ -234,6 +238,7 @@ Pinsel duplizieren
 Ebene duplizieren
 Material duplizieren
 Farbfeld duplizieren
+
 
 
 Bearbeiten
@@ -264,6 +269,7 @@ Fehler: Textur konnte nicht gefunden werden
 Fehler: Fontdaten konnten nicht gelesen werden
 Fehler: Meshdaten konnten nicht gelesen werden
 Fehler: Unbekanntes Asset Format
+
 Ausschluss
 Beenden
 Experimentelle Funktionen
@@ -287,6 +293,7 @@ Faktor
 Material konnte nicht importiert werden
 Sound konnte nicht gelesen werden:
 Schnell
+
 Feature Ausgabe
 Datei
 Füllen
@@ -437,6 +444,7 @@ Position
 Logarithmus
 Magie Textur
 Einzigartig machen
+
 Handbuch
 Bereich abbilden
 Mapping
@@ -463,10 +471,12 @@ Mesh-Ausgabe
 Mesh...
 Meshes
 Metallic
+
 Min
 Min Max
 
 Minumum
+
 Spiegeln
 Mix
 Farben mischen
@@ -510,6 +520,7 @@ Keine Antwort
 Node
 Node Vorschauen
 Nodes
+
 Rausch Körnung
 Rausch Textur
 Keins
@@ -573,6 +584,8 @@ Pause
 Stift
 Bleistift
 Pro Objekt
+
+Pro Udim Tile
 
 Perspektivisch
 Phase
@@ -728,6 +741,8 @@ Größe
 Slot
 
 Glatt
+
+
 Verwischen
 Snap
 Snippets
@@ -789,6 +804,7 @@ Dicke
 Kachel
 Kachel X
 Kachel Y
+
 Gekachelt
 Kacheln X
 Kacheln Y
@@ -865,6 +881,7 @@ Ansichtsfenster Maske
 Ansichtsfenster Modus
 Vignette
 Sichtbar
+
 Voronoi Textur
 Warp
 Wellenprofil
