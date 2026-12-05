@@ -802,6 +802,7 @@ i32_array_t           *script_layer_objects(slot_layer_t *l);
 bool                   script_layer_all_tiles(slot_layer_t *l);
 i32_array_t           *script_layer_tiles(slot_layer_t *l);
 bool                   script_flood_fill_pending(ui_node_t *node);
+i32                    script_image_node_rule_state(ui_node_t *node);
 i32                    script_flood_fill_islands(ui_node_t *node);
 i32                    script_flood_fill_width(ui_node_t *node);
 f32                    script_flood_fill_pixel(ui_node_t *node, f32 u, f32 v, i32 channel);
@@ -1181,6 +1182,8 @@ gpu_texture_t            *make_image_node_ping_pong_dst(make_image_node_ping_pon
 void                      make_image_node_ping_pong_swap(make_image_node_ping_pong_t *pp);
 void                      make_image_node_ping_pong_free(make_image_node_ping_pong_t *pp, gpu_texture_t *keep);
 #ifdef ARMORPAINT_TEST_NATIVES
+bool                      make_image_node_test_ready(ui_node_t *node);
+i32                       make_image_node_test_rule_state(ui_node_t *node);
 bool                      make_image_node_is_pending(ui_node_t *node);
 gpu_texture_t            *make_image_node_result(ui_node_t *node);
 i32                       make_image_node_result_count(ui_node_t *node);
