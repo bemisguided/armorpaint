@@ -1657,8 +1657,8 @@ bool layers_coverage_mask(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
 		return true;
 	}
 
-	render_target_t *rt = _layers_coverage_target();
-	bool all = covered == count;
+	render_target_t *rt  = _layers_coverage_target();
+	bool             all = covered == count;
 
 	// Uv triangles of the covered objects, clipped to the covered slots (a triangle never crosses a cell)
 	_gpu_begin(rt->_image, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
