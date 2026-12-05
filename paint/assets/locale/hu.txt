@@ -337,6 +337,8 @@ G
 Gabor textúra
 Gamma
 
+
+
 Generált
 Geometria
 Geometria az origóba
@@ -375,6 +377,7 @@ Hogyan használd
 Hiperbolikus koszinusz
 Hiperbolikus szinusz
 Hiperbolikus tangens
+
 
 Kép textúra
 
@@ -899,6 +902,8 @@ Görbítés (Warp)
 Hullám profil
 Hullám textúra
 Hullám típusa
+
+
 Újdonságok
 Fehér maszk
 Kifehérítés

@@ -336,6 +336,8 @@ Fuzziness
 G
 Gabor Texture
 Gamma
+Gap X
+Gap Y
 General
 Generated
 Geometry
@@ -375,6 +377,7 @@ Hue/Saturation/Value
 Hyperbolic Cosine
 Hyperbolic Sine
 Hyperbolic Tangent
+ID
 Image
 Image Texture
 Image node bake: out of memory
@@ -899,6 +902,8 @@ Warp
 Wave Profile
 Wave Texture
 Wave Type
+Weave
+Weave Generator
 What's New
 White Mask
 Whiteout

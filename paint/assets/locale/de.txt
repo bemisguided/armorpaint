@@ -337,6 +337,8 @@ G
 Gabor Textur
 Gamma
 
+
+
 Generiert
 Geometrie
 Geometrie in den Ursprung
@@ -375,6 +377,7 @@ Farbton/Sättigung/Helligkeit
 Kosinus Hyperbolicus
 Sinus Hyperbolicus
 Tangens Hyperbolicus
+
 
 Bild Textur
 
@@ -899,6 +902,8 @@ Warp
 Wellenprofil
 Wellen Textur
 Wellentyp
+
+
 Neuigkeiten
 Weiße Maske
 Whiteout

@@ -337,6 +337,8 @@ G
 Tekstur Gabor
 Gamma
 
+
+
 Dihasilkan
 Geometri
 Geometri ke Asal
@@ -375,6 +377,7 @@ Rona/Saturasi/Nilai
 Kosinus Hiperbolik
 Sinus Hiperbolik
 Tangen Hiperbolik
+
 
 Tekstur Gambar
 
@@ -899,6 +902,8 @@ Warp
 Profil Gelombang
 Tekstur Gelombang
 Jenis Gelombang
+
+
 Apa yang Baru
 Masker Putih
 Putih Total

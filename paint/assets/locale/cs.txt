@@ -337,6 +337,8 @@ G
 Gaborova textura
 Gama
 
+
+
 Generováno
 Geometrie
 Geometrie do počátku
@@ -375,6 +377,7 @@ Odstín/Sytost/Hodnota
 Hyperbolický kosinus
 Hyperbolický sinus
 Hyperbolický tangens
+
 
 Textura obrázku
 
@@ -899,6 +902,8 @@ Deformovat
 Profil vlny
 Vlnová textura
 Typ vlny
+
+
 Co je nového
 Bílá maska
 Vy bílení

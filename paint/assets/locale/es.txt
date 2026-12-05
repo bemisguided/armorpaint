@@ -337,6 +337,8 @@ V
 Textura Gabor
 Gama
 
+
+
 Generado
 Geometría
 Geometria al origen
@@ -375,6 +377,7 @@ Tono/Saturación/Valor
 Coseno hiperbólico
 Seno hiperbólico
 Tangente hiperbólica
+
 
 Imagen
 
@@ -899,6 +902,8 @@ Deformación
 Perfil de onda
 Onda
 Tipo de onda
+
+
 Que hay de nuevo
 Mascara blanca
 Blanqueado

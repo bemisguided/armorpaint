@@ -337,6 +337,8 @@ G
 Textura Gabor
 Gama
 
+
+
 Gerada
 Geometria
 Geometria para Origem
@@ -375,6 +377,7 @@ Matiz/Saturação/Valor
 Cosseno Hiperbólico
 Seno Hiperbólico
 Tangente Hiperbólica
+
 
 Textura de Imagem
 
@@ -899,6 +902,8 @@ Distorcer
 Perfil da Onda
 Textura de Ondas
 Tipo de Onda
+
+
 O que há de Novo
 Máscara Branca
 Branqueamento

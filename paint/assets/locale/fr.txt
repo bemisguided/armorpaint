@@ -337,6 +337,8 @@ V
 Texture Gabor
 Gamma
 
+
+
 Générées
 Géométrie
 Géométrie vers origine
@@ -375,6 +377,7 @@ Teinte/Saturation/Valeur
 Cosinus hyperbolique
 Sinus hyperbolique
 Tangente hyperbolique
+
 
 Texture image
 
@@ -899,6 +902,8 @@ Déformer
 Profil d'onde
 Texture d'onde
 Type d'onde
+
+
 Quoi de neuf ?
 Masque blanc
 Voile blanc
