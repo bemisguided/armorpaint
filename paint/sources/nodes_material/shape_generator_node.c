@@ -174,7 +174,8 @@ static char *shape_generator_node_pixel(char *store, char *uv) {
 	if (!parser_material_is_frag) {
 		return "0.0009765625";
 	}
-	parser_material_write(parser_material_kong, string_tmp("float %s_px = max(abs(ddx(%s.x)) + abs(ddy(%s.x)), abs(ddx(%s.y)) + abs(ddy(%s.y)));", store, uv, uv, uv, uv));
+	parser_material_write(parser_material_kong,
+	                      string_tmp("float %s_px = max(abs(ddx(%s.x)) + abs(ddy(%s.x)), abs(ddx(%s.y)) + abs(ddy(%s.y)));", store, uv, uv, uv, uv));
 	return string_tmp("%s_px", store);
 }
 
@@ -189,8 +190,8 @@ static char *shape_generator_node_value_at(ui_node_t *node, char *uv, char *uv_u
 	char *invert = make_image_node_button(node, SHAPE_GENERATOR_BUTTON_INVERT) != 0.0 ? "1.0" : "0.0";
 	char *wrap   = make_image_node_button(node, SHAPE_GENERATOR_BUTTON_WRAP) != 0.0 ? "1.0" : "0.0";
 	char *px     = shape_generator_node_pixel(store, uv_unwrapped);
-	return string_tmp("shape_coverage(%d.0, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s.x, %s.y, %s)", shape, invert, wrap, in[0], in[1], in[2], in[3], in[4], in[5], in[6], uv, uv,
-	                  px);
+	return string_tmp("shape_coverage(%d.0, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s.x, %s.y, %s)", shape, invert, wrap, in[0], in[1], in[2], in[3], in[4], in[5],
+	                  in[6], uv, uv, px);
 }
 
 // The mask of the node as a float expression (a stored variable, written once per node): the shape on the coordinate of the Vector input, one evaluation
@@ -198,7 +199,8 @@ static char *shape_generator_node_value_at(ui_node_t *node, char *uv, char *uv_u
 static char *shape_generator_node_mask(ui_node_t *node) {
 	node_shader_add_function(parser_material_kong, str_shape_generator);
 	bool wrap = make_image_node_button(node, SHAPE_GENERATOR_BUTTON_WRAP) != 0.0;
-	return make_image_node_eval_coord(node, SHAPE_GENERATOR_INPUT_VECTOR, wrap, string_tmp("%s_shape", parser_material_store_var_name(node)), shape_generator_node_value_at);
+	return make_image_node_eval_coord(node, SHAPE_GENERATOR_INPUT_VECTOR, wrap, string_tmp("%s_shape", parser_material_store_var_name(node)),
+	                                  shape_generator_node_value_at);
 }
 
 char *shape_generator_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
