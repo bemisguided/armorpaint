@@ -631,6 +631,14 @@ static meta_t_array_t *export_arm_metas(asset_t_array_t *assets, meta_category_t
 	return metas;
 }
 
+static void export_arm_free_packed_assets(packed_asset_t_array_t *packed_assets) {
+	for (i32 i = 0; i < packed_assets->length; ++i) {
+		iron_delete_blob(packed_assets->buffer[i]->bytes);
+		free(packed_assets->buffer[i]);
+	}
+	array_delete(packed_assets);
+}
+
 void export_arm_run_material(char *path) {
 	export_arm_material(g_context->material, path);
 }
@@ -710,6 +718,10 @@ void export_arm_material(slot_material_t *m, char *path) {
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
+
+	if (g_context->pack_assets_on_export) {
+		export_arm_free_packed_assets(raw->packed_assets);
+	}
 }
 
 void export_arm_run_brush(char *path) {
@@ -764,6 +776,10 @@ void export_arm_brush(slot_brush_t *b, char *path) {
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
+
+	if (g_context->pack_assets_on_export) {
+		export_arm_free_packed_assets(raw->packed_assets);
+	}
 }
 
 static buffer_t *export_arm_asset_bytes(char *file) {
