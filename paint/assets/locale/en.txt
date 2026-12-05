@@ -991,6 +991,7 @@ untitled
 x
 {count} items
 {shortcut} and move mouse
+Objects: All
 No objects
 objects
 No tiles
