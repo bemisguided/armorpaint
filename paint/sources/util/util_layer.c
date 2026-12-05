@@ -909,7 +909,7 @@ void layers_create_fill_layer(uv_type_t uv_type, mat4_t decal_mat, i32 position,
 	_layers_uv_type     = uv_type;
 	_layers_decal_mat   = decal_mat;
 	_layers_position    = position;
-	_layers_object_id = object_id;
+	_layers_object_id   = object_id;
 	sys_notify_on_next_frame(&layers_create_fill_layer_on_next_frame, NULL);
 }
 
@@ -943,7 +943,7 @@ void layers_create_fill_layers(slot_material_t_array_t *materials, uv_type_t uv_
 	_layers_uv_type        = uv_type;
 	_layers_decal_mat      = decal_mat;
 	_layers_position       = position;
-	_layers_object_id    = object_id;
+	_layers_object_id      = object_id;
 	sys_notify_on_next_frame(&layers_create_fill_layers_on_next_frame, NULL);
 }
 
@@ -1059,7 +1059,7 @@ void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32
 	_layers_roughness   = roughness;
 	_layers_metallic    = metallic;
 	_layers_position    = position;
-	_layers_object_id = object_id;
+	_layers_object_id   = object_id;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
@@ -1657,8 +1657,8 @@ bool layers_coverage_mask(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
 		return true;
 	}
 
-	render_target_t *rt = _layers_coverage_target();
-	bool all = covered == count;
+	render_target_t *rt  = _layers_coverage_target();
+	bool             all = covered == count;
 
 	// Uv triangles of the covered objects, clipped to the covered slots (a triangle never crosses a cell)
 	_gpu_begin(rt->_image, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);

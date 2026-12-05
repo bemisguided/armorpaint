@@ -1159,7 +1159,7 @@ static float *io_gltf_corner_uvs(const gltf_t *g, const gltf_mesh_t *mesh, int *
 			uv = (float *)malloc(sizeof(float) * (cap > 0 ? cap : 1) * 2);
 		}
 		for (size_t k = 0; k < ic / 3 * 3; k++, c++) {
-			uint32_t v   = ind[k] < vc ? ind[k] : 0;
+			uint32_t v    = ind[k] < vc ? ind[k] : 0;
 			uv[c * 2]     = tex[v * 2];
 			uv[c * 2 + 1] = 1.0f - tex[v * 2 + 1];
 		}
