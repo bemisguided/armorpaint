@@ -318,6 +318,8 @@ Filtr
 Filtrovat textury
 Plochý
 Zploštit
+
+
 Křivka čísla
 
 Zaokrouhlit dolů
@@ -630,6 +632,8 @@ Připnout do záhlaví
 Sevřít
 Ping-pong
 Střed otáčení
+
+
 Velikost pixelu
 
 Plošina
@@ -851,6 +855,7 @@ Dlaždice Y
 Dlaždicový
 Dlaždic X
 Dlaždic Y
+
 
 Dlaždicová mapa
 Animace dlaždicové mapy

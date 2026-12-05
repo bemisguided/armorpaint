@@ -318,6 +318,8 @@ Filtr
 Filtruj tekstury
 Płaski
 Spłaszcz
+
+
 Krzywa liczby
 
 Zaokrąglij w dół
@@ -630,6 +632,8 @@ Przypnij do nagłówka
 Ściśnij
 Ping-Pong
 Punkt obrotu
+
+
 Rozmiar piksela
 
 Płaskowyż
@@ -851,6 +855,7 @@ Kafelek Y
 Kafelkowany
 Kafelków X
 Kafelków Y
+
 Arkusz kafelków
 Animacja arkusza kafelków
 Czas

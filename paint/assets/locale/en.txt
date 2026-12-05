@@ -318,6 +318,8 @@ Filter
 Filter Textures
 Flat
 Flatten
+Flip X
+Flip Y
 Float Curve
 Flood Fill
 Floor
@@ -630,6 +632,8 @@ Pin to Header
 Pinch
 Ping-Pong
 Pivot
+Pivot X
+Pivot Y
 Pixel Size
 Placement
 Plateau
@@ -851,6 +855,7 @@ Tileable
 Tiled
 Tiles X
 Tiles Y
+Tiling
 Tile UV
 Tilesheet
 Tilesheet Animation

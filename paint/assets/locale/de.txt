@@ -318,6 +318,8 @@ Filter
 Texturen filtern
 Flach
 Abflachen
+
+
 Float Kurve
 
 Abrunden
@@ -630,6 +632,8 @@ Oben festpinnen
 Zusammenziehen
 Ping-Pong
 Drehpunkt
+
+
 Pixelgröße
 
 Plateau
@@ -851,6 +855,7 @@ Kachel Y
 Gekachelt
 Kacheln X
 Kacheln Y
+
 
 Tilesheet
 Tilesheet Animation

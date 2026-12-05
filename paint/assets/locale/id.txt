@@ -318,6 +318,8 @@ Filter
 Filter Tekstur
 Rata
 Ratakan
+
+
 Kurva Float
 
 Lantai
@@ -630,6 +632,8 @@ Sematkan ke Header
 Cubit
 Ping-Pong
 Poros
+
+
 Ukuran Piksel
 
 Dataran
@@ -851,6 +855,7 @@ Petak Y
 Diubin
 Jumlah Petak X
 Jumlah Petak Y
+
 Tilesheet
 Animasi Tilesheet
 Waktu

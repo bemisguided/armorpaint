@@ -318,6 +318,8 @@ Szűrő
 Textúrák szűrése
 Lapos
 Lapítás
+
+
 Float görbe
 
 Padló
@@ -630,6 +632,8 @@ Rögzítés a fejléchez
 Csípés
 Ping-Pong
 Középpont (Pivot)
+
+
 Pixel méret
 
 Plató
@@ -851,6 +855,7 @@ Mozaik Y
 Csempézett
 Mozaikok X
 Mozaikok Y
+
 Mozaiklap
 Mozaiklap animáció
 Idő

@@ -61,6 +61,7 @@ void nodes_material_init() {
 	normal_to_height_node_init();
 	seamless_node_init();
 	image_warp_node_init();
+	transform_node_init();
 
 	nodes_material_color = any_array_create_from_raw((void *[]){}, 0);
 	blur_node_init();
