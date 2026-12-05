@@ -120,6 +120,7 @@ Kanały
 
 Sprawdź dostępność aktualizacji...
 Tekstura szachownicy
+
 Ogranicz
 Ogranicz współczynnik
 Ogranicz wynik
@@ -162,6 +163,7 @@ Konwertuj z
 Konwertuj na
 Kopiuj
 Kopiuj kod hex
+
 Cosinus
 Nie można pobrać
 Liczba
@@ -239,6 +241,7 @@ Duplikuj pędzel
 Duplikuj warstwę
 Duplikuj materiał
 Duplikuj próbkę koloru
+
 
 
 
@@ -610,6 +613,8 @@ Pluginy
 Punkt
 Ostrość
 Pozycja
+
+
 Postprodukcja
 Potęga
 Preferencje
@@ -629,6 +634,7 @@ Prompt
 Jakość
 Kwantyzuj
 R
+
 Krzywe RGB
 RGB do BW
 RGBA
@@ -676,6 +682,8 @@ Wysokość rzędu
 Uruchom
 Uruchom w odtwarzaczu
 Uruchomiono...
+
+
 
 SSAO
 Próbki

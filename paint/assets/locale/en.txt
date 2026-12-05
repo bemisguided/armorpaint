@@ -120,6 +120,7 @@ Channels
 Chebyshev
 Check for Updates...
 Checker Texture
+Circle
 Clamp
 Clamp Factor
 Clamp Result
@@ -162,6 +163,7 @@ Convert From
 Convert To
 Copy
 Copy Hex Code
+Corner Radius
 Cosine
 Could not download
 Count
@@ -242,6 +244,7 @@ Duplicate Swatch
 Edge Detect
 Edge Width
 Edges
+Edge Softness
 Edit
 Edit Details
 Edit Image
@@ -610,6 +613,8 @@ Plugins
 Point
 Pointiness
 Position
+Position X
+Position Y
 Post Process
 Power
 Preferences
@@ -629,6 +634,7 @@ Prompt
 Quality
 Quantize
 R
+Rectangle
 RGB Curves
 RGB to BW
 RGBA
@@ -677,6 +683,8 @@ Run
 Run in Player
 Running...
 Smoothing
+Shape Generator
+Square
 SSAO
 Samples
 Saturation

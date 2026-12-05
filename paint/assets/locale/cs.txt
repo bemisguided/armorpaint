@@ -120,6 +120,7 @@ Kanály
 
 Zkontrolovat aktualizace...
 Šachovnicová textura
+
 Omezit
 Omezit faktor
 Omezit výsledek
@@ -162,6 +163,7 @@ Převést z
 Převést na
 Kopírovat
 Kopírovat hex kód
+
 Kosinus
 Nelze stáhnout
 Počet
@@ -239,6 +241,7 @@ Duplikovat štětec
 Duplikovat vrstvu
 Duplikovat materiál
 Duplikovat vzorek
+
 
 
 
@@ -610,6 +613,8 @@ Pluginy
 Bod
 Špičatost
 Pozice
+
+
 Postprodukce
 Mocnina
 Předvolby
@@ -629,6 +634,7 @@ Prompt
 Kvalita
 Kvantizovat
 R
+
 Křivky RGB
 RGB na černobílý
 RGBA
@@ -676,6 +682,8 @@ Výška řádku
 Spustit
 Spustit v přehrávači
 Probíhá...
+
+
 
 SSAO
 Vzorky

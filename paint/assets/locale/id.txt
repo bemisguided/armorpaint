@@ -120,6 +120,7 @@ Kanal
 
 Periksa Pembaruan...
 Tekstur Kotak-kotak
+
 Batasi
 Batasi Faktor
 Batasi Hasil
@@ -162,6 +163,7 @@ Konversi Dari
 Konversi Ke
 Salin
 Salin Kode Hex
+
 Kosinus
 Tidak dapat mengunduh
 Jumlah
@@ -239,6 +241,7 @@ Duplikat Kuas
 Duplikat Lapisan
 Duplikat Material
 Duplikat Contoh Warna
+
 
 
 
@@ -610,6 +613,8 @@ Plugin
 Titik
 Ketajaman
 Posisi
+
+
 Pasca Proses
 Pangkat
 Preferensi
@@ -629,6 +634,7 @@ Prompt
 Kualitas
 Kuantisasi
 R
+
 Kurva RGB
 RGB ke Hitam Putih
 RGBA
@@ -676,6 +682,8 @@ Tinggi Baris
 Jalankan
 Jalankan di Pemutar
 Berjalan...
+
+
 
 SSAO
 Sampel

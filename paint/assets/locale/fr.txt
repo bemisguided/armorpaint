@@ -120,6 +120,7 @@ Canaux
 
 Vérifier les mises à jour...
 Texture d'échiquier
+
 Resserrement
 Resserrer le facteur
 Resserrer le résultat
@@ -162,6 +163,7 @@ Convertir depuis
 Convertir vers
 Copier...
 Copier le code HEX
+
 Cosinus
 Impossible de télécharger
 Nombre
@@ -239,6 +241,7 @@ Dupliquer la brosse
 Dupliquer le calque
 Dupliquer matériau
 Dupliquer l'échantillon
+
 
 
 
@@ -610,6 +613,8 @@ Plugins
 Point
 Pointu
 Position
+
+
 Post-traitement
 Puissance
 Préférences
@@ -629,6 +634,7 @@ Prompt
 Qualité
 Quantifier
 R
+
 Courbes RGB
 RGB vers NB
 RGBA
@@ -676,6 +682,8 @@ Hauteur de rangée
 Exécuter
 Exécuter dans le lecteur
 En cours...
+
+
 
 SSAO
 Échantillons

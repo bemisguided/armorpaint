@@ -120,6 +120,7 @@ Kanäle
 
 Auf Updates prüfen...
 Schach Textur
+
 Begrenzen
 Faktor begrenzen
 Ergebnis begrenzen
@@ -162,6 +163,7 @@ Umwandeln von
 Umwandeln zu
 Kopieren
 Hex-Code kopieren
+
 Kosinus
 Download fehlgeschlagen:
 Anzahl
@@ -239,6 +241,7 @@ Pinsel duplizieren
 Ebene duplizieren
 Material duplizieren
 Farbfeld duplizieren
+
 
 
 
@@ -610,6 +613,8 @@ Plugins
 Punkt
 Spitzheit
 Position
+
+
 Nachbearbeitung
 Potenz
 Einstellungen
@@ -629,6 +634,7 @@ Prompt
 Qualität
 Quantisieren
 R
+
 RGB Kurven
 RGB zu Graustufen
 RGBA
@@ -676,6 +682,8 @@ Reihenhöhe
 Ausführen
 Im Player ausführen
 Läuft...
+
+
 
 SSAO
 Samples

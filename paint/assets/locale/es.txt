@@ -120,6 +120,7 @@ Canales
 
 Comprobar actualizaciones...
 Verificador
+
 Limitar
 Limitar factor
 Limitar resultado
@@ -162,6 +163,7 @@ Convertir desde
 Convertir a
 Copiar
 Copiar código hex
+
 Coseno
 No se pudo descargar
 Cantidad
@@ -239,6 +241,7 @@ Duplicar pincel
 Duplicar capa
 Duplicar material
 Duplicar muestra
+
 
 
 
@@ -610,6 +613,8 @@ Complementos
 Punto
 Puntiagudez
 Posición
+
+
 Posprocesado
 Potencia
 Preferencias
@@ -629,6 +634,7 @@ Prompt
 Calidad
 Cuantificar
 R
+
 Curvas RGB
 RVA a grises
 RVAA
@@ -676,6 +682,8 @@ Altura de la fila
 Ejecutar
 Ejecutar en el reproductor
 Ejecutando...
+
+
 
 SSAO
 Muestras
