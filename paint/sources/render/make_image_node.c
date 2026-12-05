@@ -91,11 +91,11 @@ typedef struct make_image_node_state {
 	i32   capture_renders; // Renders of the capture since the state exists (make_image_node_pass_through_info)
 	i32   capture_skips;   // Captures that found the shader text unchanged and kept the target
 	// The second capture (image_node_type_t.image_input2): the same four fields for node_previews[id + "_2"]
-	bool               capture2_valid;
-	u64                capture2_hash;
-	bool               direct2;
-	char              *direct2_id;
-	void              *summary;       // What the type's summarize made of the last bake (type->summary_size bytes), NULL for a type without
+	bool  capture2_valid;
+	u64   capture2_hash;
+	bool  direct2;
+	char *direct2_id;
+	void *summary; // What the type's summarize made of the last bake (type->summary_size bytes), NULL for a type without
 } make_image_node_state_t;
 
 // An image node of a material, found by make_image_node_collect
@@ -1307,8 +1307,8 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		make_image_node_bake_reference(s, id);
 		return;
 	}
-	image_node_type_t *t      = s->type;
-	i32                size   = s->pending_size;
+	image_node_type_t *t    = s->type;
+	i32                size = s->pending_size;
 	if (t->summary_only) { // No result texture: only the summary of the capture is kept
 		if (s->summary == NULL) {
 			s->summary = calloc(1, (size_t)t->summary_size);
@@ -1322,9 +1322,9 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		make_image_node_clear_pending(s);
 		return;
 	}
-	size_t             result_bytes = (size_t)size * size * 4 * sizeof(f32);
-	f32               *result       = make_image_node_plane_alloc(result_bytes);
-	i32                status       = -1;
+	size_t result_bytes = (size_t)size * size * 4 * sizeof(f32);
+	f32   *result       = make_image_node_plane_alloc(result_bytes);
+	i32    status       = -1;
 	if (result != NULL) {
 		if (t->summarize != NULL && t->summary_size > 0) {
 			if (s->summary == NULL) {

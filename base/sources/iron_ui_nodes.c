@@ -195,7 +195,8 @@ static int ui_node_section_of(ui_node_t *node, ui_node_item_t kind, int index) {
 	const ui_node_section_t *sections = ui_nodes_on_sections(node);
 	for (int n = 0; sections != NULL && sections[n].title != NULL && n < UI_NODE_SECTIONS_MAX; ++n) {
 		if ((sections[n].kind == kind && index >= sections[n].first && index < sections[n].first + sections[n].count) ||
-		    (kind == UI_NODE_ITEM_BUTTON && sections[n].kind == UI_NODE_ITEM_INPUT && index >= sections[n].trailing_first && index < sections[n].trailing_first + sections[n].trailing_count) ||
+		    (kind == UI_NODE_ITEM_BUTTON && sections[n].kind == UI_NODE_ITEM_INPUT && index >= sections[n].trailing_first &&
+		     index < sections[n].trailing_first + sections[n].trailing_count) ||
 		    (kind == UI_NODE_ITEM_INPUT && index >= sections[n].inputs_first && index < sections[n].inputs_first + sections[n].inputs_count)) {
 			return n;
 		}

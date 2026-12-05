@@ -530,16 +530,18 @@ typedef enum ui_node_item {
 // the inputs, so the rows are contiguous when the buttons end the button list and the inputs start the input list. One header, in front
 // of the first button; it shows when one of the buttons is shown by the rules.
 typedef struct ui_node_section {
-	const char     *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
-	ui_node_item_t  kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
-	int             first;             // Index of the first member
-	int             count;             // Number of members
-	bool            closed_by_default; // State while the flag bit is clear
-	int             inputs_first;      // Mixed section (kind BUTTON only): index of its first input
-	int             inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
-	bool            after_inputs;      // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button list of the node but come last in the table)
-	int             trailing_first;    // INPUT section only: the buttons trailing_first .. trailing_first + trailing_count - 1 are members of this section too, drawn below ALL the inputs of the node (without a header of their own), hidden while the section is closed
-	int             trailing_count;    // Number of trailing buttons, 0 for none
+	const char    *title;             // Translated with ui_tr when drawn; a list of sections ends with an entry whose title is NULL
+	ui_node_item_t kind;              // UI_NODE_ITEM_INPUT or UI_NODE_ITEM_BUTTON (first and count are of this kind)
+	int            first;             // Index of the first member
+	int            count;             // Number of members
+	bool           closed_by_default; // State while the flag bit is clear
+	int            inputs_first;      // Mixed section (kind BUTTON only): index of its first input
+	int            inputs_count;      // Mixed section: number of inputs, 0 for a section of one kind
+	bool after_inputs;  // BUTTON section only: drawn below all the inputs of the node instead of among the buttons above them (for buttons that head the button
+	                    // list of the node but come last in the table)
+	int trailing_first; // INPUT section only: the buttons trailing_first .. trailing_first + trailing_count - 1 are members of this section too, drawn below
+	                    // ALL the inputs of the node (without a header of their own), hidden while the section is closed
+	int trailing_count; // Number of trailing buttons, 0 for none
 } ui_node_section_t;
 
 typedef struct ui_node {
@@ -697,6 +699,6 @@ typedef struct ui_stops_layout {
 	float hit_h;
 } ui_stops_layout_t;
 
-int ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
-int ui_stops_pin_extent(float marker_h);
+int  ui_stops_update(ui_stops_t *s, const ui_stops_ops_t *ops, void *data, const ui_stops_layout_t *layout);
+int  ui_stops_pin_extent(float marker_h);
 void ui_stops_pin_rings(float marker_h, int *outline, int *frame); // Fork only: Levels lays out its histogram frame with it
