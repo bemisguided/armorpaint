@@ -450,6 +450,7 @@ Textura Mágica
 Tornar Único
 
 Manual
+
 Mapear Intervalo
 Mapeamento
 

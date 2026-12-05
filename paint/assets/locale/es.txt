@@ -450,6 +450,7 @@ Mágica
 Hacer único
 
 Manual
+
 Mapear Rango
 Mapeado
 
