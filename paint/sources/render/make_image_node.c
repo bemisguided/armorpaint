@@ -1940,10 +1940,12 @@ f64 make_image_node_gpu_stat(ui_node_t *node, i32 which) {
 	return which == 0 ? (f64)s->gpu_renders : which == 1 ? s->gpu_render_ms : which == 2 ? s->gpu_pass_ms : -1.0;
 }
 
-// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none
+// What the node type's summarize made of the last bake (the Levels histogram), NULL while the node is not baked or has none.
+// It is shown in the node, so asking for it is a request.
 void *make_image_node_summary(ui_node_t *node) {
 	char                    *id;
 	make_image_node_state_t *s = make_image_node_state_of(node, &id);
+	make_image_node_request_state(s);
 	return s != NULL && s->has_baked ? s->summary : NULL;
 }
 
