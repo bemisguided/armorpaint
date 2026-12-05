@@ -45,23 +45,23 @@ void nodes_material_init() {
 	nodes_material_pattern = any_array_create_from_raw((void *[]){}, 0); // Image nodes that make a pattern (make_image_node.c): they add themselves
 	nodes_material_filter  = any_array_create_from_raw((void *[]){}, 0); // Image nodes that filter an image
 	// Pattern nodes, keep alphabetical by English name (the menu lists them in this order)
-	flood_fill_node_init();
 	advanced_noise_node_init();
-	shape_generator_node_init();
+	flood_fill_node_init();
 	gradient_generator_node_init();
+	shape_generator_node_init();
 	tile_generator_node_init();
 	tile_uv_node_init();
 	weave_generator_node_init();
 	// Filter nodes, keep alphabetical by English name (the menu lists them in this order)
-	levels_node_init();
 	advanced_blur_node_init();
 	distance_node_init();
 	edge_detect_node_init();
 	height_to_normal_node_init();
+	levels_node_init();
 	normal_to_height_node_init();
 	seamless_node_init();
-	image_warp_node_init();
 	transform_node_init();
+	image_warp_node_init();
 
 	nodes_material_color = any_array_create_from_raw((void *[]){}, 0);
 	blur_node_init();
