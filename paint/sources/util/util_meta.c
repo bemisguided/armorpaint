@@ -60,8 +60,7 @@ void meta_free(meta_t *m) {
 
 bool meta_is_empty(meta_t *m) {
 	return m == NULL || ((m->tags == NULL || m->tags->length == 0) && (m->bool_keys == NULL || m->bool_keys->length == 0) &&
-	                     (m->i32_keys == NULL || m->i32_keys->length == 0) &&
-	                     (m->i32_array_keys == NULL || m->i32_array_keys->length == 0));
+	                     (m->i32_keys == NULL || m->i32_keys->length == 0) && (m->i32_array_keys == NULL || m->i32_array_keys->length == 0));
 }
 
 meta_t *meta_copy_or_null(meta_t *m) {
