@@ -1162,6 +1162,7 @@ void                      make_image_node_plane_free(void *p, size_t bytes);
 void                      make_image_node_parallel(i32 count, void (*fn)(void *ctx, i32 begin, i32 end), void *ctx);
 void                      make_image_node_sample_rgba(f32 *pixels, i32 size, f32 u, f32 v, i32 filter, i32 tiling, f32 *out);
 char                     *make_image_node_sample(ui_node_t *node);
+char                     *make_image_node_sample_second(ui_node_t *node);
 char                     *make_image_node_sample_at(ui_node_t *node, char *uv, i32 filter);
 char                     *make_image_node_sample_input_at(ui_node_t *node, char *uv, i32 filter);
 char                     *make_image_node_sample_input_tap(ui_node_t *node, char *tap, char *uv, i32 filter);
@@ -1178,7 +1179,9 @@ f64                       make_image_node_test_gpu_pass(i32 which, i32 x, i32 y,
 void                      make_image_node_test_register();
 #endif
 shader_context_t         *make_image_node_gpu_shader(char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats, i32 target_count);
+shader_context_t         *make_image_node_gpu_shader_with_functions(char *functions, char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats, i32 target_count);
 void                      make_image_node_gpu_shader_free(shader_context_t *shader);
+void                      make_image_node_gpu_set_second(gpu_texture_t *second);
 void                      make_image_node_gpu_pass(shader_context_t *shader, gpu_texture_t **targets, i32 target_count, gpu_texture_t **inputs, i32 input_count, f32 *uniforms);
 make_image_node_ping_pong_t make_image_node_ping_pong_create(i32 size, gpu_texture_format_t format);
 gpu_texture_t            *make_image_node_ping_pong_src(make_image_node_ping_pong_t *pp);
@@ -1800,6 +1803,7 @@ void              sky_texture_node_init();
 void              terrain_node_init();
 void              blur_node_init();
 void              flood_fill_node_init();
+void              tile_generator_node_init();
 void              tile_uv_node_init();
 void              levels_node_init();
 void              distance_node_init();

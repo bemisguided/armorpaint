@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 Podgląd 2D
+
 3D
 Podgląd 3D
+
 A
 O programie
 O...
@@ -73,6 +77,7 @@ Odchylenie
 Bity
 Czarna maska
 
+
 Plik wykonywalny Blendera
 Ścieżka do pliku wykonywalnego Blendera nie ustawiona
 Mieszanie
@@ -88,6 +93,7 @@ Pudełko
 Tekstura ceglana
 Szerokość cegły
 Jasność
+
 Jasność/Kontrast
 Przeglądarka
 Pędzel
@@ -183,6 +189,7 @@ Krzywa
 Wygięte
 Własne
 Wytnij
+
 Przyciemnienie
 Debugowanie
 Dekal
@@ -546,6 +553,7 @@ Mapa normalnych 2
 Normalizuj
 Niedostępne w kompilacji debugowania
 Nie zaimplementowano
+
 OK
 Obiekt
 ID obiektu
@@ -577,6 +585,13 @@ Orientacja 3D
 Ortograficzny
 Wyjście
 Nakładka
+
+
+
+
+
+
+
 PBR
 Spakuj zasoby
 Spakuj do projektu
@@ -593,6 +608,10 @@ Wklej
 Ścieżka
 Śledzenie ścieżek
 Śledzenie ścieżek
+
+
+
+
 
 Pauza
 Pióro
@@ -685,12 +704,14 @@ Prawy
 Pierścienie
 Obracaj
 Obrót
+
 Szorstkość
 Zaokrąglij
 Wysokość rzędu
 Uruchom
 Uruchom w odtwarzaczu
 Uruchomiono...
+
 
 
 
@@ -823,6 +844,7 @@ Motyw zaimportowany:
 Grubość
 
 Kafelek
+
 Kafelek X
 Kafelek Y
 

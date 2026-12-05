@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 2D Nézet
+
 3D
 3D Nézet
+
 A
 Névjegy
 Névjegy...
@@ -73,6 +77,7 @@ Eltérés (Bias)
 Bitek
 Fekete maszk
 
+
 Blender futtatható fájl
 A Blender elérési útja nincs beállítva
 Keverés
@@ -88,6 +93,7 @@ Doboz
 Tégla textúra
 Tégla szélessége
 Fényerő
+
 Fényerő/Kontraszt
 Böngésző
 Ecset
@@ -183,6 +189,7 @@ Görbe
 Görbített
 Egyéni
 Kivágás
+
 Sötétítés
 Hibakeresés
 Matrica
@@ -546,6 +553,7 @@ Normal Map 2
 Normalizálás
 Nem elérhető hibakereső változatban
 Nincs megvalósítva
+
 OK
 Objektum
 Objektum ID
@@ -577,6 +585,13 @@ Origó a geometriához
 Ortografikus
 Kimenet
 Átfedés (Overlay)
+
+
+
+
+
+
+
 PBR
 Assetek becsomagolása
 Csomagolás a projektbe
@@ -593,6 +608,10 @@ Beillesztés
 Útvonal
 Path Traced
 Path Tracer
+
+
+
+
 
 Szünet
 Toll
@@ -685,12 +704,14 @@ Jobbra
 Gyűrűk
 Forgatás
 Forgás
+
 Érdesség (Roughness)
 Kerekítés
 Sor magassága
 Futtatás
 Futtatás a Playerben
 Fut...
+
 
 
 
@@ -823,6 +844,7 @@ Téma importálva:
 Vastagság
 
 Mozaik
+
 Mozaik X
 Mozaik Y
 

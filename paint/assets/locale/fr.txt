@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 Vue 2D
+
 3D
 Vue 3D
+
 A
 À propos
 À propos...
@@ -73,6 +77,7 @@ Biais
 Bits
 Masque noir
 
+
 Exécutable Blender
 Chemin vers l'exécutable Blender non défini
 Mode de fusion
@@ -88,6 +93,7 @@ Boîte
 Texture de brique
 Largeur de brique
 Luminosité
+
 Luminosité/Contraste
 Navigateur
 Brosse
@@ -183,6 +189,7 @@ Courbe
 Courbé
 Personnalisé
 Couper
+
 Assombrir
 Débogage
 Décalcomanie
@@ -546,6 +553,7 @@ Carte de normales 2
 Normaliser
 Non disponible dans la version de débogage
 Non implémenté
+
 OK
 Objet
 ID objet
@@ -577,6 +585,13 @@ Origine vers la géométrie
 Orthographique
 Sortie
 Superposer
+
+
+
+
+
+
+
 PBR
 Embarquer les assets
 Empaqueter dans projet
@@ -593,6 +608,10 @@ Coller
 Chemin
 Tracé de chemin
 Traceur de chemins
+
+
+
+
 
 Pause
 Stylo
@@ -685,12 +704,14 @@ Droite
 Anneaux
 Rotation
 Rotation
+
 Rugosité
 Arrondi
 Hauteur de rangée
 Exécuter
 Exécuter dans le lecteur
 En cours...
+
 
 
 
@@ -823,6 +844,7 @@ Thème importé :
 Épaisseur
 
 Tuile
+
 Tuile X
 Tuile Y
 

@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+1 Pattern
+2 Patterns
 2D
 2D View
+3 Patterns
 3D
 3D View
+4 Patterns
 A
 About
 About...
@@ -73,6 +77,7 @@ Bias
 Bits
 Black Mask
 Blend Width
+Blend
 Blender Executable
 Blender executable path not set
 Blending
@@ -88,6 +93,7 @@ Box
 Brick Texture
 Brick Width
 Brightness
+Brightness Random
 Brightness/Contrast
 Browser
 Brush
@@ -183,6 +189,7 @@ Curve
 Curved
 Custom
 Cut
+Cycle
 Darken
 Debug
 Decal
@@ -546,6 +553,7 @@ Normal to Height
 Normalize
 Not available in debug build
 Not implemented
+Offset Random
 OK
 Object
 Object ID
@@ -577,6 +585,13 @@ Origin to Geometry
 Orthographic
 Out
 Overlay
+Pattern Mode
+By Map
+Color Map
+Pattern Map
+Rotation Map
+Scale Map
+Patterns
 PBR
 Pack Assets
 Pack into Project
@@ -594,6 +609,10 @@ Path
 Path Traced
 Path Tracer
 Pattern
+Pattern 1
+Pattern 2
+Pattern 3
+Pattern 4
 Pause
 Pen
 Pencil
@@ -685,6 +704,7 @@ Right
 Rings
 Rotate
 Rotation
+Rotation Random
 Roughness
 Round
 Row Height
@@ -694,6 +714,7 @@ Running...
 Smoothing
 Shape Generator
 Square
+Scale Random
 SSAO
 Samples
 Saturation
@@ -823,6 +844,7 @@ Theme imported:
 Thickness
 Threshold
 Tile
+Tile Generator
 Tile X
 Tile Y
 Tileable

@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 2D pohled
+
 3D
 3D pohled
+
 A
 O programu
 O programu...
@@ -73,6 +77,7 @@ Odchylka
 Bity
 Černá maska
 
+
 Spustitelný soubor Blenderu
 Cesta ke spustitelnému souboru Blenderu není nastavena
 Míchání
@@ -88,6 +93,7 @@ Krabice
 Cihlová textura
 Šířka cihly
 Jas
+
 Jas/Kontrast
 Prohlížeč
 Štětec
@@ -183,6 +189,7 @@ Křivka
 Zakřivený
 Vlastní
 Vyjmout
+
 Ztmavit
 Ladění
 Dekál
@@ -546,6 +553,7 @@ Normálová mapa 2
 Normalizovat
 Není dostupné v ladicím buildu
 Neimplementováno
+
 OK
 Objekt
 ID objektu
@@ -577,6 +585,13 @@ Počátek na geometrii
 Ortografie
 Výstup
 Překrytí
+
+
+
+
+
+
+
 PBR
 Zabalit assety
 Zabalit do projektu
@@ -593,6 +608,10 @@ Vložit
 Cesta
 Trasovaná cesta
 Trasovač cest
+
+
+
+
 
 Pozastavit
 Pero
@@ -685,12 +704,14 @@ Vpravo
 Kruhy
 Otáčet
 Otáčení
+
 Drsnost
 Zaokrouhlit
 Výška řádku
 Spustit
 Spustit v přehrávači
 Probíhá...
+
 
 
 
@@ -823,6 +844,7 @@ Téma importováno:
 Tloušťka
 
 Dlaždice
+
 Dlaždice X
 Dlaždice Y
 

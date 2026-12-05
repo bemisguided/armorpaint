@@ -79,6 +79,7 @@ typedef struct make_image_node_state {
 	bool               requested;      // Its result was shown or read (make_image_node_request): it bakes without an output link too
 	bool               skipped;        // The last traverse skipped it (unlinked and not wanted), see make_image_node_wanted
 	gpu_texture_t     *pending_target; // Result by reference: the rendered result waits for the debounce (it replaces the result at the bake)
+	gpu_texture_t     *pending_second; // Result by reference with second_result: the second result (key "<id>_2") that waits with it
 	i32                gpu_renders;    // Result by reference: renders of this node since the start (a test hook, make_image_node_gpu_stat)
 	f64                gpu_render_ms;  // Result by reference: time of the last capture that rendered (shader, hash, pass), see make_image_node_gpu_stat
 	f64                gpu_pass_ms;    // Result by reference: time of the pass of that render alone
@@ -122,6 +123,7 @@ static ui_node_t_array_t       *make_image_node_capture_parents    = NULL;
 static i32                      make_image_node_capture_k          = 0;    // Capture of a type with several, see make_image_node_capture_index
 static void                    *make_image_node_capture_params_ptr = NULL; // See make_image_node_capture_params
 static i32                      make_image_node_capture_input      = 0;    // Input of make_image_node_input_value
+static gpu_texture_t           *make_image_node_gpu_second_result  = NULL; // Set by gpu_bake of a second_result type, see make_image_node_gpu_set_second
 static u64 make_image_node_capture_skip_hash = 0; // Capture shader text hash that needs no render (0: always render), see make_image_node_capture_shader
 
 static void make_image_node_update(void *_);
@@ -207,6 +209,10 @@ static void make_image_node_clear_pending(make_image_node_state_t *s) {
 	if (s->pending_target != NULL) {
 		gpu_delete_texture(s->pending_target);
 		s->pending_target = NULL;
+	}
+	if (s->pending_second != NULL) {
+		gpu_delete_texture(s->pending_second);
+		s->pending_second = NULL;
 	}
 	s->pending_pixels = NULL;
 	s->pending_bytes  = 0;
@@ -457,7 +463,17 @@ static shader_context_t *make_image_node_capture_shader(ui_node_t *node, char *(
 // constants.name). formats are the target formats (render_path_get_tex_format names), one per target. make_image_node_gpu_pass binds the inputs and the floats
 // of the uniforms in the order of these lists. Free with make_image_node_gpu_shader_free.
 shader_context_t *make_image_node_gpu_shader(char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats, i32 target_count) {
+	return make_image_node_gpu_shader_with_functions(NULL, body, inputs, input_count, uniforms, uniform_count, formats, target_count);
+}
+
+// The same with helper functions: functions is kong source of one or more functions (float f(float a) { ... }, hash helpers, a sampler written once)
+// that the body calls; NULL for none. A function cannot take a texture, the body reads the textures.
+shader_context_t *make_image_node_gpu_shader_with_functions(char *functions, char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count,
+                                                            char **formats, i32 target_count) {
 	make_image_node_pass_t p = make_image_node_pass_begin(formats, target_count);
+	if (functions != NULL) {
+		node_shader_add_function(p.kong, functions);
+	}
 	for (i32 i = 0; i < input_count; ++i) {
 		node_shader_add_texture(p.kong, inputs[i], NULL);
 	}
@@ -474,6 +490,12 @@ void make_image_node_gpu_shader_free(shader_context_t *shader) {
 		array_remove(make_image_node_point_shaders, shader);
 	}
 	make_material_delete_context(shader); // The pipeline may still be in use by this frame: deleted on the next one
+}
+
+// A gpu_bake of a type with second_result hands over the render target of the second result (key "<preview id>_2", same size) here before it returns
+// the first one; the shared pass keeps both pending together and swaps both in at the bake. Not called: a second_result node fails the render.
+void make_image_node_gpu_set_second(gpu_texture_t *second) {
+	make_image_node_gpu_second_result = second;
 }
 
 // Number of floats of a constant type of make_image_node_gpu_shader (0 for a type it does not set)
@@ -1087,14 +1109,26 @@ static bool make_image_node_capture_reference(make_image_node_state_t *s, char *
 	for (i32 k = 0; k < count; ++k) {
 		failed = failed || targets[k] == NULL;
 	}
+	gpu_texture_t *second = NULL;
 	if (t->gpu_bake != NULL && !failed) {
-		result = t->gpu_bake(node, size, params, targets, count);
+		make_image_node_gpu_second_result = NULL;
+		result                            = t->gpu_bake(node, size, params, targets, count);
+		second                            = make_image_node_gpu_second_result;
+		make_image_node_gpu_second_result = NULL;
 		for (i32 k = 0; k < count; ++k) {
 			if (targets[k] != result) {
 				gpu_delete_texture(targets[k]); // The captures are inputs of the passes, the result is what gpu_bake returned
 			}
 		}
-		failed = result == NULL;
+		failed = result == NULL || (t->second_result && second == NULL);
+		if (failed && second != NULL && second != result) {
+			gpu_delete_texture(second);
+			second = NULL;
+		}
+		if (failed && result != NULL && second == NULL && t->second_result) {
+			gpu_delete_texture(result); // A second_result node without its second result is no result
+			result = NULL;
+		}
 	}
 	else if (failed) {
 		for (i32 k = 0; k < count; ++k) {
@@ -1120,6 +1154,7 @@ static bool make_image_node_capture_reference(make_image_node_state_t *s, char *
 		iron_log("[image node] render %s %d x %d %.3f ms (passes %.3f ms)", id, size, size, s->gpu_render_ms, s->gpu_pass_ms);
 	}
 	s->pending_target    = result;
+	s->pending_second    = second;
 	s->pending_size      = size;
 	s->pending_signature = sig;
 	s->pending           = true;
@@ -1328,7 +1363,16 @@ static void make_image_node_bake_reference(make_image_node_state_t *s, char *id)
 		gpu_delete_texture(old);
 	}
 	any_map_set(g_context->node_previews, string_copy(id), s->pending_target);
-	s->pending_target  = NULL; // The result owns it now
+	s->pending_target = NULL; // The result owns it now
+	if (s->pending_second != NULL) {
+		char          *id2  = string_tmp("%s_2", id);
+		gpu_texture_t *old2 = any_map_get(g_context->node_previews, id2);
+		if (old2 != NULL && old2 != s->pending_second) {
+			gpu_delete_texture(old2);
+		}
+		any_map_set(g_context->node_previews, string_copy(id2), s->pending_second);
+		s->pending_second = NULL;
+	}
 	s->has_baked       = true;
 	s->baked_signature = s->pending_signature;
 	s->failed          = false;
@@ -1347,8 +1391,8 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		make_image_node_bake_reference(s, id);
 		return;
 	}
-	image_node_type_t *t    = s->type;
-	i32                size = s->pending_size;
+	image_node_type_t *t            = s->type;
+	i32                size         = s->pending_size;
 	if (t->summary_only) { // No result texture: only the summary of the capture is kept
 		if (s->summary == NULL) {
 			s->summary = calloc(1, (size_t)t->summary_size);
@@ -1362,9 +1406,10 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		make_image_node_clear_pending(s);
 		return;
 	}
-	size_t result_bytes = (size_t)size * size * 4 * sizeof(f32);
-	f32   *result       = make_image_node_plane_alloc(result_bytes);
-	i32    status       = -1;
+	size_t             plane        = (size_t)size * size * 4;
+	size_t             result_bytes = plane * (t->second_result ? 2 : 1) * sizeof(f32);
+	f32               *result       = make_image_node_plane_alloc(result_bytes);
+	i32                status       = -1;
 	if (result != NULL) {
 		if (t->summarize != NULL && t->summary_size > 0) {
 			if (s->summary == NULL) {
@@ -1386,11 +1431,15 @@ static void make_image_node_bake(make_image_node_state_t *s, char *id) {
 		if (!make_image_node_upload(id, result, size, t->result_format)) {
 			status = -1;
 		}
+		else if (t->second_result && !make_image_node_upload(string_tmp("%s_2", id), result + plane, size, GPU_TEXTURE_FORMAT_RGBA64)) {
+			status = -1;
+		}
 		make_image_node_plane_free(result, result_bytes);
 	}
 	if (status < 0) {
 		console_error(tr("Image node bake: out of memory"));
-		make_image_node_delete_result(id); // Black result, not the previous texture
+		make_image_node_delete_result(id);                     // Black result, not the previous texture
+		make_image_node_delete_result(string_tmp("%s_2", id)); // The second result of a node that has one
 		s->has_baked        = false;
 		s->failed           = true;
 		s->failed_signature = s->pending_signature;
@@ -1868,8 +1917,8 @@ void make_image_node_on_traverse(ui_node_t *node, ui_node_canvas_t *group, ui_no
 	char *id = make_material_node_preview_id(node, parents);
 	any_array_push(g_context->node_previews_used, id); // Keeps the baked result
 	make_image_node_state_t *s = make_image_node_get_state(id, node);
-	if (s->type != NULL && s->type->image_input2 != NULL) {
-		any_array_push(g_context->node_previews_used, make_image_node_plane_id(id, 1)); // Keeps the second capture
+	if (s->type != NULL && (s->type->second_result || s->type->image_input2 != NULL)) {
+		any_array_push(g_context->node_previews_used, make_image_node_plane_id(id, 1)); // Keeps the second result or the second capture (key "<id>_2")
 	}
 	if (linked) {
 		return; // A stroke changes layers, never the image space input (Layer nodes are neutral there)
@@ -2165,10 +2214,10 @@ static char *make_image_node_bind(ui_node_t *node, char *id, char *texture_id) {
 // Image Texture), once per node; returns the float4 variable. Image nodes have no Vector input: the placement on the
 // uv is done by a Tile UV node at the end of the chain (make_image_node_sample_at). In image space (a capture) tex_coord
 // is the image uv, so chained nodes read each other's result 1:1.
-char *make_image_node_sample(ui_node_t *node) {
+static char *make_image_node_sample_texture(ui_node_t *node, char *texture_id, char *var_suffix, i32 filter) {
 	char *id       = make_material_node_preview_id(node, NULL);
-	char *var      = string_tmp("%s_image", parser_material_store_var_name(node));
-	char *tex_name = make_image_node_bind(node, id, id);
+	char *var      = string_tmp("%s_%s", parser_material_store_var_name(node), var_suffix);
+	char *tex_name = make_image_node_bind(node, id, texture_id);
 	if (string_array_index_of(parser_material_parsed, var) >= 0) {
 		return var;
 	}
@@ -2178,9 +2227,6 @@ char *make_image_node_sample(ui_node_t *node) {
 		return var;
 	}
 
-	image_node_type_t *type = make_image_node_type_of(node->type);
-	// Smooth results are read cubic on the mesh; a capture (chained nodes, image space) reads 1:1 and stays bilinear
-	i32 filter = type != NULL && type->smooth_sample ? (parser_material_image_space ? IMAGE_FILTER_LINEAR : IMAGE_FILTER_CUBIC) : IMAGE_FILTER_NEAREST;
 	if (parser_material_triplanar && !parser_material_image_space) { // Like Image Texture: one fetch per projection, blended
 		node_shader_context_add_elem(parser_material_kong->context, "tex", "short2norm");
 		make_image_node_write_fetch(string_tmp("%s0", var), tex_name, "tex_coord", filter);
@@ -2217,6 +2263,18 @@ char *make_image_node_sample(ui_node_t *node) {
 		}
 	}
 	return var;
+}
+
+char *make_image_node_sample(ui_node_t *node) {
+	image_node_type_t *type = make_image_node_type_of(node->type);
+	// Smooth results are read cubic on the mesh; a capture (chained nodes, image space) reads 1:1 and stays bilinear
+	i32 filter = type != NULL && type->smooth_sample ? (parser_material_image_space ? IMAGE_FILTER_LINEAR : IMAGE_FILTER_CUBIC) : IMAGE_FILTER_NEAREST;
+	return make_image_node_sample_texture(node, make_material_node_preview_id(node, NULL), "image", filter);
+}
+
+// The same for the second result texture of a node with second_result, read at the nearest texel
+char *make_image_node_sample_second(ui_node_t *node) {
+	return make_image_node_sample_texture(node, string_tmp("%s_2", make_material_node_preview_id(node, NULL)), "second", IMAGE_FILTER_NEAREST);
 }
 
 // The fetch of the node's baked result at the float2 expression uv (repeating), once per node; returns the float4

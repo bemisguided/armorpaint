@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 Vista 2D
+
 3D
 Vista 3D
+
 A
 Acerca de
 Acerca de...
@@ -73,6 +77,7 @@ Sesgo
 Bits
 Mascara negra
 
+
 Ejecutable de Blender
 Ruta al ejecutable de Blender no establecida
 Fusión
@@ -88,6 +93,7 @@ Caja
 Ladrillo
 Ancho del ladrillo
 Brillo
+
 Brillo/Contraste
 Navegador
 Pincel
@@ -183,6 +189,7 @@ Curva
 Curva
 Personalizado
 Cortar
+
 Oscurecer
 Depuración
 Pegatina
@@ -546,6 +553,7 @@ Mapa de normales 2
 Normalizar
 No disponible en la compilación de depuración
 No implementado
+
 OK
 Objeto
 ID de objeto
@@ -577,6 +585,13 @@ Origen a la geometría
 Ortográfica
 Salida
 Superponer
+
+
+
+
+
+
+
 PBR
 Empaquetar recursos
 Empaquetar en proyecto
@@ -593,6 +608,10 @@ Pegar
 Ruta
 Trazado de ruta
 Trazador de rutas
+
+
+
+
 
 Pausar
 Stylus
@@ -685,12 +704,14 @@ Derecha
 Anillos
 Rotar
 Rotación
+
 Rugosidad
 Redondear
 Altura de la fila
 Ejecutar
 Ejecutar en el reproductor
 Ejecutando...
+
 
 
 
@@ -823,6 +844,7 @@ Tema importado:
 Grosor
 
 Mosaico
+
 Mosaico X
 Mosaico Y
 

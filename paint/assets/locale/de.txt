@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 2D Ansicht
+
 3D
 3D Ansicht
+
 A
 Über
 Über...
@@ -73,6 +77,7 @@ Bias
 Bits
 Schwarze Maske
 
+
 Blender Programm
 Blender Programmpfad nicht gesetzt
 Vermischen
@@ -88,6 +93,7 @@ Box
 Backstein Textur
 Backstein Breite
 Helligkeit
+
 Helligkeit/Kontrast
 Browser
 Pinsel
@@ -183,6 +189,7 @@ Kurve
 Gebogen
 Benutzerdefiniert
 Ausschneiden
+
 Abdunkeln
 Debug
 Aufkleber
@@ -546,6 +553,7 @@ Normal Map 2
 Normieren
 Nicht verfügbar im Debug Build
 Nicht implementiert
+
 OK
 Objekt
 Objekt ID
@@ -577,6 +585,13 @@ Ursprung zur Geometrie
 Orthografisch
 Ausgang
 Überlagern
+
+
+
+
+
+
+
 PBR
 Assets zusammenpacken
 In Projekt packen
@@ -593,6 +608,10 @@ Einfügen
 Pfad
 Pfadverfolgung
 Pfadverfolger
+
+
+
+
 
 Pause
 Stift
@@ -685,12 +704,14 @@ Rechts
 Ringe
 Drehen
 Drehung
+
 Roughness
 Runden
 Reihenhöhe
 Ausführen
 Im Player ausführen
 Läuft...
+
 
 
 
@@ -823,6 +844,7 @@ Theme importiert:
 Dicke
 
 Kachel
+
 Kachel X
 Kachel Y
 

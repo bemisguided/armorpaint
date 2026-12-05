@@ -5,10 +5,14 @@ Empacotado
 -Y
 -Z
 .cube LUT
+
+
 2D
 Visualização 2D
+
 3D
 Visualização 3D
+
 A
 Sobre
 Sobre...
@@ -73,6 +77,7 @@ Viés
 Bits
 Máscara Preta
 
+
 Executável do Blender
 Caminho do executável do Blender não definido
 Mistura
@@ -88,6 +93,7 @@ Caixa
 Textura de Tijolos
 Largura do Tijolo
 Brilho
+
 Brilho/Contraste
 Navegador
 Pincel
@@ -183,6 +189,7 @@ Curva
 Curvado
 Personalizado
 Cortar
+
 Escurecer
 Depuração
 Decalque
@@ -546,6 +553,7 @@ Mapa de Normais 2
 Normalizar
 Não disponível na compilação de depuração
 Não implementado
+
 OK
 Objeto
 ID de Objeto
@@ -577,6 +585,13 @@ Origem para Geometria
 Ortográfica
 Saída
 Sobrepor
+
+
+
+
+
+
+
 PBR
 Empacotar Ativos
 Empacotar no Projeto
@@ -593,6 +608,10 @@ Colar
 Caminho
 Traçado de Caminho
 Traçador de Caminho
+
+
+
+
 
 Pausar
 Caneta
@@ -685,12 +704,14 @@ Direita
 Anéis
 Rotacionar
 Rotação
+
 Rugosidade
 Arredondar
 Altura da Linha
 Executar
 Executar no Player
 Executando...
+
 
 
 
@@ -823,6 +844,7 @@ Tema importado:
 Espessura
 
 Bloco
+
 Bloco X
 Bloco Y
 

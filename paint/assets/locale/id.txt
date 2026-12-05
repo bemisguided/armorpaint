@@ -5,10 +5,14 @@
 -Y
 -Z
 .cube LUT
+
+
 2D
 Tampilan 2D
+
 3D
 Tampilan 3D
+
 A
 Tentang
 Tentang...
@@ -73,6 +77,7 @@ Bias
 Bit
 Masker Hitam
 
+
 Eksekusi Blender
 Path eksekusi Blender belum diatur
 Pencampuran
@@ -88,6 +93,7 @@ Kotak
 Tekstur Bata
 Lebar Bata
 Kecerahan
+
 Kecerahan/Kontras
 Peramban
 Kuas
@@ -183,6 +189,7 @@ Kurva
 Melengkung
 Kustom
 Potong
+
 Gelapkan
 Debug
 Dekal
@@ -546,6 +553,7 @@ Peta Normal 2
 Normalisasi
 Tidak tersedia di build debug
 Belum diimplementasikan
+
 OK
 Objek
 ID Objek
@@ -577,6 +585,13 @@ Origin ke Geometri
 Ortografis
 Keluar
 Hampar
+
+
+
+
+
+
+
 PBR
 Kemas Aset
 Kemas ke Proyek
@@ -593,6 +608,10 @@ Tempel
 Jalur
 Jejak Jalur
 Pelacak Jalur
+
+
+
+
 
 Jeda
 Pena
@@ -685,12 +704,14 @@ Kanan
 Cincin
 Rotasi
 Rotasi
+
 Kekasaran
 Bulatkan
 Tinggi Baris
 Jalankan
 Jalankan di Pemutar
 Berjalan...
+
 
 
 
@@ -823,6 +844,7 @@ Tema diimpor:
 Ketebalan
 
 Petak
+
 Petak X
 Petak Y
 
