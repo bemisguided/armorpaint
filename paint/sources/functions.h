@@ -1174,6 +1174,9 @@ f64                       make_image_node_gpu_stat(ui_node_t *node, i32 which);
 void                     *make_image_node_summary(ui_node_t *node);
 #ifdef ARMORPAINT_TEST_NATIVES
 f64                       make_image_node_test_gpu_pass(i32 which, i32 x, i32 y, i32 channel);
+f64                       make_image_node_stat(ui_node_t *node, i32 which);
+f64                       make_image_node_test_capture(i32 format, i32 size, i32 x, i32 y, i32 channel);
+u64                       make_image_node_result_hash(void *bytes, size_t n);
 void                      make_image_node_test_register();
 #endif
 shader_context_t         *make_image_node_gpu_shader(char *body, char **inputs, i32 input_count, char **uniforms, i32 uniform_count, char **formats, i32 target_count);
