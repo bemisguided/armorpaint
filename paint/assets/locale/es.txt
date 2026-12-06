@@ -431,6 +431,7 @@ Invertir
 Invertir color
 Invertir máscara
 Invertir selección
+
 Seguimiento de problemas
 Iteraciones
 Unir
@@ -902,6 +903,7 @@ Tipo
 Escala de Interfaz
 UV
 Isla UV
+
 Mapa UV
 Escala UV
 Desenvolver UV

@@ -431,6 +431,7 @@ Invert
 Invert Color
 Invert Mask
 Invert Selection
+Island ID
 Issue Tracker
 Iterations
 Join
@@ -902,6 +903,7 @@ Type
 UI Scale
 UV
 UV Island
+UV Islands
 UV Map
 UV Scale
 UV Unwrap

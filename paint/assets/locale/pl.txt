@@ -431,6 +431,7 @@ Odwróć
 Odwróć kolor
 Odwróć maskę
 Odwróć zaznaczenie
+
 Śledzenie problemów
 Iteracje
 Połącz
@@ -902,6 +903,7 @@ Typ
 Skala UI
 UV
 Wyspa UV
+
 Mapa UV
 Skala UV
 Rozwijanie UV

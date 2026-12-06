@@ -431,6 +431,7 @@ Invertovat
 Invertovat barvu
 Invertovat masku
 Invertovat výběr
+
 Sledování chyb
 Iterace
 Spojit
@@ -902,6 +903,7 @@ Typ
 Měřítko rozhraní
 UV
 UV ostrov
+
 UV mapa
 Měřítko UV
 Rozbalení UV

@@ -414,6 +414,7 @@ static void layers_update_fill_layers_internal(bool reparse_paint, bool dilate) 
 					}
 					layers_update_paint_set();
 					texture_slot_prepare(l); // Slot Texture atlas of the objects this layer covers
+					uv_islands_prepare(l);
 					if (l->texpaint_sculpt != NULL) {
 						i32 tid = l->id;
 						i32 hid = history_undo_i - 1 < 0 ? g_config->undo_steps - 1 : history_undo_i - 1;
@@ -447,6 +448,7 @@ static void layers_update_fill_layers_internal(bool reparse_paint, bool dilate) 
 					}
 					layers_update_paint_set();
 					texture_slot_prepare(l);
+					uv_islands_prepare(l);
 					slot_layer_clear(l, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
 					render_path_paint_commands_paint(false);
 					if (dilate)
@@ -535,6 +537,7 @@ void layers_update_fill_layer(bool parse_paint) {
 	}
 	else {
 		texture_slot_prepare(g_context->layer); // Slot Texture atlas of the objects this layer covers
+		uv_islands_prepare(g_context->layer);
 		slot_layer_clear(g_context->layer, 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
 		if (parse_paint) {
 			make_material_parse_paint_material(false);
@@ -1729,6 +1732,38 @@ bool layers_coverage_mask(slot_layer_t *l, i32 object_filter, i32 tile_filter) {
 	}
 
 	return true;
+}
+
+// Draws the exact uv islands (no padding) of the objects and tiles the layer covers into dst, an R8 render target of the atlas size:
+// white inside, black elsewhere. A NULL layer covers everything. Not inside a draw.
+void layers_islands_draw(slot_layer_t *l, gpu_texture_t *dst) {
+	i32  count = util_udim_count();
+	bool all   = true;
+	for (i32 s = 0; s < count && l != NULL; ++s) {
+		all = all && _layers_coverage_slot(l, s, 0);
+	}
+	_gpu_begin(dst, NULL, NULL, GPU_CLEAR_COLOR, 0x00000000, 0.0);
+	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+		mesh_object_t *o = g_project->_->paint_objects->buffer[i];
+		if ((l != NULL && !layer_covers_object(l, o)) || o->data == NULL || o->data->_->vertex_buffer == NULL || o->data->_->index_buffer == NULL) {
+			continue;
+		}
+		gpu_set_pipeline(_layers_coverage_pipe(o->data));
+		gpu_set_vertex_buffer(o->data->_->vertex_buffer);
+		gpu_set_index_buffer(o->data->_->index_buffer);
+		for (i32 s = 0; s < count; ++s) {
+			if (all) {
+				gpu_draw();
+				break;
+			}
+			if (_layers_coverage_slot(l, s, 0)) {
+				_layers_coverage_scissor(s);
+				gpu_draw();
+			}
+		}
+	}
+	gpu_disable_scissor();
+	gpu_end();
 }
 
 // Writes the uv islands of one object on one udim slot into pipes_temp_mask_image, white inside (dilated by the dilate radius

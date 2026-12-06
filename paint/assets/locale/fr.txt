@@ -431,6 +431,7 @@ Inverser
 Inverser couleur
 Inverser masque
 Inverser la sélection
+
 Traqueur de demandes
 Itérations
 Joindre
@@ -902,6 +903,7 @@ Type
 Échelle interface
 UV
 Îlot UV
+
 Carte UV
 Échelle UV
 Dépliage UV

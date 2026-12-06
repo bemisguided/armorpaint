@@ -431,6 +431,7 @@ Invertálás
 Szín invertálása
 Maszk invertálása
 Kijelölés megfordítása
+
 Hibakövető
 Iterációk
 Egyesítés
@@ -902,6 +903,7 @@ Típus
 UI méretezés
 UV
 UV sziget
+
 UV térkép
 UV méretezés
 UV kibontás

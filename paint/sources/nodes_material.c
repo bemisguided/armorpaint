@@ -39,6 +39,7 @@ void nodes_material_init() {
 	terrain_node_init();
 	text_texture_node_init();
 	texture_slot_node_init();
+	uv_islands_node_init();
 	voronoi_texture_node_init();
 	wave_texture_node_init();
 
