@@ -1,0 +1,84 @@
+#include "../global.h"
+
+// UV Islands: white inside the uv islands of the objects and tiles the layer being painted covers, black elsewhere.
+// Sampled at the same uv as the Slot Texture node (the atlas uv in udim projects), the map is hidden (_texuvislands, uniforms.c).
+// Edge Detect or Distance on it give the border of the islands at any width.
+
+// Samples the map once per node into <store>
+static char *uv_islands_node_sample(ui_node_t *node) {
+	uv_islands_want();
+	node_shader_context_add_elem(parser_material_kong->context, "tex", "short2norm");
+	node_shader_add_texture(parser_material_kong, "texuvislands", "_texuvislands");
+
+	char *store   = parser_material_store_var_name(node);
+	char *uv_name = parser_material_tex_coord;
+	if (parser_material_tex_coord_atlas != NULL) {
+		parser_material_write(parser_material_kong, string_tmp("float2 %s_atlas = %s;", store, make_texcoord_atlas_uv(parser_material_kong)));
+		uv_name = string_tmp("%s_atlas", store);
+	}
+	if (parser_material_is_frag) {
+		parser_material_write(parser_material_kong, string_tmp("float4 %s = sample(texuvislands, sampler_linear, %s.xy);", store, uv_name));
+	}
+	else {
+		parser_material_write(parser_material_kong, string_tmp("float4 %s = sample_lod(texuvislands, sampler_linear, %s.xy, 0.0);", store, uv_name));
+	}
+	return store;
+}
+
+char *uv_islands_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
+	// Already fetched by the Value output
+	if (string_array_index_of(parser_material_parsed, parser_material_res_var_name(node, node->outputs->buffer[1])) >= 0) {
+		return string_tmp("%s.rrr", parser_material_store_var_name(node));
+	}
+	return string_tmp("%s.rrr", uv_islands_node_sample(node));
+}
+
+char *uv_islands_node_value(ui_node_t *node, ui_node_socket_t *socket) {
+	// Already fetched by the Color output
+	if (string_array_index_of(parser_material_parsed, parser_material_res_var_name(node, node->outputs->buffer[0])) >= 0) {
+		return string_tmp("%s.r", parser_material_store_var_name(node));
+	}
+	return string_tmp("%s.r", uv_islands_node_sample(node));
+}
+
+void uv_islands_node_init() {
+	ui_node_t *uv_islands_node_def = ui_node_create((
+	    ui_node_t){.id      = 0,
+	               .name    = _tr("UV Islands"),
+	               .type    = "TEX_UV_ISLANDS",
+	               .x       = 0,
+	               .y       = 0,
+	               .color   = 0xff4982a0,
+	               .inputs  = any_array_create_from_raw((void *[]){}, 0),
+	               .outputs = any_array_create_from_raw(
+	                   (void *[]){
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                                .node_id       = 0,
+	                                                                .name          = _tr("Color"),
+	                                                                .type          = "RGBA",
+	                                                                .color         = 0xffc7c729,
+	                                                                .default_value = f32_array_create_xyzw(0.0, 0.0, 0.0, 1.0),
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .display       = 0}),
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                                .node_id       = 0,
+	                                                                .name          = _tr("Value"),
+	                                                                .type          = "VALUE",
+	                                                                .color         = 0xffa1a1a1,
+	                                                                .default_value = f32_array_create_x(1.0),
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .display       = 0}),
+	                   },
+	                   2),
+	               .buttons = any_array_create_from_raw((void *[]){}, 0),
+	               .width   = 0,
+	               .flags   = 0});
+
+	any_array_push(nodes_material_texture, uv_islands_node_def);
+	any_map_set(parser_material_node_vectors, "TEX_UV_ISLANDS", uv_islands_node_vector);
+	any_map_set(parser_material_node_values, "TEX_UV_ISLANDS", uv_islands_node_value);
+}

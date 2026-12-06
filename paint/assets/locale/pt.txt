@@ -804,6 +804,7 @@ Tipo
 Escala da Interface
 UV
 Ilha UV
+
 Mapa UV
 Escala UV
 Desenrolar UV

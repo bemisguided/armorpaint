@@ -804,6 +804,7 @@ Typ
 Měřítko rozhraní
 UV
 UV ostrov
+
 UV mapa
 Měřítko UV
 Rozbalení UV

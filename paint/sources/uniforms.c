@@ -522,6 +522,9 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 			return rt->_image;
 		}
 	}
+	if (string_equals(link, "_texuvislands")) {
+		return uv_islands_resolve();
+	}
 	if (starts_with(link, "_texslot_")) {
 		return texture_slot_resolve(parse_int(link + 9));
 	}

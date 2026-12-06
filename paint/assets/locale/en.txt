@@ -804,6 +804,7 @@ Type
 UI Scale
 UV
 UV Island
+UV Islands
 UV Map
 UV Scale
 UV Unwrap
