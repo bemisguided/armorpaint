@@ -354,6 +354,7 @@ Hiperbolikus koszinusz
 Hiperbolikus szinusz
 Hiperbolikus tangens
 
+
 Kép textúra
 
 
@@ -385,7 +386,6 @@ Invertálás
 Szín invertálása
 Maszk invertálása
 Kijelölés megfordítása
-
 Hibakövető
 Iterációk
 Egyesítés
@@ -535,6 +535,7 @@ Rétegek sorrendje
 Origó a geometriához
 Ortografikus
 Kimenet
+
 Átfedés (Overlay)
 PBR
 Assetek becsomagolása

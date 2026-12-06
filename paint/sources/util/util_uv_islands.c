@@ -1,7 +1,7 @@
 #include "../global.h"
 
 // Hidden maps of the UV Islands node: the island mask (white inside the uv islands of the objects and tiles the layer covers, black
-// elsewhere), the Island ID map and the border mask.
+// elsewhere), the Island ID map, the border mask and the border id map.
 // R8 / R32 at the atlas size (layer size), so they are what a fill layer is evaluated over, one slot per udim tile like the Slot Texture atlas.
 // Like Slot Texture they are composed for the layer about to be painted (uv_islands_prepare, before each fill layer paint), cached by the
 // coverage they were composed for (key), and rebuilt from an update (never inside a draw) when the tile list, layout, size or meshes change.
@@ -18,9 +18,10 @@
 typedef struct uv_islands_cached {
 	u64            key; // Coverage the maps were composed for, 0 = unrestricted
 	gpu_texture_t *map;
-	gpu_texture_t *id;                        // Island ID map, NULL until a node asks for it
-	gpu_texture_t *border[UV_ISLANDS_WIDTHS]; // Border masks, by index of uv_islands_widths, NULL until made
-	u64            used;                      // uv_islands_tick when last bound
+	gpu_texture_t *id;                           // Island ID map, NULL until a node asks for it
+	gpu_texture_t *border_id[UV_ISLANDS_WIDTHS]; // Border texels carrying their island id (R32), NULL until made
+	gpu_texture_t *border[UV_ISLANDS_WIDTHS];    // Border masks, by index of uv_islands_widths, NULL until made
+	u64            used;                         // uv_islands_tick when last bound
 } uv_islands_cached_t;
 
 static uv_islands_cached_t uv_islands_cached[UV_ISLANDS_CACHE];
@@ -28,6 +29,9 @@ static i32                 uv_islands_count    = 0;
 static gpu_texture_t      *uv_islands_bound    = NULL; // The maps of the bound coverage (copies of the entry's pointers), NULL until built
 static gpu_texture_t      *uv_islands_bound_id = NULL;
 static gpu_texture_t      *uv_islands_bound_border[UV_ISLANDS_WIDTHS];
+static gpu_texture_t      *uv_islands_bound_border_id[UV_ISLANDS_WIDTHS];
+static bool                uv_islands_width_mask[UV_ISLANDS_WIDTHS]; // A node reads the border mask / the border ids of this width
+static bool                uv_islands_width_ids[UV_ISLANDS_WIDTHS];
 static u64                 uv_islands_key  = 0; // Coverage of the bound maps
 static u64                 uv_islands_sig  = 0;
 static u64                 uv_islands_tick = 0;
@@ -181,6 +185,13 @@ static void uv_islands_border(const f32 *ids, i32 w, i32 h, i32 width, u8 *out) 
 	free(disk);
 }
 
+// Ids of the border texels: the island id where the border mask is set, 0 elsewhere
+static void uv_islands_border_ids(const f32 *ids, const u8 *mask, i32 count, f32 *out) {
+	for (i32 i = 0; i < count; ++i) {
+		out[i] = mask[i] != 0 ? ids[i] : 0.0f;
+	}
+}
+
 // ---- end of the pure part ----
 
 // A UV Islands node was parsed or bound, the map is kept up to date from now on
@@ -207,6 +218,10 @@ static void uv_islands_free_extra(uv_islands_cached_t *c) {
 			gpu_delete_texture(c->border[i]);
 			c->border[i] = NULL;
 		}
+		if (c->border_id[i] != NULL) {
+			gpu_delete_texture(c->border_id[i]);
+			c->border_id[i] = NULL;
+		}
 	}
 }
 
@@ -215,31 +230,46 @@ static void uv_islands_free(uv_islands_cached_t *c) {
 	uv_islands_free_extra(c);
 }
 
-// A node with Border on and this width was parsed: its border map is made at the next update. Past UV_ISLANDS_WIDTHS widths the oldest goes.
-void uv_islands_want_border(i32 width) {
+// A node with Border on and this width was parsed (ids: its Output is ID, else Mask): the border map is made at the next update.
+// Past UV_ISLANDS_WIDTHS widths the oldest goes.
+void uv_islands_want_border(i32 width, bool ids) {
 	uv_islands_wanted = true;
+	i32 slot          = -1;
 	for (i32 i = 0; i < uv_islands_width_count; ++i) {
 		if (uv_islands_widths[i] == width) {
-			return;
+			slot = i;
 		}
 	}
-	i32 slot = uv_islands_width_count;
-	if (uv_islands_width_count < UV_ISLANDS_WIDTHS) {
-		uv_islands_width_count++;
-	}
-	else {
-		slot                  = uv_islands_width_next;
-		uv_islands_width_next = (uv_islands_width_next + 1) % UV_ISLANDS_WIDTHS;
-		for (i32 k = 0; k < uv_islands_count; ++k) {
-			if (uv_islands_cached[k].border[slot] != NULL) {
-				gpu_delete_texture(uv_islands_cached[k].border[slot]);
-				uv_islands_cached[k].border[slot] = NULL;
+	if (slot < 0) {
+		slot = uv_islands_width_count;
+		if (uv_islands_width_count < UV_ISLANDS_WIDTHS) {
+			uv_islands_width_count++;
+		}
+		else {
+			slot                  = uv_islands_width_next;
+			uv_islands_width_next = (uv_islands_width_next + 1) % UV_ISLANDS_WIDTHS;
+			for (i32 k = 0; k < uv_islands_count; ++k) {
+				if (uv_islands_cached[k].border[slot] != NULL) {
+					gpu_delete_texture(uv_islands_cached[k].border[slot]);
+					uv_islands_cached[k].border[slot] = NULL;
+				}
+				if (uv_islands_cached[k].border_id[slot] != NULL) {
+					gpu_delete_texture(uv_islands_cached[k].border_id[slot]);
+					uv_islands_cached[k].border_id[slot] = NULL;
+				}
 			}
+			uv_islands_bound_border[slot]    = NULL;
+			uv_islands_bound_border_id[slot] = NULL;
 		}
-		uv_islands_bound_border[slot] = NULL;
+		uv_islands_widths[slot]     = width;
+		uv_islands_width_mask[slot] = false;
+		uv_islands_width_ids[slot]  = false;
 	}
-	uv_islands_widths[slot] = width;
-	uv_islands_dirty        = true;
+	bool *flag = ids ? &uv_islands_width_ids[slot] : &uv_islands_width_mask[slot];
+	if (!*flag) {
+		*flag            = true;
+		uv_islands_dirty = true;
+	}
 }
 
 // Everything that decides the content of a map apart from the layer coverage
@@ -362,11 +392,11 @@ static buffer_t *uv_islands_ids(slot_layer_t *l, u64 key) {
 	return uv_islands_cpu;
 }
 
-// Makes the id map and the border masks of an entry that a node asks for and that it does not have yet. True when something was made.
+// Makes the id map and the border maps of an entry that a node asks for and that it does not have yet. True when something was made.
 static bool uv_islands_ensure(uv_islands_cached_t *c, slot_layer_t *l) {
 	bool need = uv_islands_wanted_id && c->id == NULL;
 	for (i32 i = 0; i < uv_islands_width_count; ++i) {
-		need = need || c->border[i] == NULL;
+		need = need || (uv_islands_width_mask[i] && c->border[i] == NULL) || (uv_islands_width_ids[i] && c->border_id[i] == NULL);
 	}
 	if (!need) {
 		return false;
@@ -378,13 +408,25 @@ static bool uv_islands_ensure(uv_islands_cached_t *c, slot_layer_t *l) {
 		c->id = gpu_create_texture_from_bytes_raw(ids, w, h, GPU_TEXTURE_FORMAT_R32);
 	}
 	for (i32 i = 0; i < uv_islands_width_count; ++i) {
-		if (c->border[i] == NULL) {
-			buffer_t *b = buffer_create(w * h);
-			uv_islands_border((const f32 *)ids->buffer, w, h, uv_islands_widths[i], (u8 *)b->buffer);
-			c->border[i] = gpu_create_texture_from_bytes_raw(b, w, h, GPU_TEXTURE_FORMAT_R8);
-			array_free(b);
-			free(b);
+		bool make_mask = uv_islands_width_mask[i] && c->border[i] == NULL;
+		bool make_ids  = uv_islands_width_ids[i] && c->border_id[i] == NULL;
+		if (!make_mask && !make_ids) {
+			continue;
 		}
+		buffer_t *b = buffer_create(w * h);
+		uv_islands_border((const f32 *)ids->buffer, w, h, uv_islands_widths[i], (u8 *)b->buffer);
+		if (make_mask) {
+			c->border[i] = gpu_create_texture_from_bytes_raw(b, w, h, GPU_TEXTURE_FORMAT_R8);
+		}
+		if (make_ids) {
+			buffer_t *f = buffer_create(w * h * 4);
+			uv_islands_border_ids((const f32 *)ids->buffer, (const u8 *)b->buffer, w * h, (f32 *)f->buffer);
+			c->border_id[i] = gpu_create_texture_from_bytes_raw(f, w, h, GPU_TEXTURE_FORMAT_R32);
+			array_free(f);
+			free(f);
+		}
+		array_free(b);
+		free(b);
 	}
 	return true;
 }
@@ -393,7 +435,8 @@ static void uv_islands_set_bound(uv_islands_cached_t *c) {
 	uv_islands_bound    = c->map;
 	uv_islands_bound_id = c->id;
 	for (i32 i = 0; i < UV_ISLANDS_WIDTHS; ++i) {
-		uv_islands_bound_border[i] = c->border[i];
+		uv_islands_bound_border[i]    = c->border[i];
+		uv_islands_bound_border_id[i] = c->border_id[i];
 	}
 	uv_islands_key = c->key;
 }
@@ -491,6 +534,7 @@ void uv_islands_update() {
 		uv_islands_bound    = NULL;
 		uv_islands_bound_id = NULL;
 		memset(uv_islands_bound_border, 0, sizeof(uv_islands_bound_border));
+		memset(uv_islands_bound_border_id, 0, sizeof(uv_islands_bound_border_id));
 		u64 key = uv_islands_key_of(g_context->layer);
 		if (keep == NULL) {
 			uv_islands_bind(g_context->layer, key);
@@ -544,6 +588,16 @@ gpu_texture_t *uv_islands_resolve_border(i32 width) {
 	for (i32 i = 0; i < uv_islands_width_count; ++i) {
 		if (uv_islands_widths[i] == width && uv_islands_bound_border[i] != NULL) {
 			return uv_islands_bound_border[i];
+		}
+	}
+	return uv_islands_black();
+}
+
+// Texture bound to _texuvislandborderid_<width>: the border texels with their island ids, black until it is built
+gpu_texture_t *uv_islands_resolve_border_id(i32 width) {
+	for (i32 i = 0; i < uv_islands_width_count; ++i) {
+		if (uv_islands_widths[i] == width && uv_islands_bound_border_id[i] != NULL) {
+			return uv_islands_bound_border_id[i];
 		}
 	}
 	return uv_islands_black();

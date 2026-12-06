@@ -354,6 +354,7 @@ Hyperbolický kosinus
 Hyperbolický sinus
 Hyperbolický tangens
 
+
 Textura obrázku
 
 
@@ -385,7 +386,6 @@ Invertovat
 Invertovat barvu
 Invertovat masku
 Invertovat výběr
-
 Sledování chyb
 Iterace
 Spojit
@@ -535,6 +535,7 @@ Orientace 3D
 Počátek na geometrii
 Ortografie
 Výstup
+
 Překrytí
 PBR
 Zabalit assety

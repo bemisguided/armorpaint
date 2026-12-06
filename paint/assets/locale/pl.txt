@@ -354,6 +354,7 @@ Cosinus hiperboliczny
 Sinus hiperboliczny
 Tangens hiperboliczny
 
+
 Tekstura obrazu
 
 
@@ -385,7 +386,6 @@ Odwróć
 Odwróć kolor
 Odwróć maskę
 Odwróć zaznaczenie
-
 Śledzenie problemów
 Iteracje
 Połącz
@@ -535,6 +535,7 @@ Orientacja 3D
 Środek do geometrii
 Ortograficzny
 Wyjście
+
 Nakładka
 PBR
 Spakuj zasoby

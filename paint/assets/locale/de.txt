@@ -354,6 +354,7 @@ Kosinus Hyperbolicus
 Sinus Hyperbolicus
 Tangens Hyperbolicus
 
+
 Bild Textur
 
 
@@ -385,7 +386,6 @@ Invertieren
 Farbe invertieren
 Maske invertieren
 Auswahl invertieren
-
 Fehler verfolgen
 Iterationen
 Verbinden
@@ -535,6 +535,7 @@ Orientierung 3D
 Ursprung zur Geometrie
 Orthografisch
 Ausgang
+
 Überlagern
 PBR
 Assets zusammenpacken
