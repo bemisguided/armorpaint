@@ -88,6 +88,7 @@ Flouter l'environnement
 Type de flou
 Signet
 Booléen
+
 Dessous
 Rebond
 Boîte

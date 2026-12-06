@@ -88,6 +88,7 @@ Desenfoque de mapa de entorno
 Tipo de desenfoque
 Marcador
 Booleano
+
 Inferior
 Rebote
 Caja
