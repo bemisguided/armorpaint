@@ -384,6 +384,7 @@ Odwróć
 Odwróć kolor
 Odwróć maskę
 Odwróć zaznaczenie
+
 Śledzenie problemów
 Iteracje
 Połącz

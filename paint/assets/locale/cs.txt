@@ -384,6 +384,7 @@ Invertovat
 Invertovat barvu
 Invertovat masku
 Invertovat výběr
+
 Sledování chyb
 Iterace
 Spojit

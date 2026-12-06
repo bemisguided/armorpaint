@@ -3,6 +3,8 @@
 // UV Islands: white inside the uv islands of the objects and tiles the layer being painted covers, black elsewhere.
 // Sampled at the same uv as the Slot Texture node (the atlas uv in udim projects), the map is hidden (_texuvislands, uniforms.c).
 // Edge Detect or Distance on it give the border of the islands at any width.
+// Island ID: a value per island (0 outside, 0.1 to 1.0 inside, see uv_islands_id_value), unique over all objects and tiles, read from the
+// nearest texel (ids never blend), so Edge Detect on it also finds the border between islands that touch.
 
 // Samples the map once per node into <store>
 static char *uv_islands_node_sample(ui_node_t *node) {
@@ -33,7 +35,35 @@ char *uv_islands_node_vector(ui_node_t *node, ui_node_socket_t *socket) {
 	return string_tmp("%s.rrr", uv_islands_node_sample(node));
 }
 
+// Island ID at the nearest texel of the map, once per node
+static char *uv_islands_node_sample_id(ui_node_t *node) {
+	uv_islands_want_id();
+	node_shader_context_add_elem(parser_material_kong->context, "tex", "short2norm");
+	node_shader_add_texture(parser_material_kong, "texuvislandid", "_texuvislandid");
+	node_shader_add_constant(parser_material_kong, "float2 texuvislandid_size", "_size(_texuvislandid)");
+
+	char *store   = string_tmp("%s_id", parser_material_store_var_name(node));
+	char *uv_name = parser_material_tex_coord;
+	if (parser_material_tex_coord_atlas != NULL) {
+		parser_material_write(parser_material_kong, string_tmp("float2 %s_atlas = %s;", store, make_texcoord_atlas_uv(parser_material_kong)));
+		uv_name = string_tmp("%s_atlas", store);
+	}
+	parser_material_write(parser_material_kong,
+	                      string_tmp("float2 %s_uv = (floor(%s.xy * constants.texuvislandid_size) + float2(0.5, 0.5)) / constants.texuvislandid_size;", store,
+	                                 uv_name));
+	if (parser_material_is_frag) {
+		parser_material_write(parser_material_kong, string_tmp("float %s = sample(texuvislandid, sampler_linear, %s_uv).r;", store, store));
+	}
+	else {
+		parser_material_write(parser_material_kong, string_tmp("float %s = sample_lod(texuvislandid, sampler_linear, %s_uv, 0.0).r;", store, store));
+	}
+	return store;
+}
+
 char *uv_islands_node_value(ui_node_t *node, ui_node_socket_t *socket) {
+	if (socket == node->outputs->buffer[2]) {
+		return uv_islands_node_sample_id(node);
+	}
 	// Already fetched by the Color output
 	if (string_array_index_of(parser_material_parsed, parser_material_res_var_name(node, node->outputs->buffer[0])) >= 0) {
 		return string_tmp("%s.r", parser_material_store_var_name(node));
@@ -72,8 +102,18 @@ void uv_islands_node_init() {
 	                                                                .max           = 1.0,
 	                                                                .precision     = 100,
 	                                                                .display       = 0}),
+	                       ui_node_socket_create((ui_node_socket_t){.id            = 0,
+	                                                                .node_id       = 0,
+	                                                                .name          = _tr("Island ID"),
+	                                                                .type          = "VALUE",
+	                                                                .color         = 0xffa1a1a1,
+	                                                                .default_value = f32_array_create_x(0.0),
+	                                                                .min           = 0.0,
+	                                                                .max           = 1.0,
+	                                                                .precision     = 100,
+	                                                                .display       = 0}),
 	                   },
-	                   2),
+	                   3),
 	               .buttons = any_array_create_from_raw((void *[]){}, 0),
 	               .width   = 0,
 	               .flags   = 0});

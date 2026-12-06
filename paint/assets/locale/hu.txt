@@ -384,6 +384,7 @@ Invertálás
 Szín invertálása
 Maszk invertálása
 Kijelölés megfordítása
+
 Hibakövető
 Iterációk
 Egyesítés

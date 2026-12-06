@@ -384,6 +384,7 @@ Invertir
 Invertir color
 Invertir máscara
 Invertir selección
+
 Seguimiento de problemas
 Iteraciones
 Unir
