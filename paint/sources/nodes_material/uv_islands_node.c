@@ -3,7 +3,7 @@
 // UV Islands: white inside the uv islands of the objects and tiles the layer being painted covers, black elsewhere.
 // Sampled at the same uv as the Slot Texture node (the atlas uv in udim projects), the map is hidden (_texuvislands, uniforms.c).
 // Edge Detect or Distance on it give the border of the islands at any width.
-// Island ID: a value per island (0 outside, 0.1 to 1.0 inside, see uv_islands_id_value), unique over all objects and tiles, read from the
+// Island ID: n / count for island n of count (0 outside, ordered: object order, then discovery order), unique over all objects and tiles, read from the
 // nearest texel (ids never blend), so Edge Detect on it also finds the border between islands that touch.
 
 // Samples the map once per node into <store>

@@ -6,8 +6,8 @@
 // coverage it was composed for (key), and rebuilt from an update (never inside a draw) when the tile list, layout, size or meshes change.
 // The Island ID map (R32 float, same size and key) is labelled and rasterised on the CPU when a node asks for it: an island is a set of
 // triangles joined by shared vertex indices (seams duplicate vertices, so islands that only touch in uv are different islands), ids run over
-// all paint objects and are the same for every layer, a texel holds uv_islands_id_value(id), 0 where no island is.
-// An image node that captures the node renders again: its shader text does not change with the mesh, so the versions are bumped.
+// all paint objects and are the same for every layer, a texel holds uv_islands_id_value(n, count) (n = order of the island: object order, then discovery
+// order), 0 where no island is. An image node that captures the node renders again: its shader text does not change with the mesh, so the versions are bumped.
 
 #define UV_ISLANDS_CACHE 4 // Maps kept, the bound one is never dropped
 
@@ -88,12 +88,10 @@ static i32 uv_islands_label(const u32 *index, i32 tri_count, i32 vert_count, i32
 	return count;
 }
 
-// Value of island number id (1 and up) in the Island ID map. Consecutive ids are far apart (golden ratio step) so islands that
-// touch differ by a visible step in Edge Detect, all values are in 0.1 to 1.0 and differ from the background 0.
-static f32 uv_islands_id_value(i32 id) {
-	f64 f = (f64)id * 0.6180339887498949;
-	f -= floor(f);
-	return (f32)(0.1 + 0.9 * f);
+// Value of island number id (1 to count) of count in the Island ID map: id / count, so the first island is lowest, the last is 1.0 and the
+// background is 0. Exact for count up to 2^20 (id = round(value * count)).
+static f32 uv_islands_id_value(i32 id, i32 count) {
+	return count > 0 ? (f32)((f64)id / (f64)count) : 0.0f;
 }
 
 // Fills the pixels whose centre is inside the triangle (corners in pixels, x y x y x y) with value, either winding
@@ -184,30 +182,40 @@ static gpu_texture_t *uv_islands_new_map() {
 	return gpu_create_render_target(config_get_texture_res_x(), config_get_texture_res_y(), GPU_TEXTURE_FORMAT_R8);
 }
 
-// Island ID map of the objects and tiles the layer covers (NULL layer: all). Labels every paint object so an island keeps its id in every layer.
+// Island ID map of the objects and tiles the layer covers (NULL layer: all). Labels every paint object so an island keeps its number in every
+// layer: numbers run over the objects in project order, inside an object in the order the islands are found (first triangle).
 static gpu_texture_t *uv_islands_new_id_map(slot_layer_t *l) {
-	i32       w     = config_get_texture_res_x();
-	i32       h     = config_get_texture_res_y();
-	buffer_t *bytes = buffer_create(w * h * 4);
-	f32      *px    = (f32 *)bytes->buffer;
-	memset(bytes->buffer, 0, (size_t)w * h * 4);
-	i32 stride = util_udim_stride();
-	i32 base   = 0;
-	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
+	i32   w       = config_get_texture_res_x();
+	i32   h       = config_get_texture_res_y();
+	i32   objects = g_project->_->paint_objects->length;
+	i32  *counts  = (i32 *)calloc(objects > 0 ? objects : 1, sizeof(i32));
+	i32 **labels  = (i32 **)calloc(objects > 0 ? objects : 1, sizeof(i32 *));
+	i32   total   = 0;
+	for (i32 i = 0; i < objects; ++i) {
 		mesh_object_t  *o   = g_project->_->paint_objects->buffer[i];
 		vertex_array_t *tex = o->data != NULL ? mesh_data_get_vertex_array(o->data, "tex") : NULL;
 		if (tex == NULL || o->data->index_array == NULL) {
 			continue;
 		}
-		i32  tri_count = o->data->index_array->length / 3;
-		i32  verts     = tex->values->length / 2;
-		i32 *labels    = (i32 *)malloc(sizeof(i32) * (tri_count > 0 ? tri_count : 1));
-		i32  n         = labels != NULL ? uv_islands_label((const u32 *)o->data->index_array->buffer, tri_count, verts, labels) : 0;
-		bool covered   = l == NULL || layer_covers_object(l, o);
-		for (i32 t = 0; t < tri_count && covered && n > 0; ++t) {
-			f32 c[6];
-			f32 mu = 0.0f;
-			f32 mv = 0.0f;
+		i32 tri_count = o->data->index_array->length / 3;
+		labels[i]     = (i32 *)malloc(sizeof(i32) * (tri_count > 0 ? tri_count : 1));
+		counts[i]     = labels[i] != NULL ? uv_islands_label((const u32 *)o->data->index_array->buffer, tri_count, tex->values->length / 2, labels[i]) : 0;
+		total += counts[i];
+	}
+	buffer_t *bytes = buffer_create(w * h * 4);
+	f32      *px    = (f32 *)bytes->buffer;
+	memset(bytes->buffer, 0, (size_t)w * h * 4);
+	i32 stride = util_udim_stride();
+	i32 base   = 0;
+	for (i32 i = 0; i < objects; ++i) {
+		mesh_object_t *o       = g_project->_->paint_objects->buffer[i];
+		bool           covered = counts[i] > 0 && (l == NULL || layer_covers_object(l, o));
+		for (i32 t = 0; covered && t < o->data->index_array->length / 3; ++t) {
+			vertex_array_t *tex   = mesh_data_get_vertex_array(o->data, "tex");
+			i32             verts = tex->values->length / 2;
+			f32             c[6];
+			f32             mu = 0.0f;
+			f32             mv = 0.0f;
 			for (i32 k = 0; k < 3; ++k) {
 				i32 v        = (i32)o->data->index_array->buffer[t * 3 + k];
 				v            = v < verts ? v : 0;
@@ -222,12 +230,14 @@ static gpu_texture_t *uv_islands_new_id_map(slot_layer_t *l) {
 			i32 cy   = (i32)fminf(fmaxf(floorf(mv * stride), 0.0f), (f32)stride - 1.0f);
 			i32 slot = cy * stride + cx;
 			if (slot < util_udim_count() && (l == NULL || layer_covers_tile(l, util_udim_tile(slot)))) {
-				uv_islands_raster_tri(px, w, h, c, uv_islands_id_value(base + labels[t] + 1));
+				uv_islands_raster_tri(px, w, h, c, uv_islands_id_value(base + labels[i][t] + 1, total));
 			}
 		}
-		base += n;
-		free(labels);
+		base += counts[i];
+		free(labels[i]);
 	}
+	free(labels);
+	free(counts);
 	gpu_texture_t *map = gpu_create_texture_from_bytes_raw(bytes, w, h, GPU_TEXTURE_FORMAT_R32);
 	array_free(bytes);
 	free(bytes);
