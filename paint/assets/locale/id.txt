@@ -432,7 +432,6 @@ Balik
 Balik Warna
 Balik Masker
 Balik Pilihan
-
 Pelacak Isu
 Iterasi
 Gabung
@@ -593,6 +592,7 @@ Orientasi 3D
 Origin ke Geometri
 Ortografis
 Keluar
+
 Hampar
 
 

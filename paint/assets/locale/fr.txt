@@ -432,7 +432,6 @@ Inverser
 Inverser couleur
 Inverser masque
 Inverser la sélection
-
 Traqueur de demandes
 Itérations
 Joindre
@@ -593,6 +592,7 @@ Orientation 3D
 Origine vers la géométrie
 Orthographique
 Sortie
+
 Superposer
 
 

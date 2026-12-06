@@ -525,6 +525,9 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 	if (string_equals(link, "_texuvislands")) {
 		return uv_islands_resolve();
 	}
+	if (starts_with(link, "_texuvislandborderid_")) {
+		return uv_islands_resolve_border_id(parse_int(link + 21));
+	}
 	if (starts_with(link, "_texuvislandborder_")) {
 		return uv_islands_resolve_border(parse_int(link + 19));
 	}

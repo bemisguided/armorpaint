@@ -432,7 +432,6 @@ Inverter
 Inverter Cor
 Inverter Máscara
 Inverter Seleção
-
 Rastreador de Problemas
 Iterações
 Unir
@@ -593,6 +592,7 @@ Orientação 3D
 Origem para Geometria
 Ortográfica
 Saída
+
 Sobrepor
 
 

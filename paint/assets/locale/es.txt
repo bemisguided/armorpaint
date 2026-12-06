@@ -432,7 +432,6 @@ Invertir
 Invertir color
 Invertir máscara
 Invertir selección
-
 Seguimiento de problemas
 Iteraciones
 Unir
@@ -593,6 +592,7 @@ Orientación 3D
 Origen a la geometría
 Ortográfica
 Salida
+
 Superponer
 
 
