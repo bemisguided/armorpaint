@@ -75,6 +75,7 @@ Hintergrundbild weichzeichnen
 Unschärfe Typ
 Lesezeichen
 Boolesch
+
 Unten
 Sprungkraft
 Box

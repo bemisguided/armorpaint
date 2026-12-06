@@ -75,6 +75,7 @@ Rozostřit mapu okolí
 Typ rozostření
 Záložka
 Booleovský
+
 Spodní
 Odraz
 Krabice

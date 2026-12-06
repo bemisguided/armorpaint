@@ -75,6 +75,7 @@ Borrar Mapa de Ambiente
 Tipo de Borrão
 Marcador
 Booleano
+
 Inferior
 Rebote
 Caixa

@@ -75,6 +75,7 @@ Környezeti térkép elmosása
 Elmosás típusa
 Könyvjelző
 Logikai
+
 Alul
 Pattanás
 Doboz

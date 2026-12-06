@@ -75,6 +75,7 @@ Buramkan Peta Lingkungan
 Jenis Buram
 Penanda
 Boolean
+
 Bawah
 Pantulan
 Kotak

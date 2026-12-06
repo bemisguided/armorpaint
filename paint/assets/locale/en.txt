@@ -75,6 +75,7 @@ Blur Envmap
 Blur Type
 Bookmark
 Boolean
+Border
 Bottom
 Bounce
 Box

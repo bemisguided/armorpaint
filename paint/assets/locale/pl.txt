@@ -75,6 +75,7 @@ Rozmyj Envmapę
 Typ rozmycia
 Zakładka
 Boolowski
+
 Dół
 Odbicie
 Pudełko
