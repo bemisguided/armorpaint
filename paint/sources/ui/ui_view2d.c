@@ -48,7 +48,7 @@ void ui_view2d_init() {
 
 void ui_view2d_capture_output(void *_) {
 	if (ui_view2d_tex == NULL || ui_view2d_tex_channel == 0) {
-		util_texture_capture_output(ui_view2d_tex, "tex_capture");
+		ops_texture_capture_output(ui_view2d_tex, "tex_capture");
 		return;
 	}
 	// Single channel views carry no usable alpha, bake the displayed channel into an opaque image
@@ -59,7 +59,7 @@ void ui_view2d_capture_output(void *_) {
 	draw_scaled_image(ui_view2d_tex, 0, 0, rt->width, rt->height);
 	draw_end();
 	draw_set_pipeline(NULL);
-	util_texture_capture_output(rt, "tex_capture");
+	ops_texture_capture_output(rt, "tex_capture");
 	gpu_delete_texture(rt);
 }
 
@@ -547,12 +547,12 @@ void ui_view2d_update(void *_) {
 
 	// Ensure UV map is drawn
 	if (ui_view2d_uvmap_show || ui_view2d_type == VIEW_2D_TYPE_UVMAP) {
-		util_uv_cache_uv_map();
+		ops_uv_cache_uv_map();
 	}
 
 	// Ensure font image is drawn
 	if (g_context->font->image == NULL) {
-		util_render_make_font_preview();
+		ops_render_make_font_preview();
 	}
 
 	g_ui->input_enabled = base_ui_enabled;
@@ -701,11 +701,11 @@ void ui_view2d_update(void *_) {
 
 		// UV map
 		if (ui_view2d_type == VIEW_2D_TYPE_LAYER && ui_view2d_uvmap_show) {
-			draw_scaled_image(util_uv_uvmap, tx, ty, tw, th);
+			draw_scaled_image(ops_uv_uvmap, tx, ty, tw, th);
 		}
 
 		if (ui_view2d_type == VIEW_2D_TYPE_UVMAP) {
-			draw_scaled_image(util_uv_uvmap, tx, ty, tw, th);
+			draw_scaled_image(ops_uv_uvmap, tx, ty, tw, th);
 			edit_uvmap_update();
 		}
 
@@ -717,10 +717,10 @@ void ui_view2d_update(void *_) {
 			f32 sw = (g_context->select_x2 - g_context->select_x1) * tw;
 			f32 sh = (g_context->select_y2 - g_context->select_y1) * th;
 			if (g_context->select_mode == SELECT_MODE_POLYGON) {
-				util_draw_select_shape(tx, ty, tw, th);
+				ops_draw_select_shape(tx, ty, tw, th);
 			}
 			else {
-				util_draw_select_shape(sx, sy, sw, sh);
+				ops_draw_select_shape(sx, sy, sw, sh);
 			}
 
 			// Selected layer pixels
@@ -742,8 +742,8 @@ void ui_view2d_update(void *_) {
 		}
 
 		// UDIM slot grid and tile ids, the atlas has stride x stride slots with 1001 at the top left
-		if (tex != NULL && util_udim_count() > 1 && (ui_view2d_type == VIEW_2D_TYPE_LAYER || ui_view2d_type == VIEW_2D_TYPE_UVMAP)) {
-			i32 stride = util_udim_stride();
+		if (tex != NULL && ops_udim_count() > 1 && (ui_view2d_type == VIEW_2D_TYPE_LAYER || ui_view2d_type == VIEW_2D_TYPE_UVMAP)) {
+			i32 stride = ops_udim_stride();
 			u32 line   = (g_theme->TEXT_COL & 0x00ffffff) | 0x55000000;
 			draw_set_color(line);
 			for (i32 i = 0; i <= stride; ++i) {
@@ -752,10 +752,10 @@ void ui_view2d_update(void *_) {
 			}
 			draw_set_font(g_font, g_ui->font_size);
 			draw_set_color((g_theme->TEXT_COL & 0x00ffffff) | 0xaa000000);
-			for (i32 i = 0; i < util_udim_count(); ++i) {
+			for (i32 i = 0; i < ops_udim_count(); ++i) {
 				f32 sx = tx + tw * (i % stride) / (float)stride;
 				f32 sy = ty + th * (i / stride) / (float)stride;
-				draw_string(string_tmp("%d", util_udim_tile(i)), sx + 4 * UI_SCALE(), sy + 2 * UI_SCALE());
+				draw_string(string_tmp("%d", ops_udim_tile(i)), sx + 4 * UI_SCALE(), sy + 2 * UI_SCALE());
 			}
 			draw_set_color(0xffffffff);
 		}
@@ -982,7 +982,7 @@ void ui_view2d_update(void *_) {
 
 		// Picked position
 		if (g_context->tool == TOOL_TYPE_PICKER && (ui_view2d_type == VIEW_2D_TYPE_LAYER || ui_view2d_type == VIEW_2D_TYPE_ASSET)) {
-			util_cursor_draw_2d(tx + tw * g_context->uvx_picked, ty + th * g_context->uvy_picked, 15 * UI_SCALE(), 0x99ffffff);
+			ops_cursor_draw_2d(tx + tw * g_context->uvx_picked, ty + th * g_context->uvy_picked, 15 * UI_SCALE(), 0x99ffffff);
 		}
 	}
 	ui_end();
