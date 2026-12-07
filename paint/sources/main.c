@@ -208,38 +208,38 @@
 #include "ui/ui_view2d.c"
 
 #include "util/edit_uvmap.c"
-#include "util/util_brush.c"
-#include "util/util_clone.c"
-#include "util/util_csg.c"
-#include "util/util_cursor.c"
-#include "util/util_draw.c"
-#include "util/util_encode.c"
-#include "util/util_env.c"
-#include "util/util_geom.c"
-#include "util/util_layer.c"
-#include "util/util_mesh.c"
-#include "util/util_nodes.c"
-#include "util/util_particle.c"
-#include "util/util_path.c"
-#include "util/util_path_tool.c"
-#include "util/util_physics.c"
-#include "util/util_raycast.c"
-#include "util/util_render.c"
-#include "util/util_rig.c"
-#include "util/util_select.c"
-#include "util/util_shape_tool.c"
-#include "util/util_shortcut.c"
-#include "util/util_sim.c"
-#include "util/util_skin.c"
-#include "util/util_stage.c"
-#include "util/util_stencil.c"
-#include "util/util_text_tool.c"
-#include "util/util_texture.c"
-#include "util/util_touch.c"
-#include "util/util_ui.c"
-#include "util/util_uv.c"
-#include "util/util_uv_unwrap.c"
-#include "util/util_version.c"
+#include "util/ops_brush.c"
+#include "util/ops_clone.c"
+#include "util/ops_csg.c"
+#include "util/ops_cursor.c"
+#include "util/ops_draw.c"
+#include "util/ops_encode.c"
+#include "util/ops_env.c"
+#include "util/ops_geom.c"
+#include "util/ops_layer.c"
+#include "util/ops_mesh.c"
+#include "util/ops_nodes.c"
+#include "util/ops_particle.c"
+#include "util/ops_path.c"
+#include "util/ops_path_tool.c"
+#include "util/ops_physics.c"
+#include "util/ops_raycast.c"
+#include "util/ops_render.c"
+#include "util/ops_rig.c"
+#include "util/ops_select.c"
+#include "util/ops_shape_tool.c"
+#include "util/ops_shortcut.c"
+#include "util/ops_sim.c"
+#include "util/ops_skin.c"
+#include "util/ops_stage.c"
+#include "util/ops_stencil.c"
+#include "util/ops_text_tool.c"
+#include "util/ops_texture.c"
+#include "util/ops_touch.c"
+#include "util/ops_ui.c"
+#include "util/ops_uv.c"
+#include "util/ops_uv_unwrap.c"
+#include "util/ops_version.c"
 
 #include "account.c"
 #include "agent.c"
@@ -450,7 +450,7 @@ void _kickstart() {
 	data_cached_scene_raws = any_map_create();
 	any_map_set(data_cached_scene_raws, "Scene", startup_get_scene());
 	scene_set_active("Scene");
-	util_render_make_default_world();
+	ops_render_make_default_world();
 
 	uniforms_ext_init();
 	render_path_base_init(); // Allocate gbuffer
@@ -463,7 +463,7 @@ void _kickstart() {
 #ifdef WITH_PLUGINS
 	plugins_init();
 #endif
-	util_skin_init();
+	ops_skin_init();
 
 	base_init();
 
