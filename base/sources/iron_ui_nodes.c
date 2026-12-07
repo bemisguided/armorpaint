@@ -41,7 +41,7 @@ bool (*ui_nodes_on_item_hidden)(ui_node_t *, ui_node_item_t, int) = NULL; // Whe
 const ui_node_section_t *(*ui_nodes_on_sections)(ui_node_t *)     = NULL; // The sections of a node, ends with an entry without title
 bool ui_nodes_grid_snap                                  = true;
 int  ui_nodes_grid_snap_w                                = 40;
-int  ui_nodes_value_decimals                             = 3; // Decimals of the values in nodes
+int  ui_nodes_value_decimals                             = 0;
 
 char *(*ui_nodes_on_dot_label)(ui_node_t *)                      = NULL;
 int (*ui_nodes_on_dot_state)(ui_node_t *)                        = NULL;

@@ -94,6 +94,10 @@ void project_cleanup() {
 	ops_path_tool_reset();
 	sculpt_reset_objects();
 
+	if (scene_camera != NULL && scene_camera->base->parent != _scene_root) {
+		object_set_parent(scene_camera->base, NULL);
+	}
+
 	if (g_project->_->paint_objects != NULL) {
 		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[i];
@@ -400,7 +404,7 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	// Each mesh loops over its own animation length
 	i32 frames     = ops_skin_frame_count(md->_->skin_blob);
 	i32 mesh_frame = frames > 0 ? frame % frames : frame;
-	if (mesh_frame == md->_->skin_frame) {
+	if (mesh_frame == md->_->skin_frame && !md->_->skin_dirty) {
 		md->_->skin_pending = false;
 		return false;
 	}
@@ -416,7 +420,7 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	vertex_array_t *pos       = mesh_data_get_vertex_array(md, "pos");
 	vertex_array_t *nor       = mesh_data_get_vertex_array(md, "nor");
 	f32             scale_pos = md->scale_pos;
-	if (!ops_skin_apply(md->_->skin_blob, mesh_frame, pos->values, nor->values, &md->scale_pos)) {
+	if (!ops_skin_apply_posed(md->_->skin_blob, mesh_frame, md->_->skin_rots, md->_->skin_rot_count, pos->values, nor->values, &md->scale_pos)) {
 		return false;
 	}
 	if (md->scale_pos != scale_pos) {
@@ -425,6 +429,7 @@ bool project_reskin_object(mesh_object_t *o, i32 frame) {
 	}
 
 	md->_->skin_frame = mesh_frame;
+	md->_->skin_dirty = false;
 	mesh_data_build_vertices(md->_->vertex_buffer, md->vertex_arrays);
 	nodes_mesh_source_changed(o);
 	return true;
