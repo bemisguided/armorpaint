@@ -245,6 +245,7 @@ typedef struct config {
 	bool                 pixel_snap;
 	bool                 large_asset_previews;
 	bool                 tooltips;
+	i32                  node_value_decimals;
 } config_t;
 
 typedef struct slot_material {
@@ -650,6 +651,7 @@ typedef struct history_step {
 	vec4_t                       object_loc;
 	quat_t                       object_rot;
 	vec4_t                       object_scale;
+	struct mesh_data            *mesh_data;
 	struct slot_layer_t_array   *merge_layers; // Range of the layer array on the other side of a merge
 	i32_array_t                 *merge_parents;
 	i32                          merge_start;
@@ -1185,7 +1187,9 @@ typedef struct ops_skin_view {
 	u16                *joints;
 	f32                *weights;
 	f32                *mats;
-	i32                *parents; // NULL when the blob has no bone section
+	i32                *parents;        // NULL when the blob has no bone section
 	f32                *heads;
 	f32                *tails;
+	char               *bone_names;     // NULL when the blob has no NAME section
+	u32                 bone_names_len;
 } ops_skin_view_t;
