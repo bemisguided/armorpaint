@@ -31,6 +31,17 @@ static i32 sculpt_object_vertex_offset_raw(mesh_object_t *o) {
 	return -1;
 }
 
+i32 sculpt_object_vertex_offset(mesh_object_t *o) {
+	if (ops_sculpt_tool_is_extruding(o)) {
+		return -1;
+	}
+	return sculpt_object_vertex_offset_raw(o);
+}
+
+i32 sculpt_object_texel_offset(i32 object_index) {
+	return object_index < sculpt_object_count ? sculpt_object_texel_offsets[object_index] : 0;
+}
+
 i32 sculpt_object_texel_count(i32 object_index) {
 	return object_index < sculpt_object_count ? sculpt_object_texel_offsets[object_index + 1] - sculpt_object_texel_offsets[object_index] : 0;
 }
