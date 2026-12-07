@@ -83,7 +83,7 @@ mesh_object_t *base_drop_object() {
 	if (g_project->_->paint_objects->length <= 1 || g_context->layer_filter_object != 0 || g_context->layer_filter_tile != 0 || !context_in_3d_view()) {
 		return NULL;
 	}
-	return util_render_pick_object();
+	return ops_render_pick_object();
 }
 
 void base_material_dropped() {
@@ -91,7 +91,7 @@ void base_material_dropped() {
 	any_array_t *materials = asset_selection_drag_items(META_CATEGORY_MATERIAL, base_drag_material, false);
 	if (context_in_3d_view()) {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
-		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
+		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? ops_render_get_decal_mat() : mat4_nan();
 		// Dropped onto a mesh of a multi mesh project, fill only that mesh
 		mesh_object_t *o         = base_drop_object();
 		i32            object_id = o != NULL ? o->paint_id : 0;
@@ -99,7 +99,7 @@ void base_material_dropped() {
 	}
 	if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
 		uv_type_t uv_type   = keyboard_down("control") ? UV_TYPE_PROJECT : UV_TYPE_UVMAP;
-		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? util_render_get_decal_mat() : mat4_nan();
+		mat4_t    decal_mat = uv_type == UV_TYPE_PROJECT ? ops_render_get_decal_mat() : mat4_nan();
 		layers_create_fill_layers(materials, uv_type, decal_mat, g_context->drag_dest, 0);
 	}
 	else if (context_in_nodes()) {
@@ -318,7 +318,7 @@ void base_update(void *_) {
 					import_envmap_run(base_drag_asset->file, image);
 				}
 				else {
-					util_stencil_view_image_open(base_drag_asset, (mouse_x - base_view_x(0)) / (f32)base_view_w(), (mouse_y - base_appy) / (f32)base_h());
+					ops_stencil_view_image_open(base_drag_asset, (mouse_x - base_view_x(0)) / (f32)base_view_w(), (mouse_y - base_appy) / (f32)base_h());
 				}
 			}
 			// Create mask
@@ -420,10 +420,10 @@ void base_update(void *_) {
 
 	if (g_context->tool == TOOL_TYPE_CURSOR && context_in_3d_view() && !context_object_deselected()) {
 		if (keyboard_down("control") && keyboard_started("d")) {
-			util_mesh_duplicate();
+			ops_mesh_duplicate();
 		}
 		if (keyboard_started("delete")) {
-			util_mesh_delete();
+			ops_mesh_delete();
 		}
 		if (keyboard_started("h") && !g_ui->is_typing && g_context->paint_object != NULL) {
 			tab_meshes_toggle_visible(g_context->paint_object);
@@ -486,7 +486,7 @@ void base_update(void *_) {
 	}
 
 	if (g_context->frame == 2) {
-		util_render_make_material_preview();
+		ops_render_make_material_preview();
 		ui_dock_redraw(TAB_AREA_SIDEBAR1);
 		base_init_undo_layers();
 
@@ -548,14 +548,14 @@ void base_update(void *_) {
 		draw_begin(NULL, false, 0);
 		draw_set_color(g_context->select_dragging ? 0xffffffff : 0xaaffffff);
 		if (g_context->select_mode == SELECT_MODE_POLYGON) {
-			util_draw_select_shape(sys_x(), sys_y(), sys_w(), sys_h());
+			ops_draw_select_shape(sys_x(), sys_y(), sys_w(), sys_h());
 		}
 		else {
 			f32 x1 = g_context->select_x1 * sys_w() + sys_x();
 			f32 y1 = g_context->select_y1 * sys_h() + sys_y();
 			f32 x2 = g_context->select_x2 * sys_w() + sys_x();
 			f32 y2 = g_context->select_y2 * sys_h() + sys_y();
-			util_draw_select_shape(math_min(x1, x2), math_min(y1, y2), math_abs(x2 - x1), math_abs(y2 - y1));
+			ops_draw_select_shape(math_min(x1, x2), math_min(y1, y2), math_abs(x2 - x1), math_abs(y2 - y1));
 		}
 		draw_set_color(0xffffffff);
 		draw_end();
@@ -697,12 +697,12 @@ void base_init() {
 i32 base_w() {
 	// Drawing material preview
 	if (g_context->material_preview) {
-		return util_render_material_preview_size;
+		return ops_render_material_preview_size;
 	}
 
 	// Drawing decal preview
 	if (g_context->decal_preview) {
-		return util_render_decal_preview_size;
+		return ops_render_decal_preview_size;
 	}
 
 	if (g_context->paint2d_view) {
@@ -776,12 +776,12 @@ i32 base_view_at_mouse() {
 i32 base_h() {
 	// Drawing material preview
 	if (g_context->material_preview) {
-		return util_render_material_preview_size;
+		return ops_render_material_preview_size;
 	}
 
 	// Drawing decal preview
 	if (g_context->decal_preview) {
-		return util_render_decal_preview_size;
+		return ops_render_decal_preview_size;
 	}
 
 	// 2D view paints into the area below its header
@@ -1117,7 +1117,7 @@ void base_update_tools() {
 	if (g_config->tools == TOOLS_OBJECT) {
 		context_select_tool(TOOL_TYPE_CURSOR);
 	}
-	else if (util_tool_is_object_tool(g_context->tool)) {
+	else if (ops_tool_is_object_tool(g_context->tool)) {
 		context_select_tool(TOOL_TYPE_BRUSH);
 	}
 
