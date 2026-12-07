@@ -6,7 +6,7 @@
 #include "minic.h"
 #include "minic_tcc.h"
 
-// Metadata of an item, see util/ops_meta.c. Saved as the entries of project_t.metas by io/project_format.c, decoded by field
+// Metadata of an item, see ops/ops_meta.c. Saved as the entries of project_t.metas by io/project_format.c, decoded by field
 // position: keep the order. tags are user strings. Keys (meta_key_t) are parallel key / value arrays per kind, bools are stored
 // as 0 / 1, i32 array values are one i32_array_t per key. NULL arrays mean empty, a NULL meta_t pointer on an item means no metadata.
 typedef struct meta {
