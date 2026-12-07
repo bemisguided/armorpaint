@@ -1,9 +1,9 @@
 #include "../global.h"
-#include "../util/flood_fill_label.h"
+#include "../ops/flood_fill_label.h"
 
 // Flood Fill (Pattern menu): connected islands of a mask with a random grey, a bounding box gradient and the size per island.
 // An image node (render/make_image_node.c): the Image input is evaluated in image space, compared with Threshold per
-// pixel, and the inside pixels are labelled on the cpu (util/flood_fill_label.c) into one RGBA64 texture per node:
+// pixel, and the inside pixels are labelled on the cpu (ops/flood_fill_label.c) into one RGBA64 texture per node:
 // R = Image (the island grey), G = Position x, B = Position y, A = Area (floored to 1/1024 inside kept islands,
 // so Mask = A > 0). The texture is sampled like an Image Texture at tex_coord, repeating (Tile UV places it on the uv).
 
