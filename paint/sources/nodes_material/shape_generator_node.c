@@ -262,7 +262,7 @@ void shape_generator_node_init() {
 	any_map_set(parser_material_node_vectors, "SHAPE_GENERATOR", shape_generator_node_vector);
 	any_map_set(ui_nodes_hidden_rules, "SHAPE_GENERATOR", shape_generator_node_item_hidden);
 	shape_generator_node_sections(shape_generator_node_def);
-	// The baked build (type TEX_SHAPE_GENERATOR, Size and a state row first) is resolved to this node by the node layout type alias in util_node_layout.c
+	// The baked build (type TEX_SHAPE_GENERATOR, Size and a state row first) is resolved to this node by the node layout type alias in ops_node_layout.c
 	// (items matched by name: Width, Height, Position X/Y, Rotation, Corner Radius, Edge Softness, Shape, Invert, Wrap Edges keep their values and links,
 	// Size and the state row are dropped); without the alias such a node loads as an unknown node with a black output.
 }
