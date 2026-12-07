@@ -389,7 +389,7 @@ static f32 ops_mesh_pack_merged_positions(mesh_object_t_array_t *paint_objects, 
 	return max_scale;
 }
 
-#define UTIL_MESH_MERGE_MAX_THREADS 8
+#define OPS_MESH_MERGE_MAX_THREADS 8
 
 typedef struct {
 	mesh_object_t_array_t *paint_objects;
@@ -517,11 +517,11 @@ static mesh_data_t *ops_mesh_build_merged_data(mesh_object_t_array_t *paint_obje
 			max_scale = 1.0f;
 		}
 		int threads = vlen >= 262144 ? iron_hardware_threads() : 1;
-		if (threads > UTIL_MESH_MERGE_MAX_THREADS) {
-			threads = UTIL_MESH_MERGE_MAX_THREADS;
+		if (threads > OPS_MESH_MERGE_MAX_THREADS) {
+			threads = OPS_MESH_MERGE_MAX_THREADS;
 		}
-		ops_mesh_merge_job_t jobs[UTIL_MESH_MERGE_MAX_THREADS];
-		iron_thread_t         workers[UTIL_MESH_MERGE_MAX_THREADS];
+		ops_mesh_merge_job_t jobs[OPS_MESH_MERGE_MAX_THREADS];
+		iron_thread_t         workers[OPS_MESH_MERGE_MAX_THREADS];
 		for (int ti = 0; ti < threads; ++ti) {
 			jobs[ti] = (ops_mesh_merge_job_t){
 			    paint_objects,
