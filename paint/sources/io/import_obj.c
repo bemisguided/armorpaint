@@ -20,16 +20,16 @@ bool import_obj_run(char *path, bool replace_existing) {
 
 // Udim tiles over the whole file, then uvs and welding as obj_parse does without keep_uvs
 static void import_obj_split_tiles(raw_mesh_t_array_t *parts) {
-	util_udim_scan_begin();
+	ops_udim_scan_begin();
 	for (i32 i = 0; i < parts->length; ++i) {
 		f32_array_t *uva = parts->buffer[i]->uva;
-		util_udim_scan(uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0);
+		ops_udim_scan(uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0);
 	}
-	bool tiles = util_udim_scan_end();
+	bool tiles = ops_udim_scan_end();
 	for (i32 i = 0; i < parts->length; ++i) {
 		raw_mesh_t  *p   = parts->buffer[i];
 		f32_array_t *uva = p->uva;
-		util_udim_split_raw(p, uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0, tiles);
+		ops_udim_split_raw(p, uva != NULL ? uva->buffer : NULL, uva != NULL ? uva->length / 2 : 0, tiles);
 		array_delete(uva);
 		p->uva = NULL;
 		obj_weld(p);

@@ -249,10 +249,10 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 
 	// Texels on tiles the layer leaves out are not painted, the tile comes from the primary uv even on uv map 1.
 	// Previews, the material bake export and the Bake Texture node (bake_to_target) paint every tile.
-	if (!g_context->material_preview && !util_udim_paint_all_tiles && !bake_texture_node_baking && layer_tiles_tested(g_context->layer)) {
+	if (!g_context->material_preview && !ops_udim_paint_all_tiles && !bake_texture_node_baking && layer_tiles_tested(g_context->layer)) {
 		node_shader_add_out(kong, "float2 udim_uv");
 		node_shader_write_vert(kong, "output.udim_uv = input.tex;");
-		util_udim_write_slot(kong, "input.udim_uv");
+		ops_udim_write_slot(kong, "input.udim_uv");
 		layer_write_tile_discard(kong, g_context->layer);
 	}
 
@@ -302,10 +302,10 @@ node_shader_context_t *make_paint_run_context(material_t *data, char *context_id
 
 	// Select tool mask
 	if (g_context->select_active && g_context->select_2d) {
-		util_select_shader_mask(kong, "input.select_uv");
+		ops_select_shader_mask(kong, "input.select_uv");
 	}
 	else if (g_context->select_active) {
-		util_select_shader_mask(kong, "sp.xy");
+		ops_select_shader_mask(kong, "sp.xy");
 	}
 
 	node_shader_add_texture(kong, "gbufferD", NULL);
