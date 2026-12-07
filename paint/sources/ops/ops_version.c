@@ -14,7 +14,7 @@
 // The counters only grow and are never saved. A bump is cheap (no scan), call it at every edit and whenever unsure: a spurious
 // bump costs one recompute of the caches, a missed one shows a stale result.
 
-#define UTIL_VERSION_MATERIAL_DEPTH 4 // Material nodes inside Material nodes
+#define OPS_VERSION_MATERIAL_DEPTH 4 // Material nodes inside Material nodes
 
 static i32 *ops_version_ids    = NULL; // Material ids that were bumped on their own
 static u32 *ops_version_values = NULL;
@@ -34,7 +34,7 @@ static u32 ops_version_own(i32 material_id) {
 
 static u32 ops_version_graph_depth(slot_material_t *m, i32 depth) {
 	u32 v = ops_version_own(m->id);
-	if (depth >= UTIL_VERSION_MATERIAL_DEPTH || m->canvas == NULL || m->canvas->nodes == NULL || g_project == NULL) {
+	if (depth >= OPS_VERSION_MATERIAL_DEPTH || m->canvas == NULL || m->canvas->nodes == NULL || g_project == NULL) {
 		return v;
 	}
 	for (i32 i = 0; i < m->canvas->nodes->length; ++i) {
