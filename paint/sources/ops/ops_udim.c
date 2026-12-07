@@ -6,10 +6,10 @@
 // The configured project resolution (base_res_x/y) is per tile, layers and targets use the atlas size config_get_texture_res_x/y.
 
 // Side of the atlas of a project with several tiles, the per tile resolution is lowered to fit. One tile keeps the configured size.
-#define UTIL_UDIM_MAX_SIDE 8192
+#define OPS_UDIM_MAX_SIDE 8192
 
-#define UTIL_UDIM_FIRST_TILE 1001
-#define UTIL_UDIM_LAST_TILE  2000
+#define OPS_UDIM_FIRST_TILE 1001
+#define OPS_UDIM_LAST_TILE  2000
 
 int ops_udim_compare_i32(const void *a, const void *b) {
 	i32 x = *(i32 *)a;
@@ -81,7 +81,7 @@ void ops_udim_set_tiles(i32_array_t *ids) {
 	i32_array_t *t = i32_array_create(0);
 	for (i32 i = 0; ids != NULL && i < ids->length; ++i) {
 		i32 id = ids->buffer[i];
-		if (id >= UTIL_UDIM_FIRST_TILE && id <= UTIL_UDIM_LAST_TILE && i32_array_index_of(t, id) < 0) {
+		if (id >= OPS_UDIM_FIRST_TILE && id <= OPS_UDIM_LAST_TILE && i32_array_index_of(t, id) < 0) {
 			i32_array_push(t, ids->buffer[i]);
 		}
 	}
@@ -575,10 +575,10 @@ void ops_udim_apply_layout_loaded() {
 }
 
 // Tile extraction at import (obj, fbx). A triangle takes the tile under its uv centroid (u in 0..10, v >= 0, outside clamps),
-// its corners get uvs local to that tile. Corners outside the tile (by more than UTIL_UDIM_EPS) cross a tile border and are clamped.
+// its corners get uvs local to that tile. Corners outside the tile (by more than OPS_UDIM_EPS) cross a tile border and are clamped.
 // Uvs are per corner and vertices are not shared yet, so a vertex on a tile border becomes one vertex per tile.
 
-#define UTIL_UDIM_EPS 1e-4f
+#define OPS_UDIM_EPS 1e-4f
 
 static i32  ops_udim_scan_first     = -1;
 static bool ops_udim_scan_multi     = false;
@@ -595,7 +595,7 @@ static bool _ops_udim_triangle_straddles(f32 *uv, i32 tu, i32 tv) {
 	for (i32 k = 0; k < 3; ++k) {
 		f32 u = uv[k * 2] - tu;
 		f32 v = uv[k * 2 + 1] - tv;
-		if (!(u >= -UTIL_UDIM_EPS && u <= 1.0f + UTIL_UDIM_EPS && v >= -UTIL_UDIM_EPS && v <= 1.0f + UTIL_UDIM_EPS)) {
+		if (!(u >= -OPS_UDIM_EPS && u <= 1.0f + OPS_UDIM_EPS && v >= -OPS_UDIM_EPS && v <= 1.0f + OPS_UDIM_EPS)) {
 			return true;
 		}
 	}
