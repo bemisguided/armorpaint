@@ -232,6 +232,7 @@ typedef struct config {
 	bool                 pixel_snap;
 	bool                 large_asset_previews;
 	bool                 tooltips;
+	i32                  node_value_decimals;
 } config_t;
 
 typedef struct slot_material {
@@ -636,6 +637,7 @@ typedef struct history_step {
 	vec4_t                       object_loc;
 	quat_t                       object_rot;
 	vec4_t                       object_scale;
+	struct mesh_data            *mesh_data;
 	struct slot_layer_t_array   *merge_layers; // Range of the layer array on the other side of a merge
 	i32_array_t                 *merge_parents;
 	i32                          merge_start;
@@ -1136,7 +1138,7 @@ typedef struct ui_nodes_editor_state {
 	i32              line;
 } ui_nodes_editor_state_t;
 
-typedef struct util_skin_header {
+typedef struct ops_skin_header {
 	u32 magic;
 	u32 version;
 	u32 vertex_count;
@@ -1145,10 +1147,10 @@ typedef struct util_skin_header {
 	u32 frame_count;
 	f32 scale_pos;
 	u32 name_len;
-} util_skin_header_t;
+} ops_skin_header_t;
 
-typedef struct util_skin_view {
-	util_skin_header_t *h;
+typedef struct ops_skin_view {
+	ops_skin_header_t *h;
 	char               *name;
 	f32                *pos;
 	f32                *nor;
@@ -1157,7 +1159,9 @@ typedef struct util_skin_view {
 	u16                *joints;
 	f32                *weights;
 	f32                *mats;
-	i32                *parents; // NULL when the blob has no bone section
+	i32                *parents;        // NULL when the blob has no bone section
 	f32                *heads;
 	f32                *tails;
-} util_skin_view_t;
+	char               *bone_names;     // NULL when the blob has no NAME section
+	u32                 bone_names_len;
+} ops_skin_view_t;

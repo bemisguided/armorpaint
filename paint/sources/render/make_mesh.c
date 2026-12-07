@@ -141,13 +141,13 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 	}
 
 	// Shared layers of udim tiles live in atlas space
-	if (util_mesh_udim_active()) {
+	if (ops_mesh_udim_active()) {
 		node_shader_add_out(kong, "float2 tex_coord_atlas");
 		node_shader_add_constant(kong, "float3 atlas_transform", "_atlas_transform");
 		node_shader_write_vert(kong, "output.tex_coord_atlas = input.tex * constants.atlas_transform.z + constants.atlas_transform.xy;");
 		node_shader_write_attrib_frag(kong, "float2 tex_coord_atlas = input.tex_coord_atlas;");
 	}
-	char *tex_coord_layer = util_mesh_udim_layer(g_context->layer) ? "tex_coord_atlas" : "tex_coord";
+	char *tex_coord_layer = ops_mesh_udim_layer(g_context->layer) ? "tex_coord_atlas" : "tex_coord";
 
 	kong->frag_out = render_path_base_gbuffer_uv() ? "float4[3]" : "float4[2]";
 	kong->frag_n   = true;
@@ -228,7 +228,8 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			node_shader_write_frag(kong, "float height3 = 0.0;");
 		}
 
-		if (g_context->draw_wireframe) {
+		bool draw_wireframe = g_context->draw_wireframe || ops_tool_is_sculpt_tool(g_context->tool);
+		if (draw_wireframe) {
 			texture_count++;
 			node_shader_add_texture(kong, "texuvmap", "_texuvmap");
 		}
@@ -318,7 +319,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 				}
 			}
 
-			char *tex_coord = l->uv_map == 1 ? "tex_coord1" : util_mesh_udim_layer(l) ? "tex_coord_atlas" : "tex_coord";
+			char *tex_coord = l->uv_map == 1 ? "tex_coord1" : ops_mesh_udim_layer(l) ? "tex_coord_atlas" : "tex_coord";
 			node_shader_add_texture(kong, string_tmp("texpaint%s", i32_to_string(l->id)), NULL);
 			node_shader_write_frag(kong, string_tmp("texpaint_sample = sample_lod(texpaint%s, sampler_linear, %s, 0.0);", i32_to_string(l->id), tex_coord));
 			node_shader_write_frag(kong, "texpaint_opac = texpaint_sample.a;");
@@ -503,7 +504,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 			                                        color_get_gb(c) / 255.0, color_get_bb(c) / 255.0));
 		}
 
-		if (last_pass && g_context->draw_wireframe) {
+		if (last_pass && draw_wireframe) {
 			node_shader_write_frag(kong, string_tmp("float wireframe = sample_lod(texuvmap, sampler_linear, %s, 0.0).a;", tex_coord_layer));
 			node_shader_write_frag(kong, "basecol = basecol * (1.0 - wireframe * 0.25);");
 			node_shader_write_frag(kong, "roughness = max(roughness, wireframe);");
