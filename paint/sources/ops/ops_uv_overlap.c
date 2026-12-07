@@ -7,8 +7,8 @@
 // (the meshes can change while it runs). ops_uv_overlap_covered starts it and answers false until the result is in; the result is
 // handed over by ops_uv_overlap_poll (every frame) and the node window redraws so the label appears.
 
-#define UTIL_UV_OVERLAP_RES   128
-#define UTIL_UV_OVERLAP_CACHE 4
+#define OPS_UV_OVERLAP_RES   128
+#define OPS_UV_OVERLAP_CACHE 4
 
 typedef struct ops_uv_overlap_entry {
 	i32_array_t *key;
@@ -65,7 +65,7 @@ static void ops_uv_overlap_raster(u8 *bits, ops_uv_overlap_object_t *o, i32 slot
 	f32  step = 32767.0f / stride;
 	f32  ox   = (slot % stride) * step;
 	f32  oy   = (slot / stride) * step;
-	f32  f    = UTIL_UV_OVERLAP_RES / step;
+	f32  f    = OPS_UV_OVERLAP_RES / step;
 	for (i32 t = 0; t < n; ++t) {
 		if (ops_uv_overlap_slot(tex, ind, t, stride, tile_count) != slot) {
 			continue;
@@ -87,8 +87,8 @@ static void ops_uv_overlap_raster(u8 *bits, ops_uv_overlap_object_t *o, i32 slot
 		i32 y1   = (i32)ceilf(fmaxf(y[0], fmaxf(y[1], y[2])));
 		x0       = x0 < 0 ? 0 : x0;
 		y0       = y0 < 0 ? 0 : y0;
-		x1       = x1 > UTIL_UV_OVERLAP_RES ? UTIL_UV_OVERLAP_RES : x1;
-		y1       = y1 > UTIL_UV_OVERLAP_RES ? UTIL_UV_OVERLAP_RES : y1;
+		x1       = x1 > OPS_UV_OVERLAP_RES ? OPS_UV_OVERLAP_RES : x1;
+		y1       = y1 > OPS_UV_OVERLAP_RES ? OPS_UV_OVERLAP_RES : y1;
 		for (i32 py = y0; py < y1; ++py) {
 			for (i32 px = x0; px < x1; ++px) {
 				f32 cx = px + 0.5f;
@@ -97,7 +97,7 @@ static void ops_uv_overlap_raster(u8 *bits, ops_uv_overlap_object_t *o, i32 slot
 				f32 e1 = ((x[2] - x[1]) * (cy - y[1]) - (y[2] - y[1]) * (cx - x[1])) * sign;
 				f32 e2 = ((x[0] - x[2]) * (cy - y[2]) - (y[0] - y[2]) * (cx - x[2])) * sign;
 				if (e0 > 0.0f && e1 > 0.0f && e2 > 0.0f) {
-					bits[py * UTIL_UV_OVERLAP_RES + px] = 1;
+					bits[py * OPS_UV_OVERLAP_RES + px] = 1;
 				}
 			}
 		}
