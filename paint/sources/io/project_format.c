@@ -14,7 +14,7 @@
 // project_t atlas_objects / atlas_names of upstream "24" are only read to convert atlas group object masks (Export > Atlases was removed).
 // Upstream "24" name based udim projects (objects X.1001, ...) get udim_tiles / mesh_tiles from the names, see project_format_migrate_udim_names.
 // History steps are not saved.
-// Metadata (meta_t, see util_meta.c): one list of sparse entries, one per item that has metadata. category says which list
+// Metadata (meta_t, see ops_meta.c): one list of sparse entries, one per item that has metadata. category says which list
 // the item is in, index its position there when the project was saved: layers (META_CATEGORY_LAYER) by their position in layer_datas,
 // groups, masks and filters counted; textures in assets, fonts in font_assets (the default font is not saved, so runtime font
 // index + 1), sounds in sound_assets, materials in material_nodes and brushes in brush_nodes. Save rebuilds the list from the live
@@ -117,8 +117,8 @@ static void project_format_reset_tiles(project_t *raw, i32 mesh_count) {
 		raw->udim_tiles = i32_array_create(0);
 	}
 	raw->udim_tiles->length = 0;
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		i32_array_push(raw->udim_tiles, util_udim_tile(i));
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		i32_array_push(raw->udim_tiles, ops_udim_tile(i));
 	}
 	if (raw->mesh_tiles == NULL) {
 		raw->mesh_tiles = any_array_create(0);
@@ -157,7 +157,7 @@ void project_format_save_done(project_t *raw) {
 	raw->metas = NULL;
 }
 
-// Before util_encode_project, mesh_datas are written one per paint object in the same order, layer_datas in layer order
+// Before ops_encode_project, mesh_datas are written one per paint object in the same order, layer_datas in layer order
 void project_format_save_prep(project_t *raw) {
 	project_format_build_metas(raw);
 	mesh_object_t_array_t *objects = raw->_->paint_objects;
@@ -180,8 +180,8 @@ void project_format_save_prep(project_t *raw) {
 	for (i32 i = 0; i < objects->length; ++i) {
 		// Meshes made by tools get their tile data from the atlas uvs
 		mesh_data_t *md = objects->buffer[i]->data;
-		util_udim_ensure(md);
-		if (util_mesh_data_owner(md) == i && util_udim_has_tiles(md)) { // Linked duplicates store no tiles
+		ops_udim_ensure(md);
+		if (ops_mesh_data_owner(md) == i && ops_udim_has_tiles(md)) { // Linked duplicates store no tiles
 			i16_array_t *tiles = i16_array_create_from_array(md->_->udim_tile);
 			any_array_push(project_format_saved_tiles, tiles);
 			raw->mesh_tiles->buffer[i] = tiles;
@@ -189,9 +189,9 @@ void project_format_save_prep(project_t *raw) {
 	}
 }
 
-// util_encode_mesh_datas: the values written for a vertex array, tile-local uvs for "tex"
+// ops_encode_mesh_datas: the values written for a vertex array, tile-local uvs for "tex"
 i16_array_t *project_format_mesh_values(mesh_data_t *md, vertex_array_t *va) {
-	if (string_equals(va->attrib, "tex") && util_udim_has_tiles(md)) {
+	if (string_equals(va->attrib, "tex") && ops_udim_has_tiles(md)) {
 		return md->_->udim_tex;
 	}
 	return va->values;
@@ -269,13 +269,13 @@ project_t *project_format_decode(buffer_t *b) {
 	return armpack_decode(b);
 }
 
-// After the paint objects of a loaded project exist, one per mesh_datas entry; tex is still tile-local (util_udim_apply_layout_loaded)
+// After the paint objects of a loaded project exist, one per mesh_datas entry; tex is still tile-local (ops_udim_apply_layout_loaded)
 void project_format_load_mesh_tiles(project_t *raw) {
 	mesh_object_t_array_t *objects = raw->_->paint_objects;
 	for (i32 i = 0; raw->mesh_tiles != NULL && i < raw->mesh_tiles->length && i < objects->length; ++i) {
 		i16_array_t *tiles = raw->mesh_tiles->buffer[i];
 		if (tiles != NULL && tiles->length > 0) {
-			util_udim_set(objects->buffer[i]->data, i16_array_create_from_array(tiles)); // Ignored when the length does not match
+			ops_udim_set(objects->buffer[i]->data, i16_array_create_from_array(tiles)); // Ignored when the length does not match
 		}
 	}
 	raw->mesh_tiles = NULL; // Decoded arrays live in the file blob, the next save writes new ones
@@ -288,7 +288,7 @@ void project_format_load_append_tiles(project_t *project, any_array_t *mesh_data
 		i16_array_t *tiles = project->mesh_tiles->buffer[i];
 		mesh_data_t *md    = mesh_datas->buffer[i];
 		if (md != NULL && tiles != NULL && tiles->length > 0) {
-			util_udim_set(md, i16_array_create_from_array(tiles)); // Ignored when the length does not match
+			ops_udim_set(md, i16_array_create_from_array(tiles)); // Ignored when the length does not match
 		}
 	}
 }
@@ -314,10 +314,10 @@ void project_format_set_defaults(project_t *raw) {
 // Load, before the layer textures are created. The runtime list is the saved one ({1001} when missing),
 // the project resolution becomes the per tile one: saved layers have the atlas size, which is the same for a single tile.
 void project_format_load_tiles(project_t *raw, i32 layer_res) {
-	util_udim_set_tiles(raw->udim_tiles);
-	i32 res = layer_res / util_udim_stride();
-	if (res * util_udim_stride() != layer_res) {
-		console_info(string("Layer size %d is not a multiple of the udim atlas stride %d, using %d per tile", layer_res, util_udim_stride(), res));
+	ops_udim_set_tiles(raw->udim_tiles);
+	i32 res = layer_res / ops_udim_stride();
+	if (res * ops_udim_stride() != layer_res) {
+		console_info(string("Layer size %d is not a multiple of the udim atlas stride %d, using %d per tile", layer_res, ops_udim_stride(), res));
 	}
 	base_res_x = (f32)res;
 	base_res_y = (f32)res;
@@ -400,11 +400,11 @@ static void project_format_convert_object_mask(any_map_t *old, project_t *projec
 }
 
 // Upstream "24" name based udim projects: the udim import split a mesh into one object per tile, named X.1001, X.1002, ...
-// Upstream (22097dfdd util_mesh.c _util_mesh_udim_build_tiles / util_mesh_udim_slot) laid the atlas out from those names:
+// Upstream (22097dfdd ops_mesh.c _ops_mesh_udim_build_tiles / ops_mesh_udim_slot) laid the atlas out from those names:
 // slots are the sorted distinct ids (at most 64, extra tiles shared slot 63), the stride is ceil(sqrt(count)) and objects
 // without a tile name were drawn in slot 0. A layer was read tile-local, a whole tile at the atlas size, when the object mask
 // it was read with (masks and filters use their parent's) was a single tile named object and the layer used uv map 0
-// (util_layer.c layers_udim_tile_slot, applied to the layer and its masks by layers_flatten). Group masks stayed in atlas space.
+// (ops_layer.c layers_udim_tile_slot, applied to the layer and its masks by layers_flatten). Group masks stayed in atlas space.
 // The migration turns the names into tile data. The atlas layout and the pixels of shared layers stay the same,
 // tile-local layers are moved into their slot after their textures exist (project_format_load_tile_layers).
 
@@ -421,7 +421,7 @@ void project_format_reset_tile_layers() {
 static char *project_format_object_name(mesh_data_t *raw, i32 i) {
 	i32   source_index;
 	char *object_name;
-	if (i > 0 && util_mesh_link_parse(raw->name, &source_index, &object_name)) {
+	if (i > 0 && ops_mesh_link_parse(raw->name, &source_index, &object_name)) {
 		return object_name;
 	}
 	return raw->name;
@@ -430,7 +430,7 @@ static char *project_format_object_name(mesh_data_t *raw, i32 i) {
 static bool project_format_is_link(mesh_data_t *raw, i32 i) {
 	i32   source_index;
 	char *object_name;
-	return i > 0 && util_mesh_link_parse(raw->name, &source_index, &object_name);
+	return i > 0 && ops_mesh_link_parse(raw->name, &source_index, &object_name);
 }
 
 static i32 project_format_vertex_count(mesh_data_t *raw) {
@@ -477,7 +477,7 @@ static i32 project_format_tile_local(any_array_t *lds, project_t *project, i32 i
 	if (mask < 1 || mask > n) {
 		return -1;
 	}
-	return util_mesh_udim_tile(project_format_object_name(project->mesh_datas->buffer[mask - 1], mask - 1));
+	return ops_mesh_udim_tile(project_format_object_name(project->mesh_datas->buffer[mask - 1], mask - 1));
 }
 
 static void project_format_migrate_udim_names(any_map_t *old, project_t *project) {
@@ -487,7 +487,7 @@ static void project_format_migrate_udim_names(any_map_t *old, project_t *project
 	}
 	i32_array_t *ids = i32_array_create(0);
 	for (i32 i = 0; i < mds->length; ++i) {
-		i32 id = util_mesh_udim_tile(project_format_object_name(mds->buffer[i], i));
+		i32 id = ops_mesh_udim_tile(project_format_object_name(mds->buffer[i], i));
 		if (id > 0 && i32_array_index_of(ids, id) < 0) {
 			i32_array_push(ids, id);
 		}
@@ -496,7 +496,7 @@ static void project_format_migrate_udim_names(any_map_t *old, project_t *project
 		array_delete(ids);
 		return;
 	}
-	i32_array_sort(ids, util_udim_compare_i32);
+	i32_array_sort(ids, ops_udim_compare_i32);
 	if (ids->length > 64) {
 		console_info(string("Project uses %d udim tiles, tiles past the 64th shared one atlas slot in older versions and start empty", ids->length));
 	}
@@ -515,7 +515,7 @@ static void project_format_migrate_udim_names(any_map_t *old, project_t *project
 		if (project_format_is_link(mds->buffer[i], i) || count == 0) {
 			continue;
 		}
-		i32 id = util_mesh_udim_tile(project_format_object_name(mds->buffer[i], i));
+		i32 id = ops_mesh_udim_tile(project_format_object_name(mds->buffer[i], i));
 		if (id < 0) {
 			id = ids->buffer[0];
 		}
@@ -553,7 +553,7 @@ void project_format_load_tile_layers(project_t *raw) {
 		for (i32 i = 0; i + 1 < project_format_tile_layers->length; i += 2) {
 			i32 index = project_format_tile_layers->buffer[i];
 			i32 tile  = project_format_tile_layers->buffer[i + 1];
-			if (index < layers->length && util_udim_slot(tile) >= 0) {
+			if (index < layers->length && ops_udim_slot(tile) >= 0) {
 				layers_udim_place_tile(layers->buffer[index], tile);
 			}
 		}

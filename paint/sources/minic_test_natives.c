@@ -222,7 +222,7 @@ void script_export_mode(i32 mode) {
 
 // Test only: true when the objects covered by the layer share UV space (the Texture Slot node label)
 bool script_layer_uv_overlap(slot_layer_t *l) {
-	return l != NULL && util_uv_overlap_covered(l);
+	return l != NULL && ops_uv_overlap_covered(l);
 }
 
 // Test only: save the project to path (next frame), undo and redo like the Edit menu
@@ -241,7 +241,7 @@ void script_asset_reimport() {
 }
 
 void script_material_edit_begin() {
-	script_material_edit_before = util_clone_canvas(g_context->material->canvas);
+	script_material_edit_before = ops_clone_canvas(g_context->material->canvas);
 }
 
 void script_material_edit_end() {

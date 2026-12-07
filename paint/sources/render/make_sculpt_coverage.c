@@ -7,21 +7,21 @@ static u8            *sculpt_coverage_key         = NULL; // Per object covered 
 static i32            sculpt_coverage_key_version = -1;
 static i32            sculpt_coverage_key_width   = 0;
 static i32            sculpt_coverage_key_length  = 0;  // Object flags, then per project tile its id (4 bytes) and covered flag
-static i32            sculpt_coverage_key_mesh    = -1; // util_mesh_version when tiles were read, -1 without the tile test
+static i32            sculpt_coverage_key_mesh    = -1; // ops_mesh_version when tiles were read, -1 without the tile test
 
 // Covered texels of one object whose vertices are on several tiles, a texel is covered when one of its vertices is on a covered tile
 static void sculpt_coverage_tiles(u8 *texels, i32 o, i32 voff, u8 *tile_key, i32 slots) {
 	mesh_object_t *p  = g_project->_->paint_objects->buffer[o];
 	mesh_data_t   *md = p->data;
 	i32            n  = md->vertex_arrays->buffer[0]->values->length / 4;
-	util_udim_ensure(md);
-	bool has     = util_udim_has_tiles(md) && md->_->udim_tile->length == n;
+	ops_udim_ensure(md);
+	bool has     = ops_udim_has_tiles(md) && md->_->udim_tile->length == n;
 	i32  last    = -1;
 	bool covered = false;
 	for (i32 i = 0; i < n && voff + i < sculpt_vertex_count; ++i) {
-		i32 tile = has ? 1001 + md->_->udim_tile->buffer[i] : util_udim_tile(0);
+		i32 tile = has ? 1001 + md->_->udim_tile->buffer[i] : ops_udim_tile(0);
 		if (tile != last) {
-			i32 slot = util_udim_slot(tile);
+			i32 slot = ops_udim_slot(tile);
 			covered  = slot >= 0 && slot < slots && tile_key[slot * 5 + 4];
 			last     = tile;
 		}
@@ -39,8 +39,8 @@ void sculpt_update_coverage_texture() {
 	i32           w     = config_get_tile_res_x();
 	// Per vertex tiles are read only when the layer leaves out one of several tiles
 	bool tiles  = layer_tiles_tested(l);
-	bool tile   = tiles || layer_covers_tile(l, util_udim_tile(0));
-	i32  slots  = tiles ? util_udim_count() : 0;
+	bool tile   = tiles || layer_covers_tile(l, ops_udim_tile(0));
+	i32  slots  = tiles ? ops_udim_count() : 0;
 	i32  length = count + slots * 5;
 	u8  *key    = malloc(length > 0 ? length : 1);
 	for (i32 o = 0; o < count; ++o) {
@@ -48,11 +48,11 @@ void sculpt_update_coverage_texture() {
 		key[o]           = tile && p != NULL && layer_covers_object(l, p);
 	}
 	for (i32 s = 0; s < slots; ++s) {
-		i32 id = util_udim_tile(s);
+		i32 id = ops_udim_tile(s);
 		memcpy(key + count + s * 5, &id, 4);
 		key[count + s * 5 + 4] = layer_covers_tile(l, id);
 	}
-	i32 mesh = tiles ? util_mesh_version : -1;
+	i32 mesh = tiles ? ops_mesh_version : -1;
 	if (sculpt_coverage_texture != NULL && sculpt_coverage_key_version == sculpt_weld_version && sculpt_coverage_key_width == w &&
 	    sculpt_coverage_key_length == length && sculpt_coverage_key_mesh == mesh && memcmp(key, sculpt_coverage_key, length) == 0) {
 		free(key);

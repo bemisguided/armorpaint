@@ -237,7 +237,7 @@ void tab_meshes_toggle_visible(mesh_object_t *o) {
 	o->base->visible = visible;
 	tab_stages_apply_visible(o);
 	if (merge && tab_meshes_get_linked_override(o) >= 0) {
-		util_mesh_visibility_changed();
+		ops_mesh_visibility_changed();
 	}
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -382,7 +382,7 @@ void tab_meshes_set_override_data(mesh_object_t *o, i32 mat_index, shader_data_t
 	if (old != o->material) {
 		tab_meshes_delete_override_material(old);
 	}
-	util_mesh_changed(); // Objects with an override are not painted
+	ops_mesh_changed(); // Objects with an override are not painted
 }
 
 void tab_meshes_set_override(mesh_object_t *o, i32 mat_index) {
@@ -390,7 +390,7 @@ void tab_meshes_set_override(mesh_object_t *o, i32 mat_index) {
 }
 
 void tab_meshes_reset_overrides() {
-	util_mesh_changed();
+	ops_mesh_changed();
 	shader_data_t *def = g_project->_->materials->buffer[0]->data;
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *o   = g_project->_->paint_objects->buffer[i];
@@ -424,7 +424,7 @@ i32 tab_meshes_get_override(mesh_object_t *o) {
 }
 
 i32 tab_meshes_get_linked_override(mesh_object_t *o) {
-	i32 owner = util_mesh_data_owner(o->data);
+	i32 owner = ops_mesh_data_owner(o->data);
 	return tab_meshes_get_override(owner >= 0 ? g_project->_->paint_objects->buffer[owner] : o);
 }
 
@@ -437,7 +437,7 @@ void tab_meshes_set_linked_override(mesh_object_t *o, i32 mat_index) {
 		}
 	}
 	if (was_paintable != (tab_meshes_get_linked_override(o) < 0)) {
-		util_mesh_visibility_changed();
+		ops_mesh_visibility_changed();
 	}
 }
 
@@ -507,7 +507,7 @@ void tab_meshes_on_material_deleted(i32 deleted_index) {
 		}
 	}
 	if (reset) {
-		util_mesh_visibility_changed(); // Paintable again
+		ops_mesh_visibility_changed(); // Paintable again
 	}
 	if (changed) {
 		g_project->mesh_materials = i32_array_create(0);
@@ -573,16 +573,16 @@ static mesh_object_t *tab_meshes_select_after_delete() {
 
 void tab_meshes_draw_context_menu_delete_next_frame(mesh_object_t *o) {
 	i32 paint_id = o->paint_id;
-	util_mesh_remove_merged();
+	ops_mesh_remove_merged();
 	i32 pending = tab_meshes_pending_data != NULL ? array_index_of(tab_meshes_pending_data, o->data) : -1;
 	if (pending >= 0) {
 		array_splice(tab_meshes_pending_data, pending, 1);
-		util_mesh_delete_data_uncache(o->data);
+		ops_mesh_delete_data_uncache(o->data);
 	}
 	mesh_object_remove(o);
 	tab_stages_prune();
 	g_context->paint_object = tab_meshes_select_after_delete();
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 	// Layers keep the deleted id, those left with no live object cover nothing
 	if (g_context->layer_filter_object == paint_id) {
 		tab_layers_apply_filter(0);
@@ -624,8 +624,8 @@ void tab_meshes_draw_context_menu_delete(mesh_object_t *o) {
 		tab_stages_set_hidden(stage, mesh_name, false);
 		o->base->visible        = false;
 		g_context->paint_object = tab_meshes_select_after_delete();
-		util_mesh_visibility_changed();
-		util_physics_apply_stage(stage);
+		ops_mesh_visibility_changed();
+		ops_physics_apply_stage(stage);
 		ui_header_handle->redraws = 2;
 		ui_dock_redraw(TAB_AREA_SIDEBAR0);
 		return;
@@ -637,7 +637,7 @@ void tab_meshes_draw_context_menu_delete(mesh_object_t *o) {
 	nodes_mesh_remove(o);
 
 	// Last user of the data, freed on the next frame
-	if (util_mesh_data_owner(o->data) == -1 && !nodes_mesh_holds(o->data)) {
+	if (ops_mesh_data_owner(o->data) == -1 && !nodes_mesh_holds(o->data)) {
 		if (tab_meshes_pending_data == NULL) {
 			tab_meshes_pending_data = any_array_create(0);
 		}
@@ -661,7 +661,7 @@ static char *f32_to_string2(float f) {
 }
 
 void tab_meshes_duplicate_next_frame(void *_) {
-	util_mesh_duplicate();
+	ops_mesh_duplicate();
 }
 
 static void tab_meshes_delete_preview(mesh_object_t *o) {
@@ -706,7 +706,7 @@ void tab_meshes_draw_transform_loc(mesh_object_t *o, char *ns) {
 		transform_build_matrix(t);
 		transform_compute_dim(t);
 		tab_meshes_collider_moved(o);
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 		g_context->ddirty = 2;
 	}
 }
@@ -729,7 +729,7 @@ void tab_meshes_draw_transform_rot(mesh_object_t *o, char *ns) {
 		transform_build_matrix(t);
 		transform_compute_dim(t);
 		tab_meshes_collider_moved(o);
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 		g_context->ddirty = 2;
 	}
 }
@@ -749,7 +749,7 @@ void tab_meshes_draw_transform_scale(mesh_object_t *o, char *ns) {
 		transform_build_matrix(t);
 		transform_compute_dim(t);
 		tab_meshes_collider_moved(o);
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 		g_context->ddirty = 2;
 	}
 }
@@ -761,7 +761,7 @@ void tab_meshes_merge_selected_next_frame(void *_) {
 		for (i32 i = 0; i < selected->length; ++i) {
 			tab_meshes_delete_preview(selected->buffer[i]);
 		}
-		util_mesh_merge_geometry_objects(selected);
+		ops_mesh_merge_geometry_objects(selected);
 	}
 	array_delete(selected);
 }
@@ -784,7 +784,7 @@ void tab_meshes_delete_selected_next_frame(void *_) {
 static mesh_object_t_array_t *tab_meshes_menu_objects(mesh_object_t *o) {
 	// Geometry actions apply to the mesh and its children, o is NULL for the multi-selected meshes
 	if (o != NULL) {
-		return util_mesh_get_hierarchy(o);
+		return ops_mesh_get_hierarchy(o);
 	}
 	mesh_object_t_array_t *ar = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
@@ -797,7 +797,7 @@ static mesh_object_t_array_t *tab_meshes_menu_objects(mesh_object_t *o) {
 			}
 		}
 	}
-	mesh_object_t_array_t *unique = util_mesh_dedup_data(ar);
+	mesh_object_t_array_t *unique = ops_mesh_dedup_data(ar);
 	array_delete(ar);
 	return unique;
 }
@@ -820,12 +820,12 @@ static bool tab_meshes_menu_uv_unwrap(mesh_object_t *o) {
 
 static bool tab_meshes_menu_origin(mesh_object_t *o) {
 	if (ui_menu_button(tr("Origin to Geometry"), "", ICON_NONE)) {
-		util_mesh_origin_to_geometry(tab_meshes_menu_objects(o));
+		ops_mesh_origin_to_geometry(tab_meshes_menu_objects(o));
 		g_context->ddirty = 2;
 		return true;
 	}
 	if (ui_menu_button(tr("Geometry to Origin"), "", ICON_NONE)) {
-		util_mesh_to_origin(tab_meshes_menu_objects(o));
+		ops_mesh_to_origin(tab_meshes_menu_objects(o));
 		g_context->ddirty = 2;
 		return true;
 	}
@@ -888,7 +888,7 @@ static void tab_meshes_draw_modifier_menu() {
 	if (ui_menu_button(tr("Apply"), "", ICON_CHECK)) {
 		mesh_object_t *o = tab_meshes_modifier_object;
 		if (array_index_of(g_project->_->paint_objects, o) >= 0) {
-			mesh_object_t_array_t *objects = util_mesh_get_hierarchy(o);
+			mesh_object_t_array_t *objects = ops_mesh_get_hierarchy(o);
 			for (i32 i = 0; i < objects->length; ++i) {
 				nodes_mesh_apply_modifier(objects->buffer[i]);
 			}
@@ -962,16 +962,16 @@ void tab_meshes_draw_context_menu() {
 		return;
 	}
 	if (ui_menu_button(tr("Duplicate"), "ctrl+d", ICON_DUPLICATE)) {
-		util_mesh_duplicate();
+		ops_mesh_duplicate();
 		return;
 	}
-	if (util_mesh_data_is_shared(o->data) && ui_menu_button(tr("Make Unique"), "", ICON_NONE)) {
-		util_mesh_unshare_data(o);
-		util_mesh_merge(NULL);
-		util_uv_uvmap_cached       = false;
-		util_uv_trianglemap_cached = false;
-		util_uv_seammap_cached     = false;
-		util_uv_dilatemap_cached   = false;
+	if (ops_mesh_data_is_shared(o->data) && ui_menu_button(tr("Make Unique"), "", ICON_NONE)) {
+		ops_mesh_unshare_data(o);
+		ops_mesh_merge(NULL);
+		ops_uv_uvmap_cached       = false;
+		ops_uv_trianglemap_cached = false;
+		ops_uv_seammap_cached     = false;
+		ops_uv_dilatemap_cached   = false;
 		g_context->ddirty          = 2;
 		return;
 	}
@@ -998,7 +998,7 @@ void tab_meshes_draw_context_menu() {
 	ui_menu_separator();
 
 	if (ui_menu_button(tr("Split"), "", ICON_NONE)) {
-		sys_notify_on_next_frame(util_mesh_split, o);
+		sys_notify_on_next_frame(ops_mesh_split, o);
 		return;
 	}
 
@@ -1010,11 +1010,11 @@ void tab_meshes_draw_context_menu() {
 	if (ui_menu_sub_button(tr("Calculate Normals"))) {
 		ui_menu_sub_begin(2);
 		if (ui_menu_button(tr("Smooth"), "", ICON_NONE)) {
-			util_mesh_calc_normals(util_mesh_get_hierarchy(o), true);
+			ops_mesh_calc_normals(ops_mesh_get_hierarchy(o), true);
 			g_context->ddirty = 2;
 		}
 		if (ui_menu_button(tr("Flat"), "", ICON_NONE)) {
-			util_mesh_calc_normals(util_mesh_get_hierarchy(o), false);
+			ops_mesh_calc_normals(ops_mesh_get_hierarchy(o), false);
 			g_context->ddirty = 2;
 		}
 		ui_menu_sub_end();
@@ -1023,8 +1023,8 @@ void tab_meshes_draw_context_menu() {
 	tab_meshes_menu_modifiers(o);
 
 	if (ui_menu_button(tr("Apply Transform"), "", ICON_NONE)) {
-		mesh_object_t_array_t *objects = util_mesh_get_hierarchy(o);
-		util_mesh_apply_transform(o);
+		mesh_object_t_array_t *objects = ops_mesh_get_hierarchy(o);
+		ops_mesh_apply_transform(o);
 		for (i32 j = 0; j < objects->length; ++j) {
 			tab_meshes_delete_preview(objects->buffer[j]);
 		}
@@ -1036,17 +1036,17 @@ void tab_meshes_draw_context_menu() {
 	if (ui_menu_sub_button(tr("Rotate"))) {
 		ui_menu_sub_begin(3);
 		if (ui_menu_button(tr("X"), "", ICON_NONE)) {
-			util_mesh_swap_axis(util_mesh_get_hierarchy(o), 1, 2);
+			ops_mesh_swap_axis(ops_mesh_get_hierarchy(o), 1, 2);
 			g_context->ddirty = 2;
 			ui_menu_keep_open = true;
 		}
 		if (ui_menu_button(tr("Y"), "", ICON_NONE)) {
-			util_mesh_swap_axis(util_mesh_get_hierarchy(o), 2, 0);
+			ops_mesh_swap_axis(ops_mesh_get_hierarchy(o), 2, 0);
 			g_context->ddirty = 2;
 			ui_menu_keep_open = true;
 		}
 		if (ui_menu_button(tr("Z"), "", ICON_NONE)) {
-			util_mesh_swap_axis(util_mesh_get_hierarchy(o), 0, 1);
+			ops_mesh_swap_axis(ops_mesh_get_hierarchy(o), 0, 1);
 			g_context->ddirty = 2;
 			ui_menu_keep_open = true;
 		}
@@ -1093,7 +1093,7 @@ void tab_meshes_draw_context_menu() {
 		history_object_transform(o, t->loc, t->rot, prev_scale);
 		transform_build_matrix(t);
 		transform_compute_dim(t);
-		util_mesh_transform_changed();
+		ops_mesh_transform_changed();
 		g_context->ddirty = 2;
 	}
 
@@ -1145,7 +1145,7 @@ void tab_meshes_draw_context_menu() {
 	}
 
 	// Physics
-	i32             shape      = util_physics_get_shape(o->base);
+	i32             shape      = ops_physics_get_shape(o->base);
 	string_array_t *phys_combo = string_array_create(0);
 	string_array_push(phys_combo, ""); // Empty = no physics
 	string_array_push(phys_combo, tr("Box"));
@@ -1165,18 +1165,18 @@ void tab_meshes_draw_context_menu() {
 	if (phys_changed) {
 		shape        = phys - 1;
 		bool dynamic = shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE || shape == PHYSICS_SHAPE_WIND || shape == PHYSICS_SHAPE_ATTRACTOR;
-		util_physics_set(o->base, shape, shape < 0 ? 0.0 : (dynamic ? 1.0 : 0.0));
+		ops_physics_set(o->base, shape, shape < 0 ? 0.0 : (dynamic ? 1.0 : 0.0));
 		g_project->mesh_physics_shapes = i32_array_create(0);
 	}
 
 	if (shape >= 0 && shape != PHYSICS_SHAPE_DOMAIN) {
-		f32 mass = util_physics_get_mass(o->base);
+		f32 mass = ops_physics_get_mass(o->base);
 		ui_set_next_id(4);
 		bool field = shape >= PHYSICS_SHAPE_WIND; // Wind speed or pull, negative turns it around
 		f32  max   = field ? 10.0 : 1000.0;       // Mass in kg
 		ui_slider(&mass, field ? tr("Strength") : tr("Mass"), field ? -10.0 : 0.0, max, true, 100, true, UI_ALIGN_LEFT, true);
 		if (ui_item_changed()) {
-			util_physics_set_mass(o->base, mass);
+			ops_physics_set_mass(o->base, mass);
 			g_project->mesh_physics_shapes = i32_array_create(0);
 			ui_menu_keep_open              = true;
 		}
@@ -1223,7 +1223,7 @@ void tab_meshes_draw_edit() {
 }
 
 mesh_object_t *tab_meshes_append_shape(char *mesh_name) {
-	mesh_data_t *md = util_shape_make_data(mesh_name);
+	mesh_data_t *md = ops_shape_make_data(mesh_name);
 	if (md != NULL) {
 		return tab_meshes_append_data(md);
 	}
@@ -1249,9 +1249,9 @@ mesh_object_t *tab_meshes_append_data(mesh_data_t *md) {
 	sculpt_sync_objects();
 	any_array_t *added = any_array_create(0);
 	any_array_push(added, md);
-	util_udim_import_meshes(added, false, false); // New shapes have 0..1 uvs, in a udim project they go to tile 1001
+	ops_udim_import_meshes(added, false, false); // New shapes have 0..1 uvs, in a udim project they go to tile 1001
 	array_delete(added);
-	util_mesh_merge(NULL);
+	ops_mesh_merge(NULL);
 	return mo;
 }
 
@@ -1295,7 +1295,7 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 	char          *uid_key = i32_to_string(o->base->uid);
 	gpu_texture_t *image   = any_map_get(tab_meshes_preview_map, uid_key);
 	if (image == NULL) {
-		image = gpu_create_render_target(util_render_material_preview_size, util_render_material_preview_size, GPU_TEXTURE_FORMAT_RGBA64);
+		image = gpu_create_render_target(ops_render_material_preview_size, ops_render_material_preview_size, GPU_TEXTURE_FORMAT_RGBA64);
 		any_map_set(tab_meshes_preview_map, string_copy(uid_key), image);
 	}
 
@@ -1307,7 +1307,7 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 	mat->image_icon      = gpu_create_render_target(50, 50, GPU_TEXTURE_FORMAT_RGBA64);
 	mat->preview_ready   = true;
 	mat->canvas          = armpack_decode(slot_material_default_canvas);
-	mat->canvas          = util_clone_canvas(mat->canvas); // Clone to create GC references
+	mat->canvas          = ops_clone_canvas(mat->canvas); // Clone to create GC references
 
 	slot_material_t *_material = g_context->material;
 	g_context->material        = mat;
@@ -1340,12 +1340,12 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 	gpu_texture_t *_envmap = scene_world->_->envmap;
 	scene_world->_->envmap = g_context->preview_envmap;
 
-	util_render_preview_lighting_begin(0.33, 0.43);
+	ops_render_preview_lighting_begin(0.33, 0.43);
 
 	i32 _last_w         = _render_path_last_w;
 	i32 _last_h         = _render_path_last_h;
-	_render_path_last_w = util_render_material_preview_size;
-	_render_path_last_h = util_render_material_preview_size;
+	_render_path_last_w = ops_render_material_preview_size;
+	_render_path_last_h = ops_render_material_preview_size;
 	camera_object_build_proj(scene_camera, -1.0);
 	camera_object_build_mat(scene_camera);
 
@@ -1422,7 +1422,7 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 	camera_object_build_mat(scene_camera);
 
 	scene_world->_->envmap = _envmap;
-	util_render_preview_lighting_end();
+	ops_render_preview_lighting_end();
 
 	g_context->material = _material;
 	gpu_delete_texture(mat->image_icon);
@@ -1434,21 +1434,21 @@ void tab_meshes_make_preview(mesh_object_t *o) {
 // Tile ids the object has vertices on, ascending
 static i32_array_t *tab_meshes_object_tiles(mesh_object_t *o) {
 	i32_array_t *tiles = i32_array_create(0);
-	util_udim_ensure(o->data);
-	if (!util_udim_has_tiles(o->data)) {
+	ops_udim_ensure(o->data);
+	if (!ops_udim_has_tiles(o->data)) {
 		i32_array_push(tiles, 1001);
 		return tiles;
 	}
-	bool *seen = calloc(util_udim_count(), sizeof(bool));
+	bool *seen = calloc(ops_udim_count(), sizeof(bool));
 	for (i32 i = 0; i < (i32)o->data->_->udim_tile->length; ++i) {
-		i32 slot = util_udim_slot(o->data->_->udim_tile->buffer[i] + 1001);
+		i32 slot = ops_udim_slot(o->data->_->udim_tile->buffer[i] + 1001);
 		if (slot >= 0) {
 			seen[slot] = true;
 		}
 	}
-	for (i32 i = 0; i < util_udim_count(); ++i) {
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
 		if (seen[i]) {
-			i32_array_push(tiles, util_udim_tile(i));
+			i32_array_push(tiles, ops_udim_tile(i));
 		}
 	}
 	free(seen);
@@ -1456,8 +1456,8 @@ static i32_array_t *tab_meshes_object_tiles(mesh_object_t *o) {
 }
 
 static char *tab_meshes_mesh_info(mesh_object_t *o, i32 i) {
-	i32 owner = util_mesh_data_owner(o->data);
-	if (!util_mesh_data_is_shared(o->data)) {
+	i32 owner = ops_mesh_data_owner(o->data);
+	if (!ops_mesh_data_is_shared(o->data)) {
 		return o->base->name;
 	}
 	if (owner == i) {
@@ -1579,9 +1579,9 @@ void tab_meshes_draw_mesh_slot(mesh_object_t *o, i32 i) {
 			if (string_equals(new_name, "") && tab_meshes_mesh_name_prev != NULL) {
 				new_name = tab_meshes_mesh_name_prev;
 			}
-			new_name = util_mesh_unique_name(o, new_name);
+			new_name = ops_mesh_unique_name(o, new_name);
 		}
-		util_mesh_rename(o, new_name);
+		ops_mesh_rename(o, new_name);
 	}
 	else {
 		ui_text(o->base->name, UI_ALIGN_LEFT, 0x00000000);
@@ -1724,31 +1724,31 @@ static i32_array_t *tab_meshes_tiles_used    = NULL;
 
 static i32 tab_meshes_tiles_key_get() {
 	i32 key = g_project->_->paint_objects->length;
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		key = key * 31 + util_udim_tile(i);
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		key = key * 31 + ops_udim_tile(i);
 	}
 	return key;
 }
 
 static void tab_meshes_tiles_refresh() {
 	i32 key = tab_meshes_tiles_key_get();
-	if (tab_meshes_tiles_objects != NULL && tab_meshes_tiles_version == util_mesh_version && tab_meshes_tiles_key == key) {
+	if (tab_meshes_tiles_objects != NULL && tab_meshes_tiles_version == ops_mesh_version && tab_meshes_tiles_key == key) {
 		return;
 	}
-	tab_meshes_tiles_version = util_mesh_version;
+	tab_meshes_tiles_version = ops_mesh_version;
 	tab_meshes_tiles_key     = key;
 	array_delete(tab_meshes_tiles_objects);
 	array_delete(tab_meshes_tiles_used);
-	tab_meshes_tiles_objects = i32_array_create(util_udim_count());
-	tab_meshes_tiles_used    = i32_array_create(util_udim_count());
-	for (i32 i = 0; i < util_udim_count(); ++i) {
+	tab_meshes_tiles_objects = i32_array_create(ops_udim_count());
+	tab_meshes_tiles_used    = i32_array_create(ops_udim_count());
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
 		tab_meshes_tiles_objects->buffer[i] = 0;
 		tab_meshes_tiles_used->buffer[i]    = 0;
 	}
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		i32_array_t *tiles = tab_meshes_object_tiles(g_project->_->paint_objects->buffer[i]);
 		for (i32 j = 0; j < tiles->length; ++j) {
-			i32 slot = util_udim_slot(tiles->buffer[j]);
+			i32 slot = ops_udim_slot(tiles->buffer[j]);
 			if (slot >= 0) {
 				tab_meshes_tiles_objects->buffer[slot]++;
 			}
@@ -1756,22 +1756,22 @@ static void tab_meshes_tiles_refresh() {
 		array_delete(tiles);
 	}
 	// Tiles no paint object uses may still be held by meshes of mesh nodes
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		tab_meshes_tiles_used->buffer[i] = tab_meshes_tiles_objects->buffer[i] > 0 || util_udim_tile_used(util_udim_tile(i)) ? 1 : 0;
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		tab_meshes_tiles_used->buffer[i] = tab_meshes_tiles_objects->buffer[i] > 0 || ops_udim_tile_used(ops_udim_tile(i)) ? 1 : 0;
 	}
 }
 
 // Whether a mesh has vertices on the tile, cached
 bool tab_meshes_tile_used(i32 tile) {
 	tab_meshes_tiles_refresh();
-	i32 slot = util_udim_slot(tile);
+	i32 slot = ops_udim_slot(tile);
 	return slot < 0 || tab_meshes_tiles_used->buffer[slot] != 0;
 }
 
 static i32 tab_meshes_tile_remove_id = 0;
 
 static void tab_meshes_tile_remove_next_frame(void *_) {
-	util_udim_tile_remove(tab_meshes_tile_remove_id);
+	ops_udim_tile_remove(tab_meshes_tile_remove_id);
 	tab_meshes_tiles_version = -1;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -1801,8 +1801,8 @@ static i32 tab_meshes_view = 0;
 // Clicking a row filters the layers to the tile, clicking the filtered row again clears the filter.
 static void tab_meshes_draw_tiles() {
 	tab_meshes_tiles_refresh();
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		i32  tile     = util_udim_tile(i);
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		i32  tile     = ops_udim_tile(i);
 		bool filtered = g_context->layer_filter_tile == tile;
 		if (filtered) {
 			ui_fill(0, 1, g_ui->_w / (float)UI_SCALE() - 2, UI_ELEMENT_H() / (float)UI_SCALE(), g_theme->HIGHLIGHT_COL);
@@ -1823,9 +1823,9 @@ static void tab_meshes_draw_tiles() {
 		clicked |= ui_text(string_tmp("%d %s", tab_meshes_tiles_objects->buffer[i], tr("objects")), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
 		hovered |= g_ui->is_hovered;
 		g_ui->is_hovered = false;
-		clicked |= ui_text(string_tmp("%d x %d", util_udim_tile_res_x(), util_udim_tile_res_y()), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
+		clicked |= ui_text(string_tmp("%d x %d", ops_udim_tile_res_x(), ops_udim_tile_res_y()), UI_ALIGN_LEFT, 0x00000000) == UI_STATE_RELEASED;
 		hovered |= g_ui->is_hovered;
-		if (tab_meshes_tiles_used->buffer[i] == 0 && util_udim_count() > 1) {
+		if (tab_meshes_tiles_used->buffer[i] == 0 && ops_udim_count() > 1) {
 			if (ui_button(tr("Remove"), UI_ALIGN_CENTER, "")) {
 				tab_meshes_tile_remove_id = tile;
 				ui_box_show_custom(&tab_meshes_tile_remove_box_draw, 640, 160, NULL, true, tr("Remove tile"));
@@ -1848,7 +1848,7 @@ void tab_meshes_draw(i32 *htab) {
 	if (ui_tab(htab, tr("Meshes"), false, -1, false) && g_ui->_window_h > ui_statusbar_default_h * UI_SCALE()) {
 
 		// Back to the objects when the project has one tile again
-		bool tiles_view = util_udim_count() > 1;
+		bool tiles_view = ops_udim_count() > 1;
 		if (!tiles_view) {
 			tab_meshes_view = TAB_MESHES_VIEW_OBJECTS;
 		}
