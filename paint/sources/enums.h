@@ -283,8 +283,10 @@ typedef enum {
 	TOOL_TYPE_TEXT_MESH = 21,
 	TOOL_TYPE_PATH      = 22,
 	TOOL_TYPE_CURVE     = 23,
-	TOOL_TYPE_BAKE      = 24, // Hidden, used by Bake Texture node
-	TOOL_TYPE_PLUGIN    = 25, // First tool added by plugins, see plugin_register_tool
+	TOOL_TYPE_SUBDIVIDE = 24, // Sculpt tools only, see ops_tool_is_sculpt_tool
+	TOOL_TYPE_EXTRUDE   = 25,
+	TOOL_TYPE_BAKE      = 26, // Hidden, used by Bake Texture node
+	TOOL_TYPE_PLUGIN    = 27, // First tool added by plugins, see plugin_register_tool
 } tool_type_t;
 
 typedef enum {
@@ -520,8 +522,8 @@ typedef enum {
 	ICON_EMPTY            = 132,
 	ICON_CAPSULE          = 133,
 	ICON_TEXT3D           = 134,
-	ICON_RESERVED3        = 135,
-	ICON_RESERVED4        = 136,
+	ICON_SUBDIVIDE        = 135,
+	ICON_EXTRUDE          = 136,
 	ICON_WORKSPACE        = 137,
 	ICON_UVSPHERE         = 138,
 	ICON_PLANE            = 139,
@@ -597,14 +599,16 @@ typedef enum {
 	HISTORY_ACTION_REPLACE_SWATCHES,
 	HISTORY_ACTION_EDIT_SWATCH,
 	HISTORY_ACTION_OBJECT_TRANSFORM,
+	HISTORY_ACTION_EDIT_MESH,
 } history_action_t;
 
 // Image node colors (rule in specs/image-nodes/IMAGE_NODES.md, section Colour).
-// Header of a node that bakes a texture for its output (own Size and Baked state row), and socket of a tileable image: the result of a bake, a channel of a bake (Mask, Area, ID, Distance, Height) or an image space input of a baked node
+// Header of a node that bakes a texture for its output (own Size and Baked state row), and socket of a tileable image: the result of a bake, a channel of a
+// bake (Mask, Area, ID, Distance, Height) or an image space input of a baked node
 #define NODES_MATERIAL_IMAGE_COLOR 0xffc78a29
 // Header of every other image node (a shader value computed on the mesh from its inputs, whatever it captures to do so)
 #define NODES_MATERIAL_PASS_THROUGH_COLOR 0xff62676d
 // Standard sockets by data type: colors/RGBA, values, vectors and directions (Position, Normal stay vector colored even when baked)
-#define NODES_MATERIAL_RGBA_COLOR 0xffc7c729
-#define NODES_MATERIAL_VALUE_COLOR 0xffa1a1a1
+#define NODES_MATERIAL_RGBA_COLOR   0xffc7c729
+#define NODES_MATERIAL_VALUE_COLOR  0xffa1a1a1
 #define NODES_MATERIAL_VECTOR_COLOR 0xff6363c7

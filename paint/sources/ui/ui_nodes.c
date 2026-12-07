@@ -227,7 +227,8 @@ void ui_viewnodes_on_link_drag(i32 link_drag_id, bool is_new_link) {
 		link_y += UI_OUTPUT_Y(ui_nodes_get_canvas(true), node, link_drag->from_socket);
 	}
 	else {
-		link_y += ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(ui_nodes_get_canvas(true), node, -1) + UI_BUTTONS_H(node);
+		link_y +=
+		    ui_nodes_INPUT_Y(ui_nodes_get_canvas(true), node, link_drag->to_socket) + UI_OUTPUTS_H(ui_nodes_get_canvas(true), node, -1) + UI_BUTTONS_H(node);
 	}
 
 	if (math_abs(mouse_x - link_x) > 5 || math_abs(mouse_y - link_y) > 5) { // Link length
