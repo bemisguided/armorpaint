@@ -8,7 +8,7 @@
 char *manifest_title           = "ArmorPaint";
 char *manifest_version         = "1.2alpha";
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
-char *manifest_version_config  = "4";
+char *manifest_version_config  = "5";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
 char *manifest_url_ios         = "https://apps.apple.com/app/armorpaint/id1533967534";
@@ -163,6 +163,7 @@ f32                     ops_path_tool_radius      = 0.03;
 f32                     ops_text_tool_size        = 0.5;
 f32                     ops_text_tool_depth       = 0.1;
 f32                     ops_shape_tool_segments[] = {0, 1, 0, 128, 64, 64, 32, 64}; // From TOOL_TYPE_EMPTY to TOOL_TYPE_TORUS
+i32                     ops_sculpt_tool_mode      = 0;                              // 0 = Quad, 1 = Triangle
 string_array_t         *ui_toolbar_tooltip_extras;
 mat4_t                  uniforms_ext_ortho_p;
 i32                     box_projects_tab_index;
@@ -256,13 +257,13 @@ ui_node_canvas_t     *parser_material_start_group           = NULL;
 ui_node_t_array_t    *parser_material_start_parents         = NULL;
 ui_node_t            *parser_material_start_node            = NULL;
 char                 *parser_material_out_normaltan; // Raw tangent space normal parsed from normal map
-any_map_t            *parser_material_script_links      = NULL;
-bool                  project_scripts_trusted           = true;
-bool                  import_arm_keep_script_trust      = false;
-bool                  parser_material_is_frag           = true;
-bool                  args_player                       = false;
-bool                  args_background                   = false;
-bool                  agent_running                     = false;
+any_map_t            *parser_material_script_links     = NULL;
+bool                  project_scripts_trusted          = true;
+bool                  import_arm_keep_script_trust     = false;
+bool                  parser_material_is_frag          = true;
+bool                  args_player                      = false;
+bool                  args_background                  = false;
+bool                  agent_running                    = false;
 i32                   ops_render_material_preview_size = 256;
 f32                   ops_render_brush_wave_strip      = 0.25; // Wave preview height relative to its width
 i32                   ops_render_node_preview_size     = 512;
@@ -271,9 +272,9 @@ i32                   ops_render_layer_preview_size    = 200;
 i32                   ops_render_font_preview_size     = 200;
 char                 *ops_render_default_envmap_name   = "World_default";
 i32                   ops_render_default_envmap_w      = 512;
-char                 *tab_browser_path                  = "";
-char                 *tab_browser_search                = "";
-bool                  tab_browser_refresh               = false;
+char                 *tab_browser_path                 = "";
+char                 *tab_browser_search               = "";
+bool                  tab_browser_refresh              = false;
 extern i32            ui_files_selected;
 extern i32            path_point_dragging;
 extern i32            path_layer_last_active;
@@ -409,6 +410,9 @@ bool            render_path_raytrace_moving        = false;
 f32             render_path_raytrace_fog_density   = 0.0;
 u32             render_path_raytrace_fog_color     = 0xffffffff;
 f32             render_path_raytrace_dof           = 0.0;
+f32             render_path_raytrace_focus         = 0.0; // Depth of field focus distance, 0 = no focus
+bool            render_path_raytrace_focus_lock    = false;
+bool            render_path_raytrace_focus_pick    = false;
 
 bool sculpt_push_undo       = false;
 i32  ui_statusbar_default_h = 33;
