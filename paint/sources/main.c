@@ -207,39 +207,40 @@
 #include "ui/ui_toolbar.c"
 #include "ui/ui_view2d.c"
 
-#include "util/edit_uvmap.c"
-#include "util/ops_brush.c"
-#include "util/ops_clone.c"
-#include "util/ops_csg.c"
-#include "util/ops_cursor.c"
-#include "util/ops_draw.c"
-#include "util/ops_encode.c"
-#include "util/ops_env.c"
-#include "util/ops_geom.c"
-#include "util/ops_layer.c"
-#include "util/ops_mesh.c"
-#include "util/ops_nodes.c"
-#include "util/ops_particle.c"
-#include "util/ops_path.c"
-#include "util/ops_path_tool.c"
-#include "util/ops_physics.c"
-#include "util/ops_raycast.c"
-#include "util/ops_render.c"
-#include "util/ops_rig.c"
-#include "util/ops_select.c"
-#include "util/ops_shape_tool.c"
-#include "util/ops_shortcut.c"
-#include "util/ops_sim.c"
-#include "util/ops_skin.c"
-#include "util/ops_stage.c"
-#include "util/ops_stencil.c"
-#include "util/ops_text_tool.c"
-#include "util/ops_texture.c"
-#include "util/ops_touch.c"
-#include "util/ops_ui.c"
-#include "util/ops_uv.c"
-#include "util/ops_uv_unwrap.c"
-#include "util/ops_version.c"
+#include "ops/edit_uvmap.c"
+#include "ops/ops_brush.c"
+#include "ops/ops_clone.c"
+#include "ops/ops_csg.c"
+#include "ops/ops_cursor.c"
+#include "ops/ops_draw.c"
+#include "ops/ops_encode.c"
+#include "ops/ops_env.c"
+#include "ops/ops_geom.c"
+#include "ops/ops_layer.c"
+#include "ops/ops_mesh.c"
+#include "ops/ops_nodes.c"
+#include "ops/ops_particle.c"
+#include "ops/ops_path.c"
+#include "ops/ops_path_tool.c"
+#include "ops/ops_physics.c"
+#include "ops/ops_raycast.c"
+#include "ops/ops_render.c"
+#include "ops/ops_rig.c"
+#include "ops/ops_sculpt_tool.c"
+#include "ops/ops_select.c"
+#include "ops/ops_shape_tool.c"
+#include "ops/ops_shortcut.c"
+#include "ops/ops_sim.c"
+#include "ops/ops_skin.c"
+#include "ops/ops_stage.c"
+#include "ops/ops_stencil.c"
+#include "ops/ops_text_tool.c"
+#include "ops/ops_texture.c"
+#include "ops/ops_touch.c"
+#include "ops/ops_ui.c"
+#include "ops/ops_uv.c"
+#include "ops/ops_uv_unwrap.c"
+#include "ops/ops_version.c"
 
 #include "account.c"
 #include "agent.c"
@@ -308,12 +309,12 @@ void _kickstart() {
 
 	ui_toolbar_tool_names = any_array_create_from_raw(
 	    (void *[]){
-	        _tr("Brush"),   _tr("Eraser"), _tr("Fill"),     _tr("Decal"),   _tr("Text"),   _tr("Clone"), _tr("Blur"),  _tr("Particle"),
-	        _tr("ColorID"), _tr("Picker"), _tr("Material"), _tr("Cursor"),  _tr("Select"), _tr("Empty"), _tr("Plane"), _tr("Cube"),
-	        _tr("Sphere"),  _tr("Cone"),   _tr("Cylinder"), _tr("Capsule"), _tr("Torus"),  _tr("Text"),  _tr("Path"),  _tr("Curve"),
-	        _tr("Bake"), // Hidden, used by Bake Texture node
+	        _tr("Brush"),     _tr("Eraser"),  _tr("Fill"),     _tr("Decal"),   _tr("Text"),   _tr("Clone"), _tr("Blur"),      _tr("Particle"),
+	        _tr("ColorID"),   _tr("Picker"),  _tr("Material"), _tr("Cursor"),  _tr("Select"), _tr("Empty"), _tr("Plane"),     _tr("Cube"),
+	        _tr("Sphere"),    _tr("Cone"),    _tr("Cylinder"), _tr("Capsule"), _tr("Torus"),  _tr("Text"),  _tr("Path"),      _tr("Curve"),
+	        _tr("Subdivide"), _tr("Extrude"), _tr("Bake"), // Hidden, used by Bake Texture node
 	    },
-	    25);
+	    27);
 
 	ui_toolbar_tooltip_extras = any_array_create_from_raw(
 	    (void *[]){
@@ -342,8 +343,10 @@ void _kickstart() {
 	        "",
 	        "",
 	        "",
+	        "",
+	        "",
 	    },
-	    25);
+	    27);
 
 	uniforms_ext_ortho_p    = mat4_ortho(-0.5, 0.5, -0.5, 0.5, -0.5, 0.5);
 	import_mesh_importers   = any_map_create();
@@ -422,7 +425,7 @@ void _kickstart() {
 	ui_sidebar_w_mini             = ui_sidebar_default_w_mini;
 	console_last_traces           = any_array_create(0);
 	ui_box_hwnd                   = ui_window_create();
-	render_path_raytrace_f32a     = f32_array_create(32);
+	render_path_raytrace_f32a     = f32_array_create(36);
 	render_path_raytrace_help_mat = mat4_identity();
 	neural_node_results           = any_imap_create();
 
