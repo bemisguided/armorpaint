@@ -254,13 +254,6 @@
 #include "ops/ops_uv_overlap.c"
 #include "ops/ops_uv_unwrap.c"
 #include "ops/ops_version.c"
-#include "ops/ops_asset_selection.c"
-#include "ops/ops_asset_tray.c"
-#include "ops/ops_layer_coverage.c"
-#include "ops/ops_meta.c"
-#include "ops/ops_texture_slot.c"
-#include "ops/ops_udim.c"
-#include "ops/ops_uv_overlap.c"
 
 #include "account.c"
 #include "agent.c"
