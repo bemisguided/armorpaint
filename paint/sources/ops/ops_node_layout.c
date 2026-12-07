@@ -64,7 +64,7 @@ static ops_node_layout_item_alias_t ops_node_layout_item_aliases[] = {
 static char *ops_node_layout_open_types[] = {"GROUP",      "GROUP_INPUT",      "GROUP_OUTPUT",      "SCRIPT_CPU",
                                               "MESH_GROUP", "MESH_GROUP_INPUT", "MESH_GROUP_OUTPUT", NULL};
 
-#define UTIL_NODE_LAYOUT_MAX_LINES 30
+#define OPS_NODE_LAYOUT_MAX_LINES 30
 
 static i32    ops_node_layout_dropped_total = 0;
 static char **ops_node_layout_dropped_lines = NULL;
@@ -81,11 +81,11 @@ bool ops_node_layout_is_open_layout(char *type) {
 
 static void ops_node_layout_note_drop(char *type, char *side, char *name) {
 	ops_node_layout_dropped_total++;
-	if (ops_node_layout_dropped_count >= UTIL_NODE_LAYOUT_MAX_LINES) {
+	if (ops_node_layout_dropped_count >= OPS_NODE_LAYOUT_MAX_LINES) {
 		return;
 	}
 	if (ops_node_layout_dropped_lines == NULL) {
-		ops_node_layout_dropped_lines = calloc(UTIL_NODE_LAYOUT_MAX_LINES, sizeof(char *));
+		ops_node_layout_dropped_lines = calloc(OPS_NODE_LAYOUT_MAX_LINES, sizeof(char *));
 	}
 	ops_node_layout_dropped_lines[ops_node_layout_dropped_count++] = string_copy(string("dropped link: %s %s \"%s\"", type, side, name != NULL ? name : "?"));
 }
