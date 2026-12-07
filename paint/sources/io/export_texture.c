@@ -382,8 +382,8 @@ static void export_texture_run_layers(char *path, slot_layer_t_array_t *layers, 
 
 	// Crop one udim tile out of the atlas at its native size, the slot rect includes the gutter
 	gpu_texture_t *tile_crops[3] = {NULL, NULL, NULL};
-	i32            stride        = util_udim_stride();
-	i32            slot          = tile_filter > 0 ? util_udim_slot(tile_filter) : -1;
+	i32            stride        = ops_udim_stride();
+	i32            slot          = tile_filter > 0 ? ops_udim_slot(tile_filter) : -1;
 	if (slot >= 0 && stride > 1) {
 		i32 tw = texpaint->width / stride;
 		i32 th = texpaint->height / stride;
@@ -661,7 +661,7 @@ static void export_texture_create_baked_material(slot_material_t *source) {
 	}
 
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 	history_new_material();
 }
@@ -673,9 +673,9 @@ static void export_texture_run_bake_material(char *path) {
 
 	tool_type_t _tool         = g_context->tool;
 	g_context->tool           = TOOL_TYPE_FILL;
-	util_udim_paint_all_tiles = true; // The material is baked on every tile, whatever the active layer covers
+	ops_udim_paint_all_tiles = true; // The material is baked on every tile, whatever the active layer covers
 	make_material_parse_paint_material(true);
-	util_udim_paint_all_tiles    = false;
+	ops_udim_paint_all_tiles    = false;
 	mesh_object_t *_paint_object = g_context->paint_object;
 	mesh_object_t *planeo        = scene_get_child(".Plane")->ext;
 	planeo->base->visible        = true;
@@ -738,8 +738,8 @@ static i32_array_t *export_texture_object_ids(slot_layer_t_array_t *layers) {
 // Whether the mesh of the object has geometry on the tile
 static bool export_texture_object_uses_tile(mesh_object_t *o, i32 tile) {
 	mesh_data_t *md = o->data;
-	util_udim_ensure(md);
-	if (!util_udim_has_tiles(md)) {
+	ops_udim_ensure(md);
+	if (!ops_udim_has_tiles(md)) {
 		return tile == 1001;
 	}
 	for (i32 i = 0; i < md->_->udim_tile->length; ++i) {
@@ -768,9 +768,9 @@ static void export_texture_run_tiles(char *path, bool objects) {
 	for (i32 i = 0; objects && i < g_project->_->paint_objects->length; ++i) {
 		i32_array_push(ids, g_project->_->paint_objects->buffer[i]->paint_id);
 	}
-	for (i32 s = 0; s < util_udim_count(); ++s) {
-		i32 tile = util_udim_tile(s);
-		if (!util_udim_tile_used(tile)) {
+	for (i32 s = 0; s < ops_udim_count(); ++s) {
+		i32 tile = ops_udim_tile(s);
+		if (!ops_udim_tile_used(tile)) {
 			continue;
 		}
 		if (ids->length == 0) {
@@ -788,7 +788,7 @@ static void export_texture_run_tiles(char *path, bool objects) {
 
 // Mode the export box opens with, per tile when the project has tiles (several, or a lone one other than 1001)
 export_mode_t export_texture_default_mode() {
-	return util_udim_active() ? EXPORT_MODE_PER_UDIM_TILE : EXPORT_MODE_VISIBLE;
+	return ops_udim_active() ? EXPORT_MODE_PER_UDIM_TILE : EXPORT_MODE_VISIBLE;
 }
 
 void export_texture_run(char *path, bool bake_material) {
@@ -804,7 +804,7 @@ void export_texture_run(char *path, bool bake_material) {
 	}
 
 	// Tile modes need a project with tiles other than a lone 1001
-	if (!util_udim_active() && g_context->layers_export > EXPORT_MODE_PER_OBJECT) {
+	if (!ops_udim_active() && g_context->layers_export > EXPORT_MODE_PER_OBJECT) {
 		g_context->layers_export = EXPORT_MODE_VISIBLE;
 	}
 

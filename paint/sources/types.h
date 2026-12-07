@@ -6,7 +6,7 @@
 #include "minic.h"
 #include "minic_tcc.h"
 
-// Metadata of an item, see util/util_meta.c. Saved as the entries of project_t.metas by io/project_format.c, decoded by field
+// Metadata of an item, see ops/ops_meta.c. Saved as the entries of project_t.metas by io/project_format.c, decoded by field
 // position: keep the order. tags are user strings. Keys (meta_key_t) are parallel key / value arrays per kind, bools are stored
 // as 0 / 1, i32 array values are one i32_array_t per key. NULL arrays mean empty, a NULL meta_t pointer on an item means no metadata.
 typedef struct meta {
@@ -120,7 +120,7 @@ typedef struct slot_layer {
 	struct slot_material *fill_material;
 	bool                  show_panel;
 	blend_type_t          blending;
-	struct meta          *meta; // NULL = none, covers every object and tile (coverage keys, see util_layer_coverage.c)
+	struct meta          *meta; // NULL = none, covers every object and tile (coverage keys, see ops_layer_coverage.c)
 	f32                   scale;
 	f32                   angle;
 	uv_type_t             uv_type;
@@ -723,7 +723,7 @@ typedef struct {
 	i32                           next_object_id; // Last paint_id given out, ids are never reused, saved as project_t.next_object_id
 	struct mesh_object_t_array   *paint_objects;
 	bool                          translucency; // See-through meshes, detected from the bottom layer and kept on
-	struct i32_array             *udim_tiles;   // Sorted distinct udim tile ids, never empty ({1001} by default), see util_udim.c
+	struct i32_array             *udim_tiles;   // Sorted distinct udim tile ids, never empty ({1001} by default), see ops_udim.c
 } project_runtime_t;
 
 typedef struct project {
@@ -1177,7 +1177,7 @@ typedef struct ui_nodes_editor_state {
 	i32              line;
 } ui_nodes_editor_state_t;
 
-typedef struct util_skin_header {
+typedef struct ops_skin_header {
 	u32 magic;
 	u32 version;
 	u32 vertex_count;
@@ -1186,10 +1186,10 @@ typedef struct util_skin_header {
 	u32 frame_count;
 	f32 scale_pos;
 	u32 name_len;
-} util_skin_header_t;
+} ops_skin_header_t;
 
-typedef struct util_skin_view {
-	util_skin_header_t *h;
+typedef struct ops_skin_view {
+	ops_skin_header_t *h;
 	char               *name;
 	f32                *pos;
 	f32                *nor;
@@ -1201,4 +1201,4 @@ typedef struct util_skin_view {
 	i32                *parents; // NULL when the blob has no bone section
 	f32                *heads;
 	f32                *tails;
-} util_skin_view_t;
+} ops_skin_view_t;

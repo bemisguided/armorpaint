@@ -291,7 +291,7 @@ typedef enum {
 	TOOL_TYPE_MATERIAL  = 10,
 	TOOL_TYPE_CURSOR    = 11,
 	TOOL_TYPE_SELECT    = 12,
-	TOOL_TYPE_EMPTY     = 13, // Object tools only, see util_tool_is_object_tool
+	TOOL_TYPE_EMPTY     = 13, // Object tools only, see ops_tool_is_object_tool
 	TOOL_TYPE_PLANE     = 14,
 	TOOL_TYPE_CUBE      = 15,
 	TOOL_TYPE_SPHERE    = 16,
@@ -630,7 +630,7 @@ typedef enum {
 
 // Keys of meta_t, saved in project files: explicit numbers, never renumber or reuse. Unknown ids are kept as they are.
 // Asset bake keys, all i32: bake type (bake_type_persistent_t), encoding (asset_encoding_t), object (mesh paint_id), tile (udim id, absent = any).
-// Layer coverage (util_layer_coverage.c): all objects (bool, absent = true), objects (i32 array of paint ids, absent = empty),
+// Layer coverage (ops_layer_coverage.c): all objects (bool, absent = true), objects (i32 array of paint ids, absent = empty),
 // all tiles (bool, absent = true), tiles (i32 array of udim tile ids, absent = empty).
 typedef enum {
 	META_BAKE_TYPE   = 0,

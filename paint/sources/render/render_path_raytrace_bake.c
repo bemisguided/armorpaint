@@ -347,14 +347,14 @@ static void lightmap_scene_init() {
 
 static void lightmap_begin(lightmap_job_t *job, mesh_object_t *object) {
 	// With udim tiles res is per tile like the other bakes: the object uvs are in atlas space, the bake covers the atlas
-	i32 stride    = util_udim_stride();
+	i32 stride    = ops_udim_stride();
 	job->stride   = stride;
-	job->tile_res = stride > 1 ? util_udim_tile_side(job->res, LIGHTMAP_MAX_ATLAS) : job->res;
+	job->tile_res = stride > 1 ? ops_udim_tile_side(job->res, LIGHTMAP_MAX_ATLAS) : job->res;
 	job->atlas    = job->tile_res * stride;
-	if (util_udim_active()) {
+	if (ops_udim_active()) {
 		job->tiles = malloc(sizeof(i32) * stride * stride);
 		for (i32 slot = 0; slot < stride * stride; ++slot) {
-			job->tiles[slot] = util_udim_tile(slot);
+			job->tiles[slot] = ops_udim_tile(slot);
 		}
 	}
 

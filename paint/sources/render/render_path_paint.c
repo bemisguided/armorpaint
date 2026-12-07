@@ -282,7 +282,7 @@ void render_path_paint_draw_target() {
 	if (o != NULL && make_material_paint_scon != NULL) {
 		_mesh_object_last_pipeline = NULL;
 		if (o == g_context->merged_object && render_path_paint_mirrored()) {
-			mesh_object_t_array_t *objects = util_mesh_get_merged_objects();
+			mesh_object_t_array_t *objects = ops_mesh_get_merged_objects();
 			for (i32 i = 0; objects != NULL && i < objects->length; ++i) {
 				mesh_object_t *p = objects->buffer[i];
 				if (p->data->index_array->length > 0) {
@@ -291,7 +291,7 @@ void render_path_paint_draw_target() {
 			}
 		}
 		else if (!render_path_paint_mirrored() && !g_context->paint2d && !g_context->xray && !context_is_brush_camera_align() && !context_is_pixel_snap() &&
-		         !g_context->material_preview && !gpu_vertex_textures && !util_udim_active() && g_context->layer->fill_material == NULL &&
+		         !g_context->material_preview && !gpu_vertex_textures && !ops_udim_active() && g_context->layer->fill_material == NULL &&
 		         !slot_layer_is_path(g_context->layer) &&
 		         (g_context->tool == TOOL_TYPE_BRUSH || g_context->tool == TOOL_TYPE_ERASER || g_context->tool == TOOL_TYPE_CLONE ||
 		          g_context->tool == TOOL_TYPE_BLUR) &&
@@ -318,11 +318,11 @@ static void render_path_paint_pick_fill_submesh() {
 		return;
 	}
 	ray_t *ray = raycast_get_ray(mouse_view_x(), mouse_view_y(), scene_camera);
-	i32    tri = util_mesh_raycast_triangle(o, ray);
+	i32    tri = ops_mesh_raycast_triangle(o, ray);
 	if (tri < 0) {
 		return;
 	}
-	u32_array_t *indices           = util_mesh_connected_indices(o->data, tri);
+	u32_array_t *indices           = ops_mesh_connected_indices(o->data, tri);
 	render_path_paint_fill_indices = gpu_create_index_buffer(indices->length);
 	mesh_data_build_indices(render_path_paint_fill_indices, indices);
 	array_delete(indices);
@@ -677,7 +677,7 @@ void render_path_paint_commands_paint(bool dilation) {
 				if (has_picker) {
 					g_context->material = m;
 					layers_update_fill_layers();
-					util_render_make_material_preview();
+					ops_render_make_material_preview();
 					ui_dock_redraw(TAB_AREA_SIDEBAR1);
 				}
 			}
@@ -1151,12 +1151,12 @@ static bool render_path_paint_stroke_start_covered() {
 	bool covered = o == NULL || layer_covers_object_on_tile(g_context->layer, o);
 	if (covered && o != NULL && layer_tiles_tested(g_context->layer)) {
 		// A multi-tile object can be covered on some of its tiles only, the atlas uv under the cursor gives the tile
-		util_render_pick_pos_nor_tex(); // Reads the gbuffer drawn above
+		ops_render_pick_pos_nor_tex(); // Reads the gbuffer drawn above
 		g_context->pdirty = _pdirty;
-		i32 stride        = util_udim_stride();
+		i32 stride        = ops_udim_stride();
 		i32 col           = (i32)math_floor(math_max(0.0, math_min(g_context->uvx_picked * stride, stride - 1)));
 		i32 row           = (i32)math_floor(math_max(0.0, math_min(g_context->uvy_picked * stride, stride - 1)));
-		i32 tile          = util_udim_tile(col + row * stride);
+		i32 tile          = ops_udim_tile(col + row * stride);
 		covered           = tile < 0 || layer_covers_tile(g_context->layer, tile);
 	}
 	return covered;
@@ -1615,7 +1615,7 @@ static void render_path_paint_dilate_index_of(gpu_texture_t *index, gpu_texture_
 }
 
 static void render_path_paint_dilate_update_index() {
-	gpu_texture_t *map = util_uv_dilatemap;
+	gpu_texture_t *map = ops_uv_dilatemap;
 	if (render_path_paint_dilate_index != NULL &&
 	    (render_path_paint_dilate_index->width != map->width || render_path_paint_dilate_index->height != map->height)) {
 		gpu_delete_texture(render_path_paint_dilate_index);
@@ -1625,10 +1625,10 @@ static void render_path_paint_dilate_update_index() {
 		render_path_paint_dilate_index         = gpu_create_render_target(map->width, map->height, GPU_TEXTURE_FORMAT_R32);
 		render_path_paint_dilate_index_version = -1;
 	}
-	if (render_path_paint_dilate_index_version == util_uv_dilatemap_version && render_path_paint_dilate_index_radius == g_config->dilate_radius) {
+	if (render_path_paint_dilate_index_version == ops_uv_dilatemap_version && render_path_paint_dilate_index_radius == g_config->dilate_radius) {
 		return;
 	}
-	render_path_paint_dilate_index_version = util_uv_dilatemap_version;
+	render_path_paint_dilate_index_version = ops_uv_dilatemap_version;
 	render_path_paint_dilate_index_radius  = g_config->dilate_radius;
 	render_path_paint_dilate_index_of(render_path_paint_dilate_index, map);
 }
@@ -1674,7 +1674,7 @@ static void render_path_paint_dilate_compute(char *target) {
 
 void render_path_paint_dilate(bool base, bool nor_pack) {
 	if (g_config->dilate_radius > 0 && !g_context->paint2d) {
-		util_uv_cache_dilate_map();
+		ops_uv_cache_dilate_map();
 		layers_make_temp_img();
 		i32 tid = g_context->layer->id;
 
@@ -1697,7 +1697,7 @@ void render_path_paint_dilate(bool base, bool nor_pack) {
 }
 
 // Fork: dilates t (rgba32 or rgba64, the size of mask, not temptex0) by the dilate radius around the islands of mask (texels with r > 0),
-// for the coverage masks of util_layer.c. Has its own index map, the cached one of the painted layers stays valid.
+// for the coverage masks of ops_layer.c. Has its own index map, the cached one of the painted layers stays valid.
 // Returns false when nothing ran: no radius, or compute is not available right now.
 bool render_path_paint_dilate_by_mask(gpu_texture_t *t, gpu_texture_t *mask) {
 	if (g_config->dilate_radius <= 0 || (t->format != GPU_TEXTURE_FORMAT_RGBA32 && t->format != GPU_TEXTURE_FORMAT_RGBA64)) {
