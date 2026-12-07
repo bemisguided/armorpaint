@@ -618,12 +618,12 @@ void script_fill_layer(void) {
 }
 
 // The canvas of the current material, for a script that edits (or only looks up nodes to edit): counts as a canvas change for
-// util_version_graph, so the image nodes capture again (see util/util_version.c)
+// ops_version_graph, so the image nodes capture again (see ops/ops_version.c)
 static ui_node_canvas_t *script_material_canvas(void) {
 	if (g_context == NULL || g_context->material == NULL) {
 		return NULL;
 	}
-	util_version_graph_bump(g_context->material);
+	ops_version_graph_bump(g_context->material);
 	return g_context->material->canvas;
 }
 
@@ -1084,7 +1084,7 @@ void script_layer_clear(slot_layer_t *l) {
 	else {
 		history_clear_layer();
 		slot_layer_clear(l, slot_layer_is_mask(l) ? 0xffffffff : 0x00000000, NULL, 1.0, layers_default_rough, 0.0);
-		util_layer_clear_path_points(l);
+		ops_layer_clear_path_points(l);
 	}
 	if (l == g_project->_->layers->buffer[0] || l == g_project->_->layers->buffer[0]->parent) {
 		layers_enable_translucency();
@@ -1212,7 +1212,7 @@ bool script_layer_add_path_point(slot_layer_t *l, f32 x, f32 y) {
 	}
 	i32 count              = l->path_points->length;
 	path_layer_last_active = count / 2 - 1; // Continue from the last point
-	util_layer_add_path_point(l, x, y);
+	ops_layer_add_path_point(l, x, y);
 	g_context->tool = tool;
 	script_layer_op_end(current, in_use);
 	return l->path_points->length > count;
@@ -1226,7 +1226,7 @@ void script_layer_repaint_path(slot_layer_t *l) {
 	gpu_texture_t *current;
 	bool           in_use;
 	script_gpu_begin(&current, &in_use);
-	util_layer_repaint_path(l);
+	ops_layer_repaint_path(l);
 	script_layer_op_end(current, in_use);
 }
 
@@ -1495,7 +1495,7 @@ slot_material_t *script_material_create(char *name) {
 	bool           in_use;
 	script_gpu_begin(&current, &in_use);
 	context_set_material(m);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	script_gpu_end(current, in_use);
 
 	history_new_material();
@@ -1511,7 +1511,7 @@ void script_material_set(slot_material_t *m) {
 	bool           in_use;
 	script_gpu_begin(&current, &in_use);
 	context_set_material(m);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	script_gpu_end(current, in_use);
 }
 
@@ -1539,7 +1539,7 @@ void script_object_set_material(object_t *o, slot_material_t *m) {
 	bool was_paintable = tab_meshes_get_linked_override(o->ext) < 0;
 	tab_meshes_set_override_data(o->ext, index, index >= 0 ? script_object_material_data : NULL);
 	if (was_paintable != (tab_meshes_get_linked_override(o->ext) < 0)) {
-		util_mesh_visibility_changed();
+		ops_mesh_visibility_changed();
 	}
 	g_project->mesh_materials = i32_array_create(0);
 	g_context->ddirty         = 2;
@@ -1710,7 +1710,7 @@ static ui_node_socket_t *script_material_socket(ui_node_t *node, bool is_input, 
 }
 
 void script_material_set_float(ui_node_t *node, i32 is_input, i32 socket, f32 value) {
-	util_version_graph_bump(g_context != NULL ? g_context->material : NULL);
+	ops_version_graph_bump(g_context != NULL ? g_context->material : NULL);
 	ui_node_socket_t *soc = script_material_socket(node, is_input != 0, socket);
 	if (soc == NULL || soc->default_value == NULL || soc->default_value->length < 1) {
 		return;
@@ -1719,7 +1719,7 @@ void script_material_set_float(ui_node_t *node, i32 is_input, i32 socket, f32 va
 }
 
 void script_material_set_color(ui_node_t *node, i32 is_input, i32 socket, f32 r, f32 g, f32 b, f32 a) {
-	util_version_graph_bump(g_context != NULL ? g_context->material : NULL);
+	ops_version_graph_bump(g_context != NULL ? g_context->material : NULL);
 	ui_node_socket_t *soc = script_material_socket(node, is_input != 0, socket);
 	if (soc == NULL || soc->default_value == NULL || soc->default_value->length < 3) {
 		return;
@@ -1733,7 +1733,7 @@ void script_material_set_color(ui_node_t *node, i32 is_input, i32 socket, f32 r,
 }
 
 void script_material_set_vector(ui_node_t *node, i32 is_input, i32 socket, f32 x, f32 y, f32 z) {
-	util_version_graph_bump(g_context != NULL ? g_context->material : NULL);
+	ops_version_graph_bump(g_context != NULL ? g_context->material : NULL);
 	ui_node_socket_t *soc = script_material_socket(node, is_input != 0, socket);
 	if (soc == NULL || soc->default_value == NULL || soc->default_value->length < 3) {
 		return;
@@ -1744,7 +1744,7 @@ void script_material_set_vector(ui_node_t *node, i32 is_input, i32 socket, f32 x
 }
 
 void script_material_set_button(ui_node_t *node, i32 button, f32 value) {
-	util_version_graph_bump(g_context != NULL ? g_context->material : NULL);
+	ops_version_graph_bump(g_context != NULL ? g_context->material : NULL);
 	if (node == NULL || button < 0 || button >= node->buttons->length) {
 		return;
 	}
@@ -1756,7 +1756,7 @@ void script_material_set_button(ui_node_t *node, i32 button, f32 value) {
 }
 
 void script_material_set_text(ui_node_t *node, i32 button, char *text) {
-	util_version_graph_bump(g_context != NULL ? g_context->material : NULL);
+	ops_version_graph_bump(g_context != NULL ? g_context->material : NULL);
 	if (node == NULL || text == NULL || button < 0 || button >= node->buttons->length) {
 		return;
 	}
@@ -2018,9 +2018,9 @@ void script_material_update(void) {
 	script_gpu_begin(&current, &in_use);
 
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	if (context_is_decal()) {
-		util_render_make_decal_preview();
+		ops_render_make_decal_preview();
 	}
 	base_update_tools_nodes();
 
@@ -2074,7 +2074,7 @@ object_t *script_object_duplicate(object_t *o) {
 	gpu_texture_t *current;
 	bool           in_use;
 	script_gpu_begin(&current, &in_use);
-	mesh_object_t *dup = util_mesh_duplicate_object(o->ext);
+	mesh_object_t *dup = ops_mesh_duplicate_object(o->ext);
 	script_gpu_end(current, in_use);
 
 	g_context->ddirty = 2;
@@ -2113,7 +2113,7 @@ void script_object_origin_to_geometry(object_t *o) {
 	gpu_texture_t *current;
 	bool           in_use;
 	script_gpu_begin(&current, &in_use);
-	util_mesh_origin_to_geometry(util_mesh_get_hierarchy(o->ext));
+	ops_mesh_origin_to_geometry(ops_mesh_get_hierarchy(o->ext));
 	script_gpu_end(current, in_use);
 	g_context->ddirty = 2;
 }
@@ -2126,9 +2126,9 @@ void script_object_set_name(object_t *o, char *name) {
 	if (o->ext != NULL && string_equals(o->ext_type, "mesh_object_t")) {
 		mesh_object_t *mo = o->ext;
 		if (array_index_of(g_project->_->paint_objects, mo) >= 0) {
-			name = util_mesh_unique_name(mo, name);
+			name = ops_mesh_unique_name(mo, name);
 		}
-		util_mesh_rename(mo, name);
+		ops_mesh_rename(mo, name);
 	}
 	else {
 		char *new_name = string_copy(name);
@@ -2149,7 +2149,7 @@ void script_physics_set_shape(object_t *o, i32 shape) {
 	}
 
 	bool dynamic = shape == PHYSICS_SHAPE_BOX || shape == PHYSICS_SHAPE_SPHERE || shape == PHYSICS_SHAPE_WIND || shape == PHYSICS_SHAPE_ATTRACTOR;
-	util_physics_set(o, shape, shape < 0 ? 0.0 : (dynamic ? 1.0 : 0.0));
+	ops_physics_set(o, shape, shape < 0 ? 0.0 : (dynamic ? 1.0 : 0.0));
 	g_project->mesh_physics_shapes = i32_array_create(0);
 }
 
@@ -2157,7 +2157,7 @@ void script_physics_set_mass(object_t *o, f32 mass) {
 	if (o == NULL) {
 		return;
 	}
-	util_physics_set_mass(o, mass);
+	ops_physics_set_mass(o, mass);
 	g_project->mesh_physics_shapes = i32_array_create(0);
 }
 
@@ -2654,7 +2654,7 @@ i32 script_clip_frame_count(object_t *o) {
 		return 0;
 	}
 	mesh_object_t *mo = o->ext;
-	return util_skin_frame_count(mo->data->_->skin_blob);
+	return ops_skin_frame_count(mo->data->_->skin_blob);
 }
 
 void script_clip_set_frame(object_t *o, i32 frame) {

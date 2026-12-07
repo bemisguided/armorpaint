@@ -39,7 +39,7 @@ static void texture_slot_node_button(i32 node_id) {
 
 	// Informational hint, dim, wrapped to the node width. The height follows on the next draw.
 	i32 lines = 0;
-	if (util_uv_overlap_covered(g_context->layer)) {
+	if (ops_uv_overlap_covered(g_context->layer)) {
 		char *text        = tr("Several covered objects share UV space.");
 		i32   len         = string_length(text);
 		i32   start       = 0;
