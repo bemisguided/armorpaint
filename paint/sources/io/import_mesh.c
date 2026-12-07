@@ -193,7 +193,7 @@ void import_mesh_run(char *path, bool _clear_layers, bool replace_existing, bool
 
 static mesh_object_t *import_mesh_make_root() {
 	char        *name = string_copy(_import_mesh_unique_name("Root"));
-	mesh_data_t *md   = util_shape_make_data("empty");
+	mesh_data_t *md   = ops_shape_make_data("empty");
 	md->name          = name;
 	mesh_object_t *mo = scene_add_mesh_object(md, g_context->paint_object->material, NULL);
 	mo->base->name    = name;
@@ -228,12 +228,12 @@ void import_mesh_finish_import(void *_) {
 		any_array_t *mds = any_array_create(0);
 		for (i32 i = 0; i < import_mesh_imported->length; ++i) {
 			mesh_data_t *md = import_mesh_imported->buffer[i];
-			if (util_mesh_data_owner(md) >= 0 && array_index_of(mds, md) < 0) { // Still a paint object mesh
+			if (ops_mesh_data_owner(md) >= 0 && array_index_of(mds, md) < 0) { // Still a paint object mesh
 				any_array_push(mds, md);
 			}
 		}
 		if (mds->length > 0) {
-			util_udim_import_meshes(mds, !import_mesh_append, import_mesh_clear_layers);
+			ops_udim_import_meshes(mds, !import_mesh_append, import_mesh_clear_layers);
 		}
 		array_delete(mds);
 		import_mesh_imported_reset();
@@ -279,7 +279,7 @@ void import_mesh_finish_import(void *_) {
 		context_select_paint_object(import_mesh_append ? context_main_object() : g_project->_->paint_objects->buffer[1]);
 
 		if (g_context->merged_object == NULL) {
-			util_mesh_merge(NULL);
+			ops_mesh_merge(NULL);
 		}
 		if (g_context->merged_object != NULL) {
 			g_context->merged_object->base->visible = true;
@@ -390,7 +390,7 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 	md->_->skin_blob   = mesh->blob;
 	md->_->skin_frame  = -1;
 	md->_->owns_arrays = true;
-	util_udim_take_raw(md, mesh);
+	ops_udim_take_raw(md, mesh);
 	import_mesh_imported_reset(); // Replaces every mesh
 	import_mesh_imported_push(md);
 
@@ -403,12 +403,12 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	import_mesh_remember_replaced();
 	nodes_mesh_reset();
-	util_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
+	ops_mesh_remove_objects(g_project->_->paint_objects, g_context->paint_object);
 	meta_objects_reset();
 
 	char *handle = g_context->paint_object->data->_->handle;
 	if (!string_equals(handle, "SceneSphere") && !string_equals(handle, "ScenePlane")) {
-		sys_notify_on_next_frame(&util_mesh_delete_data_uncache, g_context->paint_object->data);
+		sys_notify_on_next_frame(&ops_mesh_delete_data_uncache, g_context->paint_object->data);
 	}
 
 	mesh_object_set_data(g_context->paint_object, md);
@@ -432,10 +432,10 @@ void import_mesh_make_mesh(raw_mesh_t *mesh) {
 
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 
 	if (import_mesh_clear_layers) {
 		while (g_project->_->layers->length > 0) {
@@ -467,7 +467,7 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 	md->_->skin_blob   = mesh->blob;
 	md->_->skin_frame  = -1;
 	md->_->owns_arrays = true;
-	util_udim_take_raw(md, mesh);
+	ops_udim_take_raw(md, mesh);
 	import_mesh_imported_push(md);
 
 	object_t      *parent = import_mesh_append ? NULL : g_context->paint_object->base;
@@ -491,10 +491,10 @@ void import_mesh_add_mesh(raw_mesh_t *mesh) {
 	g_context->ddirty = 4;
 
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
-	util_uv_uvmap_cached       = false;
-	util_uv_trianglemap_cached = false;
-	util_uv_seammap_cached     = false;
-	util_uv_dilatemap_cached   = false;
+	ops_uv_uvmap_cached       = false;
+	ops_uv_trianglemap_cached = false;
+	ops_uv_seammap_cached     = false;
+	ops_uv_dilatemap_cached   = false;
 }
 
 mesh_data_t *import_mesh_raw_mesh(raw_mesh_t *mesh) {
