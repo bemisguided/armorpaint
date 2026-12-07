@@ -41,7 +41,7 @@ static iron_mutex_t           ops_uv_overlap_mutex;
 static bool                   ops_uv_overlap_mutex_ready = false;
 static bool                   ops_uv_overlap_done        = false; // Guarded by the mutex, set by the worker when it is finished
 
-static ops_uv_overlap_entry_t ops_uv_overlap_cache[UTIL_UV_OVERLAP_CACHE];
+static ops_uv_overlap_entry_t ops_uv_overlap_cache[OPS_UV_OVERLAP_CACHE];
 static i32                     ops_uv_overlap_next = 0;
 
 static i32 ops_uv_overlap_cell(f32 atlas, i32 stride) {
@@ -106,7 +106,7 @@ static void ops_uv_overlap_raster(u8 *bits, ops_uv_overlap_object_t *o, i32 slot
 
 // The check itself, only reads the job
 static bool ops_uv_overlap_find(ops_uv_overlap_job_t *job) {
-	i32  px_n  = UTIL_UV_OVERLAP_RES * UTIL_UV_OVERLAP_RES;
+	i32  px_n  = OPS_UV_OVERLAP_RES * OPS_UV_OVERLAP_RES;
 	u8  *all   = malloc(px_n);
 	u8  *one   = malloc(px_n);
 	bool found = false;
@@ -223,7 +223,7 @@ static bool ops_uv_overlap_key_equals(i32_array_t *a, i32_array_t *b) {
 }
 
 static ops_uv_overlap_entry_t *ops_uv_overlap_lookup(i32_array_t *key) {
-	for (i32 i = 0; i < UTIL_UV_OVERLAP_CACHE; ++i) {
+	for (i32 i = 0; i < OPS_UV_OVERLAP_CACHE; ++i) {
 		ops_uv_overlap_entry_t *e = &ops_uv_overlap_cache[i];
 		if (e->version == ops_mesh_version && ops_uv_overlap_key_equals(e->key, key)) {
 			return e;
@@ -248,7 +248,7 @@ void ops_uv_overlap_poll() {
 	ops_uv_overlap_job        = NULL;
 	if (job->version == ops_mesh_version) { // The meshes changed while it ran: the result is stale, the next ask starts a new check
 		ops_uv_overlap_entry_t *e = &ops_uv_overlap_cache[ops_uv_overlap_next];
-		ops_uv_overlap_next       = (ops_uv_overlap_next + 1) % UTIL_UV_OVERLAP_CACHE;
+		ops_uv_overlap_next       = (ops_uv_overlap_next + 1) % OPS_UV_OVERLAP_CACHE;
 		if (e->key != NULL) {
 			array_delete(e->key);
 		}

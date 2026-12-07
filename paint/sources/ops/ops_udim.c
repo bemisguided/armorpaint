@@ -60,7 +60,7 @@ i32 ops_udim_tile_side(i32 res, i32 max_side) {
 
 // Per tile resolution, the configured one unless the atlas of several tiles would pass the max side
 static i32 _ops_udim_fit(i32 res) {
-	return ops_udim_count() < 2 ? res : ops_udim_tile_side(res, UTIL_UDIM_MAX_SIDE);
+	return ops_udim_count() < 2 ? res : ops_udim_tile_side(res, OPS_UDIM_MAX_SIDE);
 }
 
 i32 ops_udim_tile_res_x() {

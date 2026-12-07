@@ -81,11 +81,11 @@ bool ops_node_layout_is_open_layout(char *type) {
 
 static void ops_node_layout_note_drop(char *type, char *side, char *name) {
 	ops_node_layout_dropped_total++;
-	if (ops_node_layout_dropped_count >= UTIL_NODE_LAYOUT_MAX_LINES) {
+	if (ops_node_layout_dropped_count >= OPS_NODE_LAYOUT_MAX_LINES) {
 		return;
 	}
 	if (ops_node_layout_dropped_lines == NULL) {
-		ops_node_layout_dropped_lines = calloc(UTIL_NODE_LAYOUT_MAX_LINES, sizeof(char *));
+		ops_node_layout_dropped_lines = calloc(OPS_NODE_LAYOUT_MAX_LINES, sizeof(char *));
 	}
 	ops_node_layout_dropped_lines[ops_node_layout_dropped_count++] = string_copy(string("dropped link: %s %s \"%s\"", type, side, name != NULL ? name : "?"));
 }

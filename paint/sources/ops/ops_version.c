@@ -34,7 +34,7 @@ static u32 ops_version_own(i32 material_id) {
 
 static u32 ops_version_graph_depth(slot_material_t *m, i32 depth) {
 	u32 v = ops_version_own(m->id);
-	if (depth >= UTIL_VERSION_MATERIAL_DEPTH || m->canvas == NULL || m->canvas->nodes == NULL || g_project == NULL) {
+	if (depth >= OPS_VERSION_MATERIAL_DEPTH || m->canvas == NULL || m->canvas->nodes == NULL || g_project == NULL) {
 		return v;
 	}
 	for (i32 i = 0; i < m->canvas->nodes->length; ++i) {
