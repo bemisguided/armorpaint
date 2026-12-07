@@ -644,7 +644,7 @@ void script_fill_layer(void) {
 }
 
 // The canvas of the current material, for a script that edits (or only looks up nodes to edit): counts as a canvas change for
-// ops_version_graph, so the image nodes capture again (see util/ops_version.c)
+// ops_version_graph, so the image nodes capture again (see ops/ops_version.c)
 static ui_node_canvas_t *script_material_canvas(void) {
 	if (g_context == NULL || g_context->material == NULL) {
 		return NULL;
