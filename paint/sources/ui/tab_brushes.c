@@ -10,7 +10,7 @@ void tab_brushes_draw_make_brush_preview(void *_) {
 	g_context->brush     = g_project->_->brushes->buffer[i];
 	make_material_parse_brush();
 	brush_output_node_parse_inputs();
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 	g_context->brush = _brush;
 }
 
@@ -28,7 +28,7 @@ void tab_brushes_draw_make_selected_preview(void *_) {
 	}
 	make_material_parse_brush();
 	brush_output_node_parse_inputs();
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 	// Skipped while sculpting, redrawing would request it again
 	if (g_context->brush->preview_ready) {
 		ui_dock_redraw(-1);
@@ -38,11 +38,11 @@ void tab_brushes_draw_make_selected_preview(void *_) {
 static void *tab_brushes_duplicate(void *source) {
 	g_context->brush = slot_brush_create(NULL);
 	any_array_push(g_project->_->brushes, g_context->brush);
-	ui_node_canvas_t *cloned = util_clone_canvas(((slot_brush_t *)source)->canvas);
+	ui_node_canvas_t *cloned = ops_clone_canvas(((slot_brush_t *)source)->canvas);
 	cloned->name             = string_copy(slot_brush_unique_name(cloned, cloned->name));
 	g_context->brush->canvas = cloned;
 	context_set_brush(g_context->brush);
-	util_render_make_brush_preview();
+	ops_render_make_brush_preview();
 	history_duplicate_brush();
 	return g_context->brush;
 }
