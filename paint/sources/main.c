@@ -209,6 +209,7 @@
 #include "ui/ui_view2d.c"
 
 #include "ops/edit_uvmap.c"
+#include "ops/flood_fill_label.c"
 #include "ops/ops_brush.c"
 #include "ops/ops_clone.c"
 #include "ops/ops_csg.c"
