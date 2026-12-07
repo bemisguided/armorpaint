@@ -8,9 +8,9 @@
 // Trailing bone section:
 //   u32 magic, i32 parents[joints], f32 heads[joints * 3], f32 tails[joints * 3] (rest pose, object space)
 
-#define UTIL_SKIN_MAGIC   0x4e494b53 // "SKIN"
-#define UTIL_SKIN_VERSION 1
-#define UTIL_SKIN_BONES   0x454e4f42 // "BONE"
+#define OPS_SKIN_MAGIC   0x4e494b53 // "SKIN"
+#define OPS_SKIN_VERSION 1
+#define OPS_SKIN_BONES   0x454e4f42 // "BONE"
 
 static u32 ops_skin_pad4(u32 n) {
 	return (n + 3) & ~3u;
@@ -25,7 +25,7 @@ bool ops_skin_view(buffer_t *blob, ops_skin_view_t *v) {
 		return false;
 	}
 	ops_skin_header_t *h = (ops_skin_header_t *)blob->buffer;
-	if (h->magic != UTIL_SKIN_MAGIC || h->version != UTIL_SKIN_VERSION ||
+	if (h->magic != OPS_SKIN_MAGIC || h->version != OPS_SKIN_VERSION ||
 	    blob->length < ops_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len)) {
 		return false;
 	}
@@ -50,7 +50,7 @@ bool ops_skin_view(buffer_t *blob, ops_skin_view_t *v) {
 	v->heads   = NULL;
 	v->tails   = NULL;
 	u32 size   = ops_skin_size(h->vertex_count, h->index_count, h->joint_count, h->frame_count, h->name_len);
-	if (blob->length >= size + 4 + h->joint_count * 7 * 4 && *(u32 *)(blob->buffer + size) == UTIL_SKIN_BONES) {
+	if (blob->length >= size + 4 + h->joint_count * 7 * 4 && *(u32 *)(blob->buffer + size) == OPS_SKIN_BONES) {
 		p          = blob->buffer + size + 4;
 		v->parents = (i32 *)p;
 		v->heads   = (f32 *)(p + h->joint_count * 4);
@@ -149,8 +149,8 @@ buffer_t *ops_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex,
 	buffer_t *blob     = buffer_create(size + (bones ? 4 + jc * 7 * 4 : 0));
 	memset(blob->buffer, 0, blob->length);
 	ops_skin_header_t *h = (ops_skin_header_t *)blob->buffer;
-	h->magic              = UTIL_SKIN_MAGIC;
-	h->version            = UTIL_SKIN_VERSION;
+	h->magic              = OPS_SKIN_MAGIC;
+	h->version            = OPS_SKIN_VERSION;
 	h->vertex_count       = vc;
 	h->index_count        = ic;
 	h->joint_count        = jc;
@@ -168,7 +168,7 @@ buffer_t *ops_skin_blob_create(char *name, i32 vc, f32 *pos, f32 *nor, f32 *tex,
 	memcpy(v.weights, weights, sizeof(f32) * vc * 4);
 	memcpy(v.mats, mats, sizeof(f32) * fc * jc * 12);
 	if (bones) {
-		*(u32 *)(blob->buffer + size) = UTIL_SKIN_BONES;
+		*(u32 *)(blob->buffer + size) = OPS_SKIN_BONES;
 		ops_skin_view(blob, &v);
 		memcpy(v.parents, parents, sizeof(i32) * jc);
 		memcpy(v.heads, heads, sizeof(f32) * jc * 3);
