@@ -56,8 +56,8 @@ void make_image_node_plane_free(void *p, size_t bytes) {
 }
 
 extern ui_node_t    *ui_nodes_node_changed;
-extern gpu_buffer_t *util_render_screen_aligned_full_vb;
-extern gpu_buffer_t *util_render_screen_aligned_full_ib;
+extern gpu_buffer_t *ops_render_screen_aligned_full_vb;
+extern gpu_buffer_t *ops_render_screen_aligned_full_ib;
 
 typedef struct make_image_node_state {
 	image_node_type_t *type;
@@ -399,7 +399,7 @@ static make_image_node_pass_t make_image_node_pass_begin(char **formats, i32 cou
 	p.con                       = node_shader_context_create(p.data, props);
 	p.kong                      = node_shader_context_make_kong(p.con);
 	p.kong->allow_point_sampler = true;
-	// util_render_screen_aligned_full_vb: one triangle covering the target
+	// ops_render_screen_aligned_full_vb: one triangle covering the target
 	node_shader_write_attrib_vert(p.kong, "output.pos = float4(input.pos.xy * 3.0, 0.0, 1.0);");
 	node_shader_add_out(p.kong, "float2 tex_coord");
 	node_shader_write_attrib_vert(p.kong, "output.tex_coord = float2(output.pos.x * 0.5 + 0.5, 0.5 - output.pos.y * 0.5);");
@@ -502,8 +502,8 @@ static i32 make_image_node_uniform_floats(char *type) {
 // are cleared to 0 first. Nothing is read back: the targets stay on the GPU and the next pass reads them. The shader is NOT freed, a node runs it for
 // every pass of its algorithm (make_image_node_gpu_shader_free). Call it where a capture runs, with no other pass active.
 void make_image_node_gpu_pass(shader_context_t *shader, gpu_texture_t **targets, i32 target_count, gpu_texture_t **inputs, i32 input_count, f32 *uniforms) {
-	if (util_render_screen_aligned_full_vb == NULL) {
-		util_render_create_screen_aligned_full_data();
+	if (ops_render_screen_aligned_full_vb == NULL) {
+		ops_render_create_screen_aligned_full_data();
 	}
 	static string_array_t *empty = NULL;
 	if (empty == NULL) {
@@ -554,8 +554,8 @@ void make_image_node_gpu_pass(shader_context_t *shader, gpu_texture_t **targets,
 		}
 		next += n;
 	}
-	gpu_set_vertex_buffer(util_render_screen_aligned_full_vb);
-	gpu_set_index_buffer(util_render_screen_aligned_full_ib);
+	gpu_set_vertex_buffer(ops_render_screen_aligned_full_vb);
+	gpu_set_index_buffer(ops_render_screen_aligned_full_ib);
 	bool point = make_image_node_point_shader(shader);
 	if (shader->texture_units != NULL && shader->texture_units->length > 0) {
 		if (point) {
@@ -956,13 +956,13 @@ f32 make_image_node_input_value(ui_node_t *node, i32 input) {
 	return v; // Huge finite values stay, the nodes clamp them
 }
 
-// True when nothing that a capture reads has changed since the node's last capture: the graph of the material (util_version_graph,
+// True when nothing that a capture reads has changed since the node's last capture: the graph of the material (ops_version_graph,
 // bumped by every canvas change: editor, undo, groups, scripts, imports), its canvas object and the image assets. The node is
 // not captured again then, a capture is a render, a readback of up to 268 MB and a hash. An image node upstream that just baked
 // is not covered here: make_image_node_run_material captures the nodes downstream of a bake itself.
 static bool make_image_node_unchanged(make_image_node_state_t *s) {
 	return s->captured && !s->needs_capture && s->captured_canvas == g_context->material->canvas &&
-	       s->captured_graph_version == util_version_graph(g_context->material) && s->captured_asset_version == util_version_assets();
+	       s->captured_graph_version == ops_version_graph(g_context->material) && s->captured_asset_version == ops_version_assets();
 }
 
 // Signature of a bake by reference: the xxHash64 of the shader source (every literal of the inputs and settings is in it, a linked
@@ -971,7 +971,7 @@ static bool make_image_node_unchanged(make_image_node_state_t *s) {
 static u64 make_image_node_reference_signature(make_image_node_state_t *s, u64 source_hash, i32 size, void *params, i32 params_size) {
 	u64 h      = make_image_node_hash(source_hash, &size, sizeof(size));
 	h          = make_image_node_hash(h, params, params_size);
-	u32 assets = util_version_assets();
+	u32 assets = ops_version_assets();
 	h          = make_image_node_hash(h, &assets, sizeof(assets));
 	for (i32 i = 0; s->upstream != NULL && i < s->upstream->length; ++i) {
 		make_image_node_state_t *u  = make_image_node_states != NULL ? any_map_get(make_image_node_states, s->upstream->buffer[i]) : NULL;
@@ -1030,8 +1030,8 @@ static bool make_image_node_capture_reference(make_image_node_state_t *s, char *
 	u64 sig                   = make_image_node_reference_signature(s, source_hash, size, params, t->params_size);
 	s->captured               = true;
 	s->captured_canvas        = g_context->material->canvas;
-	s->captured_graph_version = util_version_graph(g_context->material);
-	s->captured_asset_version = util_version_assets();
+	s->captured_graph_version = ops_version_graph(g_context->material);
+	s->captured_asset_version = ops_version_assets();
 
 	bool has_result = g_context->node_previews != NULL && any_map_get(g_context->node_previews, id) != NULL;
 	bool baked      = has_result && s->has_baked && sig == s->baked_signature;
@@ -1206,8 +1206,8 @@ static bool make_image_node_capture(make_image_node_state_t *s, char *id, ui_nod
 #endif
 	s->captured               = true;
 	s->captured_canvas        = g_context->material->canvas;
-	s->captured_graph_version = util_version_graph(g_context->material);
-	s->captured_asset_version = util_version_assets();
+	s->captured_graph_version = ops_version_graph(g_context->material);
+	s->captured_asset_version = ops_version_assets();
 	u64 sig                   = make_image_node_signature(pixels, total, size, params, t->params_size);
 #ifdef ARMORPAINT_TEST_NATIVES
 	s->stat_capture_ms = (sys_time() - stat_t0) * 1000.0;
@@ -1378,7 +1378,7 @@ static void make_image_node_refresh(slot_material_t *m, ui_node_t *node) {
 		if (layers_is_fill_material()) {
 			layers_update_fill_layers();
 		}
-		util_render_make_material_preview();
+		ops_render_make_material_preview();
 		if (ui_nodes_canvas_type == CANVAS_TYPE_MATERIAL && array_index_of(ui_nodes_get_canvas(true)->nodes, node) >= 0) {
 			ui_nodes_node_changed = node; // Node previews downstream
 		}
@@ -1580,7 +1580,7 @@ static bool make_image_node_capture_plane(make_image_node_state_t *s, ui_node_t 
 	}
 	i32            size   = t->size(node);
 	gpu_texture_t *target = g_context->node_previews != NULL ? any_map_get(g_context->node_previews, id) : NULL;
-	bool           keep   = !force && *valid && !*direct && target != NULL && target->width == size && s->captured_asset_version == util_version_assets();
+	bool           keep   = !force && *valid && !*direct && target != NULL && target->width == size && s->captured_asset_version == ops_version_assets();
 	make_image_node_capture_skip_hash = keep ? *hash : 0;
 	make_image_node_capture_dst       = size;
 	make_image_node_capture_k         = k;
@@ -1592,8 +1592,8 @@ static bool make_image_node_capture_plane(make_image_node_state_t *s, ui_node_t 
 		s->capture_skips++; // Same shader text: the render is still right (a changed parameter of the node is not part of it)
 		return false;
 	}
-	if (util_render_screen_aligned_full_vb == NULL) {
-		util_render_create_screen_aligned_full_data();
+	if (ops_render_screen_aligned_full_vb == NULL) {
+		ops_render_create_screen_aligned_full_data();
 	}
 	if (g_context->node_previews == NULL) {
 		g_context->node_previews = any_map_create();
@@ -1651,8 +1651,8 @@ static bool make_image_node_capture_pass_through(make_image_node_state_t *s, cha
 	}
 	s->captured               = true;
 	s->captured_canvas        = g_context->material->canvas;
-	s->captured_graph_version = util_version_graph(g_context->material);
-	s->captured_asset_version = util_version_assets();
+	s->captured_graph_version = ops_version_graph(g_context->material);
+	s->captured_asset_version = ops_version_assets();
 	if (changed) {
 		make_image_node_invalidate_dependents(s);
 	}
