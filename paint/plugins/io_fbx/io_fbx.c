@@ -14,13 +14,13 @@
 #define FBX_DEG2RAD    0.017453292519943295769
 
 extern int plugins_split_by;
-void        util_udim_scan_begin();
-void        util_udim_scan(float *uv, int corners);
-bool        util_udim_scan_end();
-void        util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
-buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
+void        ops_udim_scan_begin();
+void        ops_udim_scan(float *uv, int corners);
+bool        ops_udim_scan_end();
+void        ops_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
+buffer_t *ops_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
-raw_mesh_t *util_skin_raw_mesh(buffer_t *blob);
+raw_mesh_t *ops_skin_raw_mesh(buffer_t *blob);
 
 enum {
 	MAP_NONE = 0,
@@ -2143,7 +2143,7 @@ static inline void fbuf_push(fbuf_t *b, const float *v, int n) {
 
 // Per corner uvs of every mesh in the scene, scanned for udim tiles
 static bool udim_decide(fbx_scene_t *sc) {
-	util_udim_scan_begin();
+	ops_udim_scan_begin();
 	int max_fv = 4;
 	for (int ni = 0; ni < sc->node_count; ++ni) {
 		if (valid_mesh_node(sc, ni) && sc->geoms[sc->nodes[ni].geom].max_face_verts > max_fv)
@@ -2174,11 +2174,11 @@ static bool udim_decide(fbx_scene_t *sc) {
 			fi++;
 			fs = k + 1;
 		}
-		util_udim_scan(uvs, c);
+		ops_udim_scan(uvs, c);
 		free(uvs);
 	}
 	free(tidx);
-	return util_udim_scan_end();
+	return ops_udim_scan_end();
 }
 
 static void build_split(fbx_scene_t *sc) {
@@ -2296,7 +2296,7 @@ static void build_split(fbx_scene_t *sc) {
 		}
 		mat_split_meshes[b] = finish_raw(names[b], posa, nora, NULL, NULL, NULL, inda, vc, sp);
 		if (b_tex[b]) {
-			util_udim_split_raw(mat_split_meshes[b], tf[b].data, vc, udim_tiles);
+			ops_udim_split_raw(mat_split_meshes[b], tf[b].data, vc, udim_tiles);
 		}
 		free(names[b]);
 		free(pf[b].data);
@@ -2457,7 +2457,7 @@ static raw_mesh_t *build_node_mesh(fbx_scene_t *sc, int ni, bool force_tex, bool
 	free(cp_t32);
 	raw_mesh_t *raw = finish_raw(n->name, posa, nora, NULL, texa1, cola, inda, o, sp);
 	if (texf != NULL) {
-		util_udim_split_raw(raw, texf, o, udim_tiles);
+		ops_udim_split_raw(raw, texf, o, udim_tiles);
 		free(texf);
 	}
 	return raw;
@@ -2735,8 +2735,8 @@ void *io_fbx_parse_skinned(char *buf, size_t size) {
 			}
 			fbx_skin_mat(mn->geo_to_world, &mats[((size_t)f * (size_t)jc + (size_t)clusters) * 12]);
 		}
-		buffer_t *blob = util_skin_blob_create(mn->name, o, pos, nor, tex, o, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
-		raw            = util_skin_raw_mesh(blob);
+		buffer_t *blob = ops_skin_blob_create(mn->name, o, pos, nor, tex, o, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
+		raw            = ops_skin_raw_mesh(blob);
 		free(pos);
 		free(nor);
 		free(tex);

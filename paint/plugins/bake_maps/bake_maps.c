@@ -46,13 +46,13 @@ i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
 void               console_info(char *s);
 char              *vtr(char *id, any_map_t *vars);
-i32                util_udim_count();
-i32                util_udim_tile(i32 slot);
-i32                util_udim_stride();
-bool               util_udim_active();
-i32                util_udim_tile_res_x();
-i32                util_udim_tile_res_y();
-bool               util_udim_tile_used(i32 tile);
+i32                ops_udim_count();
+i32                ops_udim_tile(i32 slot);
+i32                ops_udim_stride();
+bool               ops_udim_active();
+i32                ops_udim_tile_res_x();
+i32                ops_udim_tile_res_y();
+bool               ops_udim_tile_used(i32 tile);
 extern bool        bake_texture_node_baking;
 extern i32         render_path_raytrace_bake_current_sample;
 
@@ -1567,8 +1567,8 @@ static u64 bake_maps_paint_objects_key() {
 		key            = key * 31 + (u64)(uintptr_t)d;
 		key            = key * 31 + (d != NULL && d->index_array != NULL ? d->index_array->length : 0);
 	}
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		key = key * 31 + (u64)util_udim_tile(i); // A tile list change moves the atlas uvs
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		key = key * 31 + (u64)ops_udim_tile(i); // A tile list change moves the atlas uvs
 	}
 	return key;
 }
@@ -1645,9 +1645,9 @@ static bool bake_rays_prepare_layout(i32 w, i32 h) {
 // starts one map on worker threads, type is a bake_type_t or 14 for cavity
 static bool bake_maps_gpu_last; // Defined with the gpu bake below
 
-// Atlas side for a per tile side, the per tile side is lowered so the atlas stays within 16384 (like util_udim_tile_res_x)
+// Atlas side for a per tile side, the per tile side is lowered so the atlas stays within 16384 (like ops_udim_tile_res_x)
 static i32 bake_maps_atlas_side(i32 tile_side) {
-	i32 stride = util_udim_stride();
+	i32 stride = ops_udim_stride();
 	i32 max    = 16384 / stride;
 	return (tile_side < max ? tile_side : max) * stride;
 }
@@ -1764,7 +1764,7 @@ static minic_val_t bake_maps_gpu_supported(minic_val_t *a, int n) {
 
 // int bake_maps_gpu_res(): gpu maps bake at the layer resolution, per udim tile
 static minic_val_t bake_maps_gpu_res(minic_val_t *a, int n) {
-	return minic_val_int(util_udim_tile_res_x());
+	return minic_val_int(ops_udim_tile_res_x());
 }
 
 // bool bake_maps_gpu_start(int type, int samples, float ao_strength, float ao_radius, float ao_offset):
@@ -1868,8 +1868,8 @@ static minic_val_t bake_maps_cancel(minic_val_t *a, int n) {
 // out of the atlas pixels (any channel order) at the per tile size. The tile files are not imported.
 // A single tile 1001 project writes nothing, a single other tile is a copy of the atlas.
 static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
-	i32 stride = util_udim_stride();
-	if (!util_udim_active() || w % stride != 0 || h % stride != 0) {
+	i32 stride = ops_udim_stride();
+	if (!ops_udim_active() || w % stride != 0 || h % stride != 0) {
 		return;
 	}
 	i32   tw   = w / stride;
@@ -1877,9 +1877,9 @@ static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
 	i32   len  = (i32)strlen(atlas_file);
 	char *base = len > 4 && strcmp(atlas_file + len - 4, ".png") == 0 ? substring(atlas_file, 0, len - 4) : atlas_file;
 	u8   *tile = malloc((size_t)tw * th * 4);
-	for (i32 slot = 0; slot < util_udim_count(); ++slot) {
-		i32 id = util_udim_tile(slot);
-		if (!util_udim_tile_used(id)) {
+	for (i32 slot = 0; slot < ops_udim_count(); ++slot) {
+		i32 id = ops_udim_tile(slot);
+		if (!ops_udim_tile_used(id)) {
 			continue;
 		}
 		i32 sx = (slot % stride) * tw;
