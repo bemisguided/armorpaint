@@ -22,10 +22,10 @@ void tab_materials_update_material() {
 	ui_nodes_hwnd->redraws    = 2;
 	ui_nodes_group_stack      = any_array_create_from_raw((void *[]){}, 0);
 	make_material_parse_paint_material(true);
-	util_render_make_material_preview();
+	ops_render_make_material_preview();
 	bool decal = context_is_decal();
 	if (decal) {
-		util_render_make_decal_preview();
+		ops_render_make_decal_preview();
 	}
 	base_update_tools_nodes();
 }
@@ -33,7 +33,7 @@ void tab_materials_update_material() {
 static void *tab_materials_duplicate(void *source) {
 	g_context->material = slot_material_create(g_project->_->materials->buffer[0]->data, NULL);
 	any_array_push(g_project->_->materials, g_context->material);
-	ui_node_canvas_t *cloned    = util_clone_canvas(((slot_material_t *)source)->canvas);
+	ui_node_canvas_t *cloned    = ops_clone_canvas(((slot_material_t *)source)->canvas);
 	cloned->name                = string_copy(slot_material_unique_name(cloned, cloned->name));
 	g_context->material->canvas = cloned;
 	g_context->material->meta   = meta_copy_or_null(((slot_material_t *)source)->meta);

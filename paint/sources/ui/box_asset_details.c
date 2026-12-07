@@ -432,14 +432,14 @@ static void box_asset_details_draw_bake() {
 
 	// Tile, only in UDIM projects, Any first, then the project tiles
 	i32 new_tile = tile;
-	if (util_udim_active()) {
+	if (ops_udim_active()) {
 		ar  = any_array_create(0);
 		ids = i32_array_create(0);
 		any_array_push(ar, tr("Any"));
 		i32_array_push(ids, -1);
-		for (i32 i = 0; i < util_udim_count(); ++i) {
-			any_array_push(ar, string_tmp("%d", util_udim_tile(i)));
-			i32_array_push(ids, util_udim_tile(i));
+		for (i32 i = 0; i < ops_udim_count(); ++i) {
+			any_array_push(ar, string_tmp("%d", ops_udim_tile(i)));
+			i32_array_push(ids, ops_udim_tile(i));
 		}
 		changed = box_asset_details_combo(&new_tile, ar, ids, tr("Tile"), &asset_unknown_label, 3) || changed;
 	}
