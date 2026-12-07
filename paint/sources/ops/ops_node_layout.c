@@ -64,7 +64,7 @@ static ops_node_layout_item_alias_t ops_node_layout_item_aliases[] = {
 static char *ops_node_layout_open_types[] = {"GROUP",      "GROUP_INPUT",      "GROUP_OUTPUT",      "SCRIPT_CPU",
                                               "MESH_GROUP", "MESH_GROUP_INPUT", "MESH_GROUP_OUTPUT", NULL};
 
-#define UTIL_NODE_LAYOUT_MAX_LINES 30
+#define OPS_NODE_LAYOUT_MAX_LINES 30
 
 static i32    ops_node_layout_dropped_total = 0;
 static char **ops_node_layout_dropped_lines = NULL;
