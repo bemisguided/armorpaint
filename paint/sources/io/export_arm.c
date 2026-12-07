@@ -14,7 +14,7 @@ static mesh_data_t *export_arm_named_mesh_data(mesh_object_t *p) {
 
 static mesh_data_t *export_arm_linked_mesh_data(mesh_object_t *p, i32 source_index) {
 	mesh_data_t *md   = calloc(1, sizeof(mesh_data_t));
-	md->name          = util_mesh_link_name(source_index, p->base->name);
+	md->name          = ops_mesh_link_name(source_index, p->base->name);
 	md->scale_pos     = p->data->scale_pos;
 	md->scale_tex     = p->data->scale_tex;
 	md->vertex_arrays = any_array_create_from_raw((void *[]){}, 0);
@@ -31,7 +31,7 @@ void export_arm_run_mesh(char *path, mesh_object_t_array_t *paint_objects) {
 
 	scene_t *raw    = calloc(1, sizeof(scene_t));
 	raw->mesh_datas = mesh_datas;
-	buffer_t *b     = util_encode_scene(raw);
+	buffer_t *b     = ops_encode_scene(raw);
 
 	if (!ends_with(path, ".arm")) {
 		path = string("%s.arm", path);
@@ -297,7 +297,7 @@ buffer_t *export_arm_encode_project(char *path) {
 	ui_node_canvas_t_array_t *mnodes = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->materials->length; ++i) {
 		slot_material_t  *m = g_project->_->materials->buffer[i];
-		ui_node_canvas_t *c = util_clone_canvas(m->canvas);
+		ui_node_canvas_t *c = ops_clone_canvas(m->canvas);
 		for (i32 i = 0; i < c->nodes->length; ++i) {
 			ui_node_t *n = c->nodes->buffer[i];
 			export_arm_export_node(n, NULL);
@@ -311,7 +311,7 @@ buffer_t *export_arm_encode_project(char *path) {
 	ui_node_canvas_t_array_t *bnodes = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->brushes->length; ++i) {
 		slot_brush_t     *b = g_project->_->brushes->buffer[i];
-		ui_node_canvas_t *c = util_clone_canvas(b->canvas);
+		ui_node_canvas_t *c = ops_clone_canvas(b->canvas);
 		for (i32 i = 0; i < c->nodes->length; ++i) {
 			ui_node_t *n = c->nodes->buffer[i];
 			export_arm_export_node(n, NULL);
@@ -324,7 +324,7 @@ buffer_t *export_arm_encode_project(char *path) {
 		mgroups = any_array_create_from_raw((void *[]){}, 0);
 		for (i32 i = 0; i < g_project->_->material_groups->length; ++i) {
 			node_group_t     *g = g_project->_->material_groups->buffer[i];
-			ui_node_canvas_t *c = util_clone_canvas(g->canvas);
+			ui_node_canvas_t *c = ops_clone_canvas(g->canvas);
 			for (i32 i = 0; i < c->nodes->length; ++i) {
 				ui_node_t *n = c->nodes->buffer[i];
 				export_arm_export_node(n, NULL);
@@ -358,7 +358,7 @@ buffer_t *export_arm_encode_project(char *path) {
 	mesh_data_t_array_t *md = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 		mesh_object_t *p      = g_project->_->paint_objects->buffer[i];
-		i32            source = util_mesh_data_owner(p->data);
+		i32            source = ops_mesh_data_owner(p->data);
 		any_array_push(md, source >= 0 && source < i ? export_arm_linked_mesh_data(p, source) : export_arm_named_mesh_data(p));
 	}
 
@@ -465,7 +465,7 @@ buffer_t *export_arm_encode_project(char *path) {
 	}
 	g_project->mesh_transforms = mesh_transforms;
 	g_project->metas           = export_arm_project_metas();
-	util_path_tool_export();
+	ops_path_tool_export();
 
 	// Source mesh bytes
 	// Meshes with no skin data store an empty buffer
@@ -507,8 +507,8 @@ buffer_t *export_arm_encode_project(char *path) {
 		g_project->mesh_physics_masses = f32_array_create(g_project->_->paint_objects->length);
 		for (i32 i = 0; i < g_project->mesh_physics_shapes->length; ++i) {
 			object_t *o                               = g_project->_->paint_objects->buffer[i]->base;
-			g_project->mesh_physics_shapes->buffer[i] = util_physics_get_shape(o); // -1 = no physics
-			g_project->mesh_physics_masses->buffer[i] = util_physics_get_mass(o);
+			g_project->mesh_physics_shapes->buffer[i] = ops_physics_get_shape(o); // -1 = no physics
+			g_project->mesh_physics_masses->buffer[i] = ops_physics_get_mass(o);
 		}
 	}
 
@@ -534,7 +534,7 @@ buffer_t *export_arm_encode_project(char *path) {
 	}
 
 	export_arm_progress(0.8);
-	buffer_t *buffer = util_encode_project(g_project);
+	buffer_t *buffer = ops_encode_project(g_project);
 	array_delete(g_project->metas);
 	g_project->metas = NULL;
 	nodes_mesh_export_end();
@@ -663,7 +663,7 @@ void export_arm_material(slot_material_t *m, char *path) {
 	}
 	ui_node_canvas_t_array_t *mnodes  = any_array_create_from_raw((void *[]){}, 0);
 	ui_node_canvas_t_array_t *mgroups = NULL;
-	ui_node_canvas_t         *c       = util_clone_canvas(m->canvas);
+	ui_node_canvas_t         *c       = ops_clone_canvas(m->canvas);
 	asset_t_array_t          *assets  = any_array_create_from_raw((void *[]){}, 0);
 	if (ui_nodes_has_group(c)) {
 		mgroups = any_array_create_from_raw((void *[]){}, 0);
@@ -728,7 +728,7 @@ void export_arm_material(slot_material_t *m, char *path) {
 		export_arm_pack_assets(raw, assets);
 	}
 
-	buffer_t *buffer = util_encode_project(raw);
+	buffer_t *buffer = ops_encode_project(raw);
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
@@ -743,7 +743,7 @@ void export_arm_brush(slot_brush_t *b, char *path) {
 		path = string("%s.arm", path);
 	}
 	ui_node_canvas_t_array_t *bnodes = any_array_create_from_raw((void *[]){}, 0);
-	ui_node_canvas_t         *c      = util_clone_canvas(b->canvas);
+	ui_node_canvas_t         *c      = ops_clone_canvas(b->canvas);
 	asset_t_array_t          *assets = any_array_create_from_raw((void *[]){}, 0);
 	for (i32 i = 0; i < c->nodes->length; ++i) {
 		ui_node_t *n = c->nodes->buffer[i];
@@ -782,7 +782,7 @@ void export_arm_brush(slot_brush_t *b, char *path) {
 		export_arm_pack_assets(raw, assets);
 	}
 
-	buffer_t *buffer = util_encode_project(raw);
+	buffer_t *buffer = ops_encode_project(raw);
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
@@ -867,7 +867,7 @@ void export_arm_run_swatches(char *path) {
 	project_t *raw   = calloc(1, sizeof(project_t));
 	raw->version     = manifest_version_project;
 	raw->swatches    = g_project->swatches;
-	buffer_t *buffer = util_encode_project(raw);
+	buffer_t *buffer = ops_encode_project(raw);
 	iron_file_save_bytes(path, buffer, buffer->length + 1);
 	array_free(buffer);
 	free(buffer);
