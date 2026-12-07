@@ -202,6 +202,7 @@ static float minic_arg_float(minic_val_t *a, int c, int i) {
 #define QT(i) minic_get_quat(minic_arg_ptr(_a, _c, i))
 #define M3(i) minic_get_mat3(minic_arg_ptr(_a, _c, i))
 #define M4(i) minic_get_mat4(minic_arg_ptr(_a, _c, i))
+#define AI(i) (i < _c ? (i32)minic_val_to_d(_a[i]) : 0)
 #define AF(i) minic_arg_float(_a, _c, i)
 #define AP(i) minic_arg_ptr(_a, _c, i)
 
@@ -296,6 +297,8 @@ static float minic_arg_float(minic_val_t *a, int c, int i) {
 	X(V4, script_physics_get_pos, "s:vec4_t(p:object_t o)", script_physics_get_pos((object_t *)AP(0)))                                      \
 	X(V4, script_physics_get_velocity, "s:vec4_t(p:object_t o)", script_physics_get_velocity((object_t *)AP(0)))                            \
 	X(VOID, script_physics_set_rotation, "v(p:object_t o,s:quat_t rot)", script_physics_set_rotation((object_t *)AP(0), QT(1)))             \
+	X(VOID, script_clip_rotate_bone, "v(p:object_t o,i bone,s:vec4_t axis,f angle)", script_clip_rotate_bone((object_t *)AP(0), AI(1), V4(2), AF(3))) \
+	X(M4, script_clip_get_bone_mat, "s:mat4_t(p:object_t o,i bone)", script_clip_get_bone_mat((object_t *)AP(0), AI(1)))                    \
 	X(V4, script_pick_terrain, "s:vec4_t()", script_pick_terrain())                                                                         \
 	X(V4, script_physics_terrain_raycast, "s:vec4_t(s:vec4_t origin,s:vec4_t dir)", script_physics_terrain_raycast(V4(0), V4(1)))           \
 	X(V4, script_physics_box_raycast, "s:vec4_t(s:vec4_t origin,s:vec4_t dir,f max_dist)", script_physics_box_raycast(V4(0), V4(1), AF(2))) \
@@ -596,7 +599,7 @@ void minic_register_builtins() {
 	MINIC_ENUM("tool_type_t", "TOOL_TYPE_BRUSH", "TOOL_TYPE_ERASER", "TOOL_TYPE_FILL", "TOOL_TYPE_DECAL", "TOOL_TYPE_TEXT", "TOOL_TYPE_CLONE", "TOOL_TYPE_BLUR",
 	           "TOOL_TYPE_PARTICLE", "TOOL_TYPE_COLORID", "TOOL_TYPE_PICKER", "TOOL_TYPE_MATERIAL", "TOOL_TYPE_CURSOR", "TOOL_TYPE_SELECT", "TOOL_TYPE_EMPTY",
 	           "TOOL_TYPE_PLANE", "TOOL_TYPE_CUBE", "TOOL_TYPE_SPHERE", "TOOL_TYPE_CONE", "TOOL_TYPE_CYLINDER", "TOOL_TYPE_CAPSULE", "TOOL_TYPE_TORUS",
-	           "TOOL_TYPE_TEXT_MESH", "TOOL_TYPE_PATH", "TOOL_TYPE_CURVE", "TOOL_TYPE_BAKE");
+	           "TOOL_TYPE_TEXT_MESH", "TOOL_TYPE_PATH", "TOOL_TYPE_CURVE", "TOOL_TYPE_SUBDIVIDE", "TOOL_TYPE_EXTRUDE", "TOOL_TYPE_BAKE");
 
 	MINIC_STRUCT(ui_window_t);
 	MINIC_I(layout);
@@ -901,6 +904,12 @@ void minic_register_builtins() {
 	MINIC_F(window_scale);
 	MINIC_F(rp_supersample);
 	MINIC_F(rp_ssao);
+	MINIC_F(rp_bloom);
+	MINIC_F(rp_vignette);
+	MINIC_F(rp_grain);
+	MINIC_F(rp_contrast);
+	MINIC_F(rp_gamma);
+	MINIC_B(texture_filter);
 	MINIC_O(recent_projects, string_array_t);
 	MINIC_O(plugins, string_array_t);
 	MINIC_S(keymap);
