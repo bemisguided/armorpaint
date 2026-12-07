@@ -416,7 +416,7 @@ void ops_render_make_brush_preview_parse_paint_material(void *_) {
 	make_material_parse_paint_material(false);
 }
 
-#define UTIL_RENDER_BRUSH_DOT_RADIUS 1.0
+#define OPS_RENDER_BRUSH_DOT_RADIUS 1.0
 
 static f32 ops_render_brush_wave_x(i32 i, i32 segments) {
 	return 0.15 + 0.7 * (i / (f32)segments);
@@ -549,7 +549,7 @@ void ops_render_make_brush_preview() {
 	g_context->pdirty         = 2;
 
 	// Dot, saved with the brush and shown in the brushes tab
-	g_context->brush_radius     = UTIL_RENDER_BRUSH_DOT_RADIUS;
+	g_context->brush_radius     = OPS_RENDER_BRUSH_DOT_RADIUS;
 	g_context->prev_paint_vec_x = 0.49; // Directional brushes discard the dab without a previous position
 	g_context->prev_paint_vec_y = 0.5;
 	g_context->last_paint_vec_x = 0.5;
