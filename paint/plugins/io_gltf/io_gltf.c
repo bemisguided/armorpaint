@@ -1096,13 +1096,13 @@ static size_t  active_gltf_size = 0;
 static int     current_node     = 0;
 static bool    udim_tiles       = false; // Udim tiles for the loaded scene, decided over all of its meshes
 
-void util_udim_scan_begin();
-void util_udim_scan(float *uv, int corners);
-bool util_udim_scan_end();
-void util_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
-bool util_udim_has_tiles(mesh_data_t *md);
-void util_udim_ensure(mesh_data_t *md);
-void util_udim_vertex_uv(mesh_data_t *md, int i, float *u, float *v);
+void ops_udim_scan_begin();
+void ops_udim_scan(float *uv, int corners);
+bool ops_udim_scan_end();
+void ops_udim_split_raw(raw_mesh_t *raw, float *uv, int corners, bool tiles);
+bool ops_udim_has_tiles(mesh_data_t *md);
+void ops_udim_ensure(mesh_data_t *md);
+void ops_udim_vertex_uv(mesh_data_t *md, int i, float *u, float *v);
 
 static bool gltf_node_has_mesh(const gltf_t *g, int idx) {
 	int mi = g->nodes[idx].mesh;
@@ -1172,7 +1172,7 @@ static float *io_gltf_corner_uvs(const gltf_t *g, const gltf_mesh_t *mesh, int *
 
 // Udim tiles of the scene: any triangle of any mesh with uvs in a tile other than 1001
 static bool io_gltf_udim_decide(const gltf_t *g) {
-	util_udim_scan_begin();
+	ops_udim_scan_begin();
 	for (int i = 0; i < g->nodes_count; i++) {
 		if (!gltf_node_has_mesh(g, i)) {
 			continue;
@@ -1180,11 +1180,11 @@ static bool io_gltf_udim_decide(const gltf_t *g) {
 		int    corners;
 		float *uv = io_gltf_corner_uvs(g, &g->meshes[g->nodes[i].mesh], &corners);
 		if (uv != NULL) {
-			util_udim_scan(uv, corners);
+			ops_udim_scan(uv, corners);
 			free(uv);
 		}
 	}
-	return util_udim_scan_end();
+	return ops_udim_scan_end();
 }
 
 static void io_gltf_parse_mesh(raw_mesh_t *raw, const gltf_t *g, const gltf_mesh_t *mesh, const float *m) {
@@ -1364,7 +1364,7 @@ static void io_gltf_parse_mesh(raw_mesh_t *raw, const gltf_t *g, const gltf_mesh
 		for (int i = 0; i < vc; i++) {
 			texa32[i * 2 + 1] = 1.0f - texa32[i * 2 + 1];
 		}
-		util_udim_split_raw(raw, texa32, vc, true);
+		ops_udim_split_raw(raw, texa32, vc, true);
 		free(texa32);
 	}
 	else if (texa32 != NULL) {
@@ -1490,7 +1490,7 @@ any_array_t *io_gltf_parse_textures(char *buf, size_t size, const char *path) {
 
 // Skinned glTF to skin blob
 
-buffer_t *util_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
+buffer_t *ops_skin_blob_create(char *name, int vc, float *pos, float *nor, float *tex, int ic, uint32_t *ind, uint16_t *joints, float *weights, int jc, int fc,
                                 float *mats, int *parents, float *heads, float *tails);
 
 buffer_t *io_gltf_skin_blob(char *buf, size_t size, const char *path) {
@@ -1641,7 +1641,7 @@ buffer_t *io_gltf_skin_blob(char *buf, size_t size, const char *path) {
 		}
 	}
 
-	buffer_t *blob = util_skin_blob_create(mesh_node->name ? mesh_node->name : "", vc, pos, nor, tex, ic, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
+	buffer_t *blob = ops_skin_blob_create(mesh_node->name ? mesh_node->name : "", vc, pos, nor, tex, ic, ind, joints, weights, jc, fc, mats, NULL, NULL, NULL);
 	free(pos);
 	free(nor);
 	free(tex);
@@ -1730,12 +1730,12 @@ void export_glb_run(char *path, any_array_t *paint_objects, any_array_t *texture
 			bin_push(&bin, &bin_len, &bin_cap, v, 12);
 		}
 		tex_off[oi] = (uint32_t)bin_len;
-		util_udim_ensure(mesh); // Udim uvs from the tile-local uvs, never the runtime tex
-		bool udim = util_udim_has_tiles(mesh);
+		ops_udim_ensure(mesh); // Udim uvs from the tile-local uvs, never the runtime tex
+		bool udim = ops_udim_has_tiles(mesh);
 		for (int i = 0; i < vc; i++) {
 			float uv[2] = {texa->buffer[i * 2] * inv, texa->buffer[i * 2 + 1] * inv};
 			if (udim) {
-				util_udim_vertex_uv(mesh, i, &uv[0], &uv[1]);
+				ops_udim_vertex_uv(mesh, i, &uv[0], &uv[1]);
 				uv[1] = 1.0f - uv[1];
 			}
 			bin_push(&bin, &bin_len, &bin_cap, uv, 8);

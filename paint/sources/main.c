@@ -231,49 +231,49 @@
 #include "ui/ui_toolbar.c"
 #include "ui/ui_view2d.c"
 
-#include "util/edit_uvmap.c"
-#include "util/util_asset_selection.c"
-#include "util/util_asset_tray.c"
-#include "util/flood_fill_label.c"
-#include "util/util_brush.c"
-#include "util/util_clone.c"
-#include "util/util_csg.c"
-#include "util/util_cursor.c"
-#include "util/util_draw.c"
-#include "util/util_encode.c"
-#include "util/util_env.c"
-#include "util/util_geom.c"
-#include "util/util_layer.c"
-#include "util/util_layer_coverage.c"
-#include "util/util_mesh.c"
-#include "util/util_meta.c"
-#include "util/util_node_layout.c"
-#include "util/util_nodes.c"
-#include "util/util_particle.c"
-#include "util/util_path.c"
-#include "util/util_path_tool.c"
-#include "util/util_physics.c"
-#include "util/util_raycast.c"
-#include "util/util_render.c"
-#include "util/util_rig.c"
-#include "util/util_select.c"
-#include "util/util_shape_tool.c"
-#include "util/util_shortcut.c"
-#include "util/util_sim.c"
-#include "util/util_skin.c"
-#include "util/util_stage.c"
-#include "util/util_stencil.c"
-#include "util/util_text_tool.c"
-#include "util/util_texture.c"
-#include "util/util_texture_slot.c"
-#include "util/util_touch.c"
-#include "util/util_udim.c"
-#include "util/util_ui.c"
-#include "util/util_uv.c"
-#include "util/util_uv_islands.c"
-#include "util/util_uv_overlap.c"
-#include "util/util_uv_unwrap.c"
-#include "util/util_version.c"
+#include "ops/edit_uvmap.c"
+#include "ops/ops_asset_selection.c"
+#include "ops/ops_asset_tray.c"
+#include "ops/flood_fill_label.c"
+#include "ops/ops_brush.c"
+#include "ops/ops_clone.c"
+#include "ops/ops_csg.c"
+#include "ops/ops_cursor.c"
+#include "ops/ops_draw.c"
+#include "ops/ops_encode.c"
+#include "ops/ops_env.c"
+#include "ops/ops_geom.c"
+#include "ops/ops_layer.c"
+#include "ops/ops_layer_coverage.c"
+#include "ops/ops_mesh.c"
+#include "ops/ops_meta.c"
+#include "ops/ops_node_layout.c"
+#include "ops/ops_nodes.c"
+#include "ops/ops_particle.c"
+#include "ops/ops_path.c"
+#include "ops/ops_path_tool.c"
+#include "ops/ops_physics.c"
+#include "ops/ops_raycast.c"
+#include "ops/ops_render.c"
+#include "ops/ops_rig.c"
+#include "ops/ops_select.c"
+#include "ops/ops_shape_tool.c"
+#include "ops/ops_shortcut.c"
+#include "ops/ops_sim.c"
+#include "ops/ops_skin.c"
+#include "ops/ops_stage.c"
+#include "ops/ops_stencil.c"
+#include "ops/ops_text_tool.c"
+#include "ops/ops_texture.c"
+#include "ops/ops_texture_slot.c"
+#include "ops/ops_touch.c"
+#include "ops/ops_udim.c"
+#include "ops/ops_ui.c"
+#include "ops/ops_uv.c"
+#include "ops/ops_uv_islands.c"
+#include "ops/ops_uv_overlap.c"
+#include "ops/ops_uv_unwrap.c"
+#include "ops/ops_version.c"
 
 #include "account.c"
 #include "agent.c"
@@ -391,7 +391,7 @@ void _kickstart() {
 
 	g_project                     = calloc(1, sizeof(project_t));
 	g_project->_                  = calloc(1, sizeof(project_runtime_t));
-	util_udim_set_tiles(NULL);
+	ops_udim_set_tiles(NULL);
 	g_project->_->filepath        = "";
 	g_project->_->assets          = any_array_create_from_raw((void *[]){}, 0);
 	g_project->mesh_assets        = any_array_create_from_raw((void *[]){}, 0);
@@ -487,7 +487,7 @@ void _kickstart() {
 	data_cached_scene_raws = any_map_create();
 	any_map_set(data_cached_scene_raws, "Scene", startup_get_scene());
 	scene_set_active("Scene");
-	util_render_make_default_world();
+	ops_render_make_default_world();
 
 	uniforms_ext_init();
 	render_path_base_init(); // Allocate gbuffer
@@ -500,7 +500,7 @@ void _kickstart() {
 #ifdef WITH_PLUGINS
 	plugins_init();
 #endif
-	util_skin_init();
+	ops_skin_init();
 
 	base_init();
 

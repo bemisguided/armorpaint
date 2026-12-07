@@ -683,7 +683,7 @@ void ui_nodes_draw_menubar_search(void *_) {
 
 static void ui_nodes_rename_mesh(ui_node_canvas_t *c, char *name) {
 	mesh_object_t *o = g_context->paint_object;
-	util_mesh_rename(o, name);
+	ops_mesh_rename(o, name);
 	c->name = o->base->name;
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
 }
@@ -739,7 +739,7 @@ void ui_nodes_draw_menubar() {
 		}
 		if (commit) {
 			char *name = string_equals(c->name, "") ? ui_nodes_canvas_name_prev : c->name;
-			ui_nodes_rename_mesh(c, util_mesh_unique_name(g_context->paint_object, name));
+			ui_nodes_rename_mesh(c, ops_mesh_unique_name(g_context->paint_object, name));
 		}
 	}
 	// Editable canvas name
@@ -1058,7 +1058,7 @@ void ui_nodes_update(void *_) {
 		// Undo
 		if (g_ui->input_started || g_ui->is_key_pressed) {
 			ui_nodes_last_canvas_source = ui_nodes_get_canvas(true);
-			ui_nodes_last_canvas        = util_clone_canvas(ui_nodes_get_canvas(true));
+			ui_nodes_last_canvas        = ops_clone_canvas(ui_nodes_get_canvas(true));
 		}
 
 		// Nodes
@@ -1279,7 +1279,7 @@ void ui_nodes_render_popup() {
 	}
 	if (g_ui->input_started || g_ui->is_key_pressed) {
 		ui_nodes_last_canvas_source = ui_nodes_get_canvas(true);
-		ui_nodes_last_canvas        = util_clone_canvas(ui_nodes_get_canvas(true));
+		ui_nodes_last_canvas        = ops_clone_canvas(ui_nodes_get_canvas(true));
 	}
 	draw_begin(NULL, false, 0);
 	g_ui->input_enabled = g_ui->combo_selected_id == 0 && !ui_box_show && !ui_menu_show;
