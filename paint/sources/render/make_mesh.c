@@ -295,7 +295,7 @@ node_shader_context_t *make_mesh_run(material_t *data, i32 layer_pass) {
 		// Tile of the fragment for tile restricted layers, from the primary uv even for layers on uv map 1
 		for (i32 i = 0; i < layers->length; ++i) {
 			if (layer_tiles_tested(layers->buffer[i])) {
-				util_udim_write_slot(kong, "tex_coord");
+				ops_udim_write_slot(kong, "tex_coord");
 				break;
 			}
 		}

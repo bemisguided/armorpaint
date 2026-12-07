@@ -49,16 +49,16 @@ i32                config_get_texture_res_x();
 i32                config_get_texture_res_y();
 void               console_info(char *s);
 char              *vtr(char *id, any_map_t *vars);
-i32                util_udim_count();
-i32                util_udim_tile(i32 slot);
-i32                util_udim_stride();
-bool               util_udim_active();
-i32                util_udim_tile_res_x();
-i32                util_udim_tile_res_y();
-bool               util_udim_tile_used(i32 tile);
+i32                ops_udim_count();
+i32                ops_udim_tile(i32 slot);
+i32                ops_udim_stride();
+bool               ops_udim_active();
+i32                ops_udim_tile_res_x();
+i32                ops_udim_tile_res_y();
+bool               ops_udim_tile_used(i32 tile);
 char              *export_texture_file_label(char *name);
 extern bool        bake_texture_node_baking;
-extern i32         util_mesh_version;
+extern i32         ops_mesh_version;
 extern i32         render_path_raytrace_bake_current_sample;
 
 #define BAKE_TYPE_CAVITY 14 // Cpu only, signed curvature of the sampled surface
@@ -691,13 +691,13 @@ static void bake_rays_update_pairs(bool force) {
 	bake_rays_pairs      = NULL;
 	bake_rays_pair_count = 0;
 	bake_rays_pairs_key  = key;
-	bake_rays_per_object = util_udim_active();
+	bake_rays_per_object = ops_udim_active();
 	if (!bake_rays_per_object) {
 		return;
 	}
 	mesh_object_t_array_t *lows   = g_project->_->paint_objects;
-	i32                    count  = util_udim_count();
-	i32                    stride = util_udim_stride();
+	i32                    count  = ops_udim_count();
+	i32                    stride = ops_udim_stride();
 	u8                    *used   = calloc(count, 1);
 	bake_rays_pairs               = malloc(sizeof(bake_rays_pair_t) * bake_rays_imax(lows->length * count, 1));
 	for (i32 i = 0; i < lows->length; ++i) {
@@ -761,7 +761,7 @@ static char *bake_rays_pair_file(i32 k, char *suffix) {
 		free(name);
 		name = numbered;
 	}
-	char *file = string("%s_%s_%d.png", name, suffix, util_udim_tile(bake_rays_pairs[k].slot));
+	char *file = string("%s_%s_%d.png", name, suffix, ops_udim_tile(bake_rays_pairs[k].slot));
 	free(name);
 	return file;
 }
@@ -789,7 +789,7 @@ static bool bake_rays_set_low() {
 		bake_rays_lp_max[k] = -1e30;
 	}
 	i32 ti     = 0;
-	i32 stride = util_udim_stride();
+	i32 stride = ops_udim_stride();
 	for (i32 i = 0; i < lows->length; ++i) {
 		mesh_object_t *o = lows->buffer[i];
 		if (o->data == NULL || mesh_data_get_vertex_array(o->data, "tex") == NULL) {
@@ -1745,14 +1745,14 @@ static minic_val_t bake_maps_set_low(minic_val_t *a, int n) {
 
 static u64 bake_maps_paint_objects_key() {
 	mesh_object_t_array_t *lows = g_project->_->paint_objects;
-	u64                    key  = (u64)lows->length * 31 + (u64)util_mesh_version; // The version moves with every edit of the geometry or the uvs
+	u64                    key  = (u64)lows->length * 31 + (u64)ops_mesh_version; // The version moves with every edit of the geometry or the uvs
 	for (i32 i = 0; i < lows->length; ++i) {
 		mesh_data_t *d = lows->buffer[i]->data;
 		key            = key * 31 + (u64)(uintptr_t)d;
 		key            = key * 31 + (d != NULL && d->index_array != NULL ? d->index_array->length : 0);
 	}
-	for (i32 i = 0; i < util_udim_count(); ++i) {
-		key = key * 31 + (u64)util_udim_tile(i); // A tile list change moves the atlas uvs
+	for (i32 i = 0; i < ops_udim_count(); ++i) {
+		key = key * 31 + (u64)ops_udim_tile(i); // A tile list change moves the atlas uvs
 	}
 	return key;
 }
@@ -1847,7 +1847,7 @@ static void bake_rays_use_pair(i32 pair) {
 	}
 	else {
 		// Tile local = atlas uv * stride - (slot % stride, slot / stride), in texels of one tile
-		i32 stride      = util_udim_stride();
+		i32 stride      = ops_udim_stride();
 		i32 slot        = bake_rays_pairs[pair].slot;
 		bake_rays_uv_sx = bake_rays_w * stride;
 		bake_rays_uv_sy = bake_rays_h * stride;
@@ -1945,9 +1945,9 @@ static void bake_rays_finish_buffer() {
 static bool bake_maps_gpu_last; // Defined with the gpu bake below
 static i32  bake_maps_last_type = BAKE_TYPE_INIT; // Bake type of the map started last (cpu, gpu or gpu per object), bake_type_t or BAKE_TYPE_CAVITY
 
-// Atlas side for a per tile side, the per tile side is lowered so the atlas stays within 16384 (like util_udim_tile_res_x)
+// Atlas side for a per tile side, the per tile side is lowered so the atlas stays within 16384 (like ops_udim_tile_res_x)
 static i32 bake_maps_atlas_side(i32 tile_side) {
-	i32 stride = util_udim_stride();
+	i32 stride = ops_udim_stride();
 	i32 max    = 16384 / stride;
 	return (tile_side < max ? tile_side : max) * stride;
 }
@@ -2073,7 +2073,7 @@ static minic_val_t bake_maps_gpu_supported(minic_val_t *a, int n) {
 
 // int bake_maps_gpu_res(): gpu maps bake at the layer resolution, per udim tile
 static minic_val_t bake_maps_gpu_res(minic_val_t *a, int n) {
-	return minic_val_int(util_udim_tile_res_x());
+	return minic_val_int(ops_udim_tile_res_x());
 }
 
 // bool bake_maps_gpu_start(int type, int samples, float ao_strength, float ao_radius, float ao_offset):
@@ -2241,7 +2241,7 @@ static minic_val_t bake_maps_gpu_object_failed(minic_val_t *a, int n) {
 
 // bool bake_maps_udim(): the project has udim tiles, maps bake per object and tile
 static minic_val_t bake_maps_udim(minic_val_t *a, int n) {
-	return minic_val_int(util_udim_active() ? 1 : 0);
+	return minic_val_int(ops_udim_active() ? 1 : 0);
 }
 
 // float bake_maps_progress(): 0..1 for the current map, over all its per object results
@@ -2310,8 +2310,8 @@ static minic_val_t bake_maps_cancel(minic_val_t *a, int n) {
 // out of the atlas pixels (any channel order) at the per tile size. The tile files are not imported.
 // A single tile 1001 project writes nothing, a single other tile is a copy of the atlas.
 static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
-	i32 stride = util_udim_stride();
-	if (!util_udim_active() || w % stride != 0 || h % stride != 0) {
+	i32 stride = ops_udim_stride();
+	if (!ops_udim_active() || w % stride != 0 || h % stride != 0) {
 		return;
 	}
 	i32   tw   = w / stride;
@@ -2319,9 +2319,9 @@ static void bake_maps_write_tiles(char *atlas_file, u8 *pixels, i32 w, i32 h) {
 	i32   len  = (i32)strlen(atlas_file);
 	char *base = len > 4 && strcmp(atlas_file + len - 4, ".png") == 0 ? substring(atlas_file, 0, len - 4) : atlas_file;
 	u8   *tile = malloc((size_t)tw * th * 4);
-	for (i32 slot = 0; slot < util_udim_count(); ++slot) {
-		i32 id = util_udim_tile(slot);
-		if (!util_udim_tile_used(id)) {
+	for (i32 slot = 0; slot < ops_udim_count(); ++slot) {
+		i32 id = ops_udim_tile(slot);
+		if (!ops_udim_tile_used(id)) {
 			continue;
 		}
 		i32 sx = (slot % stride) * tw;
@@ -2433,7 +2433,7 @@ static minic_val_t bake_maps_save(minic_val_t *a, int n) {
 			mesh_object_t_array_t *lows = g_project->_->paint_objects;
 			i32                    obj  = bake_rays_pairs[k].object; // Index in the paint objects, like in the file name
 			i32                    id   = obj >= 0 && obj < lows->length && lows->buffer[obj]->paint_id > 0 ? lows->buffer[obj]->paint_id : -1;
-			bake_maps_write_file(file, bake_rays_outs[k], bake_rays_w, bake_rays_h, id, util_udim_tile(bake_rays_pairs[k].slot));
+			bake_maps_write_file(file, bake_rays_outs[k], bake_rays_w, bake_rays_h, id, ops_udim_tile(bake_rays_pairs[k].slot));
 		}
 		return minic_val_int(count > 0);
 	}
@@ -2861,7 +2861,7 @@ static minic_val_t bake_maps_inpaint_mask(minic_val_t *a, int n) {
 	bool has    = inpaint_mask != NULL;
 	i32  w      = has ? inpaint_mask_w : 1;
 	i32  h      = has ? inpaint_mask_h : 1;
-	i32  stride = has && inpaint_mask_pair >= 0 && inpaint_mask_pair < bake_rays_pair_count ? util_udim_stride() : 1;
+	i32  stride = has && inpaint_mask_pair >= 0 && inpaint_mask_pair < bake_rays_pair_count ? ops_udim_stride() : 1;
 	i32  slot   = stride > 1 ? bake_rays_pairs[inpaint_mask_pair].slot : 0;
 	i32  aw     = w * stride;
 	i32  ah     = h * stride;
