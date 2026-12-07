@@ -101,7 +101,7 @@ f32 uniforms_ext_f32_link(object_t *object, shader_data_t *mat, char *link) {
 		return val;
 	}
 	else if (string_equals(link, "_atlas_stride")) {
-		return util_udim_stride();
+		return ops_udim_stride();
 	}
 	else if (string_equals(link, "_object_id")) {
 		return array_index_of(g_project->_->paint_objects, object->ext);
@@ -154,7 +154,7 @@ f32 uniforms_ext_f32_link(object_t *object, shader_data_t *mat, char *link) {
 		return (f32)tab_timeline_selected_frame;
 	}
 	else if (string_equals(link, "_path_length")) {
-		return util_layer_path_length();
+		return ops_layer_path_length();
 	}
 	if (parser_material_script_links != NULL && link[0] == '_') {
 		char *script = any_map_get(parser_material_script_links, link + 1);
@@ -273,10 +273,10 @@ vec4_t uniforms_ext_vec4_link(object_t *object, shader_data_t *mat, char *link) 
 		return v;
 	}
 	else if (string_equals(link, "_path_a")) {
-		return util_layer_path_segment_a();
+		return ops_layer_path_segment_a();
 	}
 	else if (string_equals(link, "_path_b")) {
-		return util_layer_path_segment_b();
+		return ops_layer_path_segment_b();
 	}
 	else if (string_equals(link, "_envmap_data")) {
 		return (vec4_t){g_context->envmap_angle, math_sin(-g_context->envmap_angle), math_cos(-g_context->envmap_angle), scene_world->strength * 2.0};
@@ -344,15 +344,15 @@ mat4_t uniforms_ext_mat4_link(object_t *object, shader_data_t *mat, char *link) 
 }
 
 void uniforms_ext_cache_uv_island_map(void *_) {
-	util_uv_cache_uv_island_map();
+	ops_uv_cache_uv_island_map();
 }
 
 void uniforms_ext_cache_triangle_map(void *_) {
-	util_uv_cache_triangle_map();
+	ops_uv_cache_triangle_map();
 }
 
 void uniforms_ext_cache_uv_map(void *_) {
-	util_uv_cache_uv_map();
+	ops_uv_cache_uv_map();
 }
 
 static gpu_texture_t *_uniforms_ext_get_target(char *name) {
@@ -447,21 +447,21 @@ gpu_texture_t *uniforms_ext_tex_link(object_t *object, shader_data_t *mat, char 
 		return g_context->brush_stencil_image;
 	}
 	else if (string_equals(link, "_texuvmap")) {
-		if (!util_uv_uvmap_cached) {
+		if (!ops_uv_uvmap_cached) {
 			sys_notify_on_next_frame(&uniforms_ext_cache_uv_map, NULL);
 		}
-		return util_uv_uvmap;
+		return ops_uv_uvmap;
 	}
 	else if (string_equals(link, "_textrianglemap")) {
-		if (!util_uv_trianglemap_cached) {
+		if (!ops_uv_trianglemap_cached) {
 			sys_notify_on_next_frame(&uniforms_ext_cache_triangle_map, NULL);
 		}
-		return util_uv_trianglemap;
+		return ops_uv_trianglemap;
 	}
 	else if (string_equals(link, "_texuvislandmap")) {
 		sys_notify_on_next_frame(&uniforms_ext_cache_uv_island_map, NULL);
-		if (util_uv_uvislandmap_cached) {
-			return util_uv_uvislandmap;
+		if (ops_uv_uvislandmap_cached) {
+			return ops_uv_uvislandmap;
 		}
 		else {
 			render_target_t *rt = any_map_get(render_path_render_targets, "empty_black");
