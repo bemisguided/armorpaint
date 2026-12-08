@@ -147,9 +147,8 @@ gpu_texture_t *base_get_drag_image() {
 		return project_get_image(base_drag_asset);
 	}
 	if (base_drag_swatch != NULL) {
-		base_drag_tint = base_drag_swatch->base;
-		base_drag_size = 26;
-		return tab_swatches_empty_get();
+		base_drag_size = 50 * ui_base_asset_scale();
+		return tab_swatches_get_drag_image(base_drag_swatch, &base_drag_tint);
 	}
 	if (base_drag_file != NULL) {
 		if (base_drag_file_icon != NULL) {
@@ -246,9 +245,7 @@ static void base_draw_console_lines() {
 }
 
 void base_update(void *_) {
-	if (g_project->_->translucency && any_map_get(render_path_render_targets, "main_paint") == NULL) {
-		render_path_base_init_paint_depth();
-	}
+	render_path_base_init_paint_depth();
 
 	if (mouse_movement_x != 0 || mouse_movement_y != 0) {
 		iron_mouse_set_cursor(IRON_CURSOR_ARROW);
@@ -329,18 +326,21 @@ void base_update(void *_) {
 				tab_materials_accept_swatch_drop(base_drag_swatch);
 			}
 			else if (context_in_3d_view()) {
-				i32 color = base_drag_swatch->base;
-				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
+				bool base_only = !tab_swatches_pbr && array_index_of(g_project->swatches, base_drag_swatch) != -1;
+				i32  color     = base_drag_swatch->base;
+				color          = color_set_ab(color, base_only ? 255 : base_drag_swatch->opacity * 255);
 				// Dropped onto a mesh of a multi mesh project, fill only that mesh
 				mesh_object_t *o           = base_drop_object();
 				i32            object_mask = o != NULL ? array_index_of(g_project->_->paint_objects, o) + 1 : -1;
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, -1, object_mask,
+				                          base_only);
 			}
 			else if (context_in_layers() && tab_layers_can_drop_new_layer(g_context->drag_dest)) {
-				i32 color = base_drag_swatch->base;
-				color     = color_set_ab(color, base_drag_swatch->opacity * 255);
-				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest,
-				                          -1);
+				bool base_only = !tab_swatches_pbr && array_index_of(g_project->swatches, base_drag_swatch) != -1;
+				i32  color     = base_drag_swatch->base;
+				color          = color_set_ab(color, base_only ? 255 : base_drag_swatch->opacity * 255);
+				layers_create_color_layer(color, base_drag_swatch->occlusion, base_drag_swatch->roughness, base_drag_swatch->metallic, g_context->drag_dest, -1,
+				                          base_only);
 			}
 
 			base_drag_swatch = NULL;
@@ -572,7 +572,9 @@ void base_init() {
 	sys_notify_on_drop_files(&base_on_drop_files);
 	sys_notify_on_app_state(&base_on_foreground, NULL, &base_on_shutdown);
 	iron_set_save_and_quit_callback(base_save_and_quit_callback);
+#ifndef IS_PLAYER
 	agent_init();
+#endif
 
 	g_font = data_get_font("font.ttf");
 
@@ -630,11 +632,6 @@ void base_init() {
 	g_context->camera_pivot    = g_config->camera_pivot;
 	g_context->camera_controls = g_config->camera_controls;
 
-	bool has_projects = g_config->recent_projects->length > 0;
-	if (g_config->splash_screen && has_projects) {
-		box_projects_show();
-	}
-
 	// Startup project
 	char *start_arm = string("%s/start.arm", iron_internal_files_location());
 
@@ -663,6 +660,9 @@ void base_init() {
 		base_resize();
 		make_material_parse_paint_material(true);
 		sys_notify_on_next_frame(&base_init_on_start_arm, NULL);
+	}
+	else if (g_config->splash_screen && g_config->recent_projects->length > 0) {
+		box_projects_show();
 	}
 }
 
