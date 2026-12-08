@@ -15,6 +15,7 @@ i32       _layers_base_color;
 f32       _layers_occlusion;
 f32       _layers_roughness;
 f32       _layers_metallic;
+bool      _layers_base_only;
 
 static void ops_layer_draw_preview(slot_layer_t *l, gpu_texture_t *target) {
 	paint_tex_t type = tab_layers_preview_tex;
@@ -1037,26 +1038,45 @@ void layers_create_color_layer_on_next_frame(void *_) {
 		return;
 	}
 	history_new_layer();
-	l->uv_type = UV_TYPE_UVMAP;
+	l->uv_type      = UV_TYPE_UVMAP;
+	bool parse_mesh = false;
 	if (_layers_object_id > 0) {
 		slot_layer_set_objects(l, &_layers_object_id, 1, false);
 		layers_update_paint_set();
-		make_material_parse_mesh_material();
+		parse_mesh = true;
 	}
 	else {
 		slot_layer_coverage_from_filter(l);
+	}
+	if (_layers_base_only) {
+		l->paint_base         = true;
+		l->paint_opac         = false;
+		l->paint_occ          = false;
+		l->paint_rough        = false;
+		l->paint_met          = false;
+		l->paint_nor          = false;
+		l->paint_nor_blend    = false;
+		l->paint_height       = false;
+		l->paint_height_blend = false;
+		l->paint_emis         = false;
+		l->paint_subs         = false;
+		parse_mesh            = true;
+	}
+	if (parse_mesh) {
+		make_material_parse_mesh_material();
 	}
 	slot_layer_clear(l, _layers_base_color, NULL, _layers_occlusion, _layers_roughness, _layers_metallic);
 }
 
 // object_id: paint id of the only object to cover, 0 keeps the layer filter
-void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id) {
+void layers_create_color_layer(i32 base_color, f32 occlusion, f32 roughness, f32 metallic, i32 position, i32 object_id, bool base_only) {
 	_layers_base_color  = base_color;
 	_layers_occlusion   = occlusion;
 	_layers_roughness   = roughness;
 	_layers_metallic    = metallic;
 	_layers_position    = position;
 	_layers_object_id   = object_id;
+	_layers_base_only   = base_only;
 
 	sys_notify_on_next_frame(&layers_create_color_layer_on_next_frame, NULL);
 }
@@ -1911,11 +1931,11 @@ void layers_on_resized_on_next_frame(void *_) {
 
 void layers_on_resized() {
 	sys_notify_on_next_frame(&layers_on_resized_on_next_frame, NULL);
-	ops_uv_uvmap              = NULL;
-	ops_uv_uvmap_cached       = false;
-	ops_uv_trianglemap        = NULL;
-	ops_uv_trianglemap_cached = false;
-	ops_uv_dilatemap_cached   = false;
+	ops_uv_uvmap               = NULL;
+	ops_uv_uvmap_cached        = false;
+	ops_uv_trianglemap         = NULL;
+	ops_uv_trianglemap_cached  = false;
+	ops_uv_dilatemap_cached    = false;
 	render_path_raytrace_ready = false;
 }
 
