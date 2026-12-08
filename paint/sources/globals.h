@@ -101,6 +101,7 @@ i32              pipes_cursor_decal_gbufferd;
 i32              pipes_cursor_decal_texdecal;
 i32              pipes_cursor_decal_gbuffer0;
 gpu_pipeline_t  *pipes_cursor_2d;
+gpu_pipeline_t  *pipes_cursor_2d_fb;
 i32              pipes_cursor_2d_center;
 i32              pipes_cursor_2d_size;
 i32              pipes_cursor_2d_radius;
@@ -179,6 +180,7 @@ slot_layer_t_array_t   *history_undo_layers = NULL;
 char                   *tab_scripts_text    = "";
 i32                     tab_scripts_line; // Active line of the script text area
 bool                    tab_scripts_minimap_dirty = true;
+bool                    tab_swatches_pbr          = false;
 extern int              tab_stages_selected;
 extern bool             tab_timeline_playing;
 extern i32              tab_timeline_selected_frame;
@@ -202,7 +204,6 @@ f32                       render_path_base_bloom_sample_scale;
 bool                      render_path_base_buf_swapped = false;
 string_array_t           *project_default_mesh_list    = NULL;
 gpu_pipeline_t           *ui_view2d_pipe;
-gpu_pipeline_t           *ui_view2d_pipe_fb;
 i32                       ui_view2d_channel_loc;
 view_2d_type_t            ui_view2d_type = VIEW_2D_TYPE_LAYER;
 bool                      ui_view2d_show = false;
@@ -263,7 +264,11 @@ any_map_t            *parser_material_script_links     = NULL;
 bool                  project_scripts_trusted          = true;
 bool                  import_arm_keep_script_trust     = false;
 bool                  parser_material_is_frag          = true;
-bool                  args_player                      = false;
+#ifdef IS_PLAYER
+bool args_player = true;
+#else
+bool args_player = false;
+#endif
 bool                  args_background                  = false;
 bool                  agent_running                    = false;
 i32                   ops_render_material_preview_size = 256;
