@@ -5,7 +5,7 @@
 #include "types.h"
 #include <iron.h>
 
-char *manifest_title           = "ArmorPaint";
+char *manifest_title           = MANIFEST_TITLE;
 char *manifest_version         = "1.2alpha";
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
 char *manifest_version_config  = "5";
@@ -16,6 +16,7 @@ char *manifest_url_ios         = "https://apps.apple.com/app/armorpaint/id153396
 context_t   *g_context;
 project_t   *g_project;
 config_t    *g_config;
+void (*config_on_create_default)(config_t *) = NULL;
 any_map_t   *g_keymap;
 ui_t        *g_ui;
 draw_font_t *g_font;
