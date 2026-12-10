@@ -271,6 +271,23 @@ tangent_basis create_uv_basis_edges(float3 e1, float3 e2, float2 uv0, float2 uv1
 	return create_basis(n);
 }
 
+// Transforms an object-space normal (covector) to world space using the cofactor (adjugate-transpose)
+// of a 3x3 matrix so non-uniformly scaled objects keep exact normals and geometric face orientations.
+float3 transform_normal(float3x3 m, float3 n) {
+	float3 c0  = m * float3(1.0, 0.0, 0.0);
+	float3 c1  = m * float3(0.0, 1.0, 0.0);
+	float3 c2  = m * float3(0.0, 0.0, 1.0);
+	float3 r0  = cross(c1, c2);
+	float3 r1  = cross(c2, c0);
+	float3 r2  = cross(c0, c1);
+	float  det = dot(c0, r0);
+	float3 out = r0 * n.x + r1 * n.y + r2 * n.z;
+	if (det < 0.0) {
+		out = -out;
+	}
+	return normalize(out);
+}
+
 float3 cos_weighted_direction(float3 tangent, float3 binormal, float3 n, float u1, float u2) {
 	float r   = sqrt(u1);
 	float phi = PI2 * u2;
@@ -767,7 +784,7 @@ bool leaving_mesh(uint4 a0, uint4 a1, uint4 a2, float2 barycentrics, float3x3 ob
 	if (dot(ng, n) < 0.0) {
 		ng = -ng;
 	}
-	return dot(obj_to_world * ng, dir) > 0.0;
+	return dot(transform_normal(obj_to_world, ng), dir) > 0.0;
 }
 
 // Nearest texel the material was drawn to: slivers of the projected uvs can miss every texel center
@@ -1142,9 +1159,6 @@ struct surface_frame {
 	float  alpha2;
 	float  lambda_v;
 	float3 emission;
-#ifdef _TRANSLUCENCY
-	float3 weight;
-#endif
 	int    kind; // 0 = miss, 1 = opaque, 2 = emission, 3 = fallback (special material)
 };
 
@@ -1164,9 +1178,6 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 	sf.alpha2          = 0.0625;
 	sf.lambda_v        = 0.0;
 	sf.emission        = float3(0.0, 0.0, 0.0);
-#ifdef _TRANSLUCENCY
-	sf.weight          = float3(1.0, 1.0, 1.0);
-#endif
 	sf.kind            = 0;
 
 	ray_query q;
@@ -1228,8 +1239,8 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 	}
 
 	float3x3 obj_to_world = ray_query_object_to_world(q);
-	float3   n            = normalize(obj_to_world * n_object);
-	ng                    = normalize(obj_to_world * ng);
+	float3   n            = transform_normal(obj_to_world, n_object);
+	ng                    = transform_normal(obj_to_world, ng);
 	bool     back_face    = dot(ng, rd) > 0.0;
 	if (back_face) {
 		ng = -ng;
@@ -1248,19 +1259,9 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 	bool medium_surface = false;
 #endif
 
-#ifdef _TRANSLUCENCY
-	if (!medium_surface && !ray_query_front_face(q)) {
-		sf.weight = pow(max(texcolor, 0.001), ray_t * tex0.a);
-	}
-#endif
-
 #ifdef _EMISSION
 	if (matid == 1) {
-#ifdef _TRANSLUCENCY
-		sf.emission = sf.weight * texcolor * 100.0;
-#else
 		sf.emission = texcolor * 100.0;
-#endif
 		sf.kind     = 2;
 		return sf;
 	}
@@ -1281,11 +1282,9 @@ surface_frame eval_primary_hit(float3 ro, float3 rd, float uv_scale, float env_s
 #endif
 
 	if (size1.x > uint(1) || abs(tex1.r - 0.5) > 0.01 || abs(tex1.g - 0.5) > 0.01) {
-		tangent_basis uv_basis = create_uv_basis_edges(e1, e2, uv0, uv1, uv2, normalize(n_object));
-		float3        uv_t     = obj_to_world * uv_basis.tangent;
-		float3        uv_b     = obj_to_world * uv_basis.binormal;
-		uv_t                   = normalize(uv_t - n * dot(n, uv_t));
-		uv_b                   = normalize(uv_b - n * dot(n, uv_b) - uv_t * dot(uv_t, uv_b));
+		tangent_basis uv_basis = create_uv_basis_edges(obj_to_world * e1, obj_to_world * e2, uv0, uv1, uv2, n);
+		float3        uv_t     = uv_basis.tangent;
+		float3        uv_b     = uv_basis.binormal;
 		if (back_face) {
 			uv_b = -uv_b;
 		}
@@ -1346,6 +1345,9 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 	int    medium_depth = 0;
 	float  medium_sigma = 0.0;
 	float3 medium_color = float3(1.0, 1.0, 1.0);
+#endif
+#ifdef _TRANSLUCENCY
+	int    translucent_depth = 0;
 #endif
 #ifdef _GRAINS
 	bool   in_grains     = false;
@@ -1522,6 +1524,32 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 
 		if (!grain_shade) {
 			if (!scene_hit) {
+#ifdef _SUBSURFACE
+				if (medium_depth > 0) {
+					// Open-body volumetric scattering (e.g., deep ocean plane with no seabed below)
+					float sigma = medium_sigma * float(medium_depth);
+					if (sigma <= 0.0001) {
+						break;
+					}
+					float ts = -log(max(1.0 - rnd(px, sample_index, dim_base + DIM_MEDIUM, cache, frame), 0.0000001)) / sigma;
+					throughput *= pow(max(medium_color, float3(0.001, 0.001, 0.001)), ts);
+#ifdef _ROULETTE
+					if (scatters >= rr_start) {
+						float rr = roulette(throughput, rnd(px, sample_index, dim_base + DIM_RR, cache, frame));
+						if (rr == 0.0) {
+							break;
+						}
+						throughput *= rr;
+					}
+					scatters += 1;
+#endif
+					ro       = ro + rd * ts;
+					rd       = uniform_sphere(rnd(px, sample_index, dim_base + DIM_MEDIUM + 1, cache, frame),
+					                          rnd(px, sample_index, dim_base + DIM_MEDIUM + 2, cache, frame));
+					bsdf_pdf = -1.0;
+					continue;
+				}
+#endif
 				float3 texenv;
 				float  weight = 1.0;
 				if (i == lead && hide_env) {
@@ -1647,8 +1675,8 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 			}
 
 			obj_to_world = ray_query_object_to_world(q);
-			n            = normalize(obj_to_world * n_object);
-			ng           = normalize(obj_to_world * ng);
+			n            = transform_normal(obj_to_world, n_object);
+			ng           = transform_normal(obj_to_world, ng);
 
 			back_face = dot(ng, rd) > 0.0;
 			if (back_face) {
@@ -1703,7 +1731,7 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 #endif
 
 #ifdef _TRANSLUCENCY
-			if (!medium_surface && !ray_query_front_face(q)) {
+			if (!medium_surface && tex0.a < 1.0 && back_face && translucent_depth > 0) {
 				throughput *= pow(max(texcolor, 0.001), ray_t * tex0.a);
 			}
 #endif
@@ -1721,6 +1749,37 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 
 #ifdef _SUBSURFACE
 			if (medium_surface) {
+				// Apply high-res normal map (e.g., FFT ocean capillary ripples) before dielectric reflection/refraction.
+				// Bilinearly filter tex1.rgb when > 1x1 so glossy water reflections have no nearest-neighbor contour steps.
+				if (fetch_tex1 && (size1.x > uint(1) || abs(tex1.r - 0.5) > 0.01 || abs(tex1.g - 0.5) > 0.01)) {
+					float3 n_rgb = tex1.rgb;
+					if (size1.x > uint(1) && size1.y > uint(1)) {
+						float2 fp  = ftc * float2(size1) - float2(0.5, 0.5);
+						int2   i0  = int2(floor(fp));
+						float2 ff  = frac(fp);
+						uint2  mx  = size1 - uint2(uint(1), uint(1));
+						uint2  c00 = uint2(uint(clamp(i0.x, 0, int(mx.x))), uint(clamp(i0.y, 0, int(mx.y))));
+						uint2  c10 = uint2(uint(clamp(i0.x + 1, 0, int(mx.x))), c00.y);
+						uint2  c01 = uint2(c00.x, uint(clamp(i0.y + 1, 0, int(mx.y))));
+						uint2  c11 = uint2(c10.x, c01.y);
+						float3 n00 = geometry_texture1(g, c00).rgb;
+						float3 n10 = geometry_texture1(g, c10).rgb;
+						float3 n01 = geometry_texture1(g, c01).rgb;
+						float3 n11 = geometry_texture1(g, c11).rgb;
+						n_rgb      = lerp(lerp(n00, n10, ff.x), lerp(n01, n11, ff.x), ff.y);
+					}
+					tangent_basis uv_basis = create_uv_basis_edges(obj_to_world * e1, obj_to_world * e2, uv0, uv1, uv2, n);
+					float3        uv_t     = uv_basis.tangent;
+					float3        uv_b     = uv_basis.binormal;
+					if (back_face) {
+						uv_b = -uv_b;
+					}
+					float3 tn = normalize(n_rgb * 2.0 - 1.0);
+					n         = normalize(uv_t * tn.x - uv_b * tn.y + n * tn.z);
+					if (dot(n, ng) < 0.0001) {
+						n = normalize(n + ng * (0.0001 - dot(n, ng)));
+					}
+				}
 				// Smooth to rough dielectric with ior = 1 + metallic
 				// Inside, 1 - occlusion sets the scattering density and base color the transmittance per unit of distance
 				float  ior      = 1.0 + tex2.b;
@@ -1728,7 +1787,14 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 				bool   crosses  = true;
 				float3 sdir     = rd;
 				if (ior > 1.001) {
-					float3        wo      = -rd;
+					float3 wo = -rd;
+					float  nv = dot(n, wo);
+					if (nv < 0.001) {
+						n = normalize(n + wo * (0.001 - nv));
+						if (dot(n, ng) < 0.001) {
+							n = normalize(n + ng * (0.001 - dot(n, ng)));
+						}
+					}
 					tangent_basis mbasis  = create_basis(n);
 					float         malpha  = max(tex2.g * tex2.g, 0.001);
 					float3        v_local = float3(dot(wo, mbasis.tangent), dot(wo, mbasis.binormal), max(dot(wo, n), 0.001));
@@ -1744,8 +1810,9 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 					if (rnd(px, sample_index, dim_base + DIM_SELECT, cache, frame) < fresnel_dielectric(cos_i, eta) || dot(t, t) == 0.0) {
 						sdir    = reflect(rd, h);
 						crosses = false;
-						if (dot(sdir, ng) <= 0.0) {
-							sdir = reflect(rd, ng); // Microfacet pointed it below the surface
+						float sg = dot(sdir, ng);
+						if (sg <= 0.0) {
+							sdir = normalize(sdir + ng * (0.005 - sg)); // Keep reflection smoothly above geometric facet
 						}
 					}
 					else {
@@ -1787,6 +1854,12 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 
 #ifdef _TRANSLUCENCY
 		if (tex0.a < 1.0 && rnd(px, sample_index, dim_base + DIM_SELECT, cache, frame) > tex0.a) {
+			if (!back_face) {
+				translucent_depth += 1;
+			}
+			else if (translucent_depth > 0) {
+				translucent_depth -= 1;
+			}
 			tangent_basis sbasis = create_basis(rd);
 			float3        sdir   = cos_weighted_direction(sbasis.tangent, sbasis.binormal, rd, rnd(px, sample_index, dim_base + DIM_DIR, cache, frame),
 			                                              rnd(px, sample_index, dim_base + DIM_DIR + 1, cache, frame));
@@ -1798,11 +1871,9 @@ float3 trace_path(uint2 px, int sample_index, sampler_cache cache, int frame, fl
 #endif
 
 		if (normal_map && (size1.x > uint(1) || abs(tex1.r - 0.5) > 0.01 || abs(tex1.g - 0.5) > 0.01)) {
-			tangent_basis uv_basis = create_uv_basis_edges(e1, e2, uv0, uv1, uv2, n_object);
-			float3        uv_t     = obj_to_world * uv_basis.tangent;
-			float3        uv_b     = obj_to_world * uv_basis.binormal;
-			uv_t                   = normalize(uv_t - n * dot(n, uv_t));
-			uv_b                   = normalize(uv_b - n * dot(n, uv_b) - uv_t * dot(uv_t, uv_b));
+			tangent_basis uv_basis = create_uv_basis_edges(obj_to_world * e1, obj_to_world * e2, uv0, uv1, uv2, n);
+			float3        uv_t     = uv_basis.tangent;
+			float3        uv_b     = uv_basis.binormal;
 			if (back_face) {
 				uv_b = -uv_b;
 			}
@@ -1996,12 +2067,8 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 	float3 accum    = float3(0.0, 0.0, 0.0);
 	float3 p_origin = sf.hit + sf.ng * 0.0001;
 	float3 v_local  = float3(dot(sf.wo, sf.tangent), dot(sf.wo, sf.binormal), sf.ndotv);
-	float  inv_spec = 1.0 / sf.specular_chance;
-#ifdef _TRANSLUCENCY
-	float3 diff_thru = sf.weight * (sf.diffuse_weight / (1.0 - sf.specular_chance));
-#else
+	float  inv_spec  = 1.0 / sf.specular_chance;
 	float3 diff_thru = sf.diffuse_weight / (1.0 - sf.specular_chance);
-#endif
 
 	for (int sub = 0; sub < count; sub += 1) {
 		int sample_index = base_sub_index + sub;
@@ -2017,11 +2084,7 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 				if (max(max(f_cos.r, f_cos.g), f_cos.b) > 0.0) {
 					if (!occluded(p_origin, wl)) {
 						float3 env_col = env_radiance_uv(light.uv, env_str);
-#ifdef _TRANSLUCENCY
-						accum += clamp(sf.weight * f_cos * env_col * (mis_weight(pdf_light, eval.w) / pdf_light), 0.0, 8.0);
-#else
 						accum += clamp(f_cos * env_col * (mis_weight(pdf_light, eval.w) / pdf_light), 0.0, 8.0);
-#endif
 					}
 				}
 			}
@@ -2052,11 +2115,7 @@ float3 shade_primary_subpaths(surface_frame sf, uint2 px, int base_sub_index, in
 			next_ndotl       = l_local.z;
 			float lambda_l   = smith_lambda(l_local.z, sf.alpha2);
 			float g2_over_g1 = (1.0 + sf.lambda_v) / (1.0 + sf.lambda_v + lambda_l);
-#ifdef _TRANSLUCENCY
-			throughput       = sf.weight * f_schlick(sf.f0, max(dot(v_local, h_local), 0.0)) * (g2_over_g1 * inv_spec);
-#else
 			throughput       = f_schlick(sf.f0, max(dot(v_local, h_local), 0.0)) * (g2_over_g1 * inv_spec);
-#endif
 		}
 		else {
 			rd         = cos_weighted_direction(sf.tangent, sf.binormal, sf.n, u1, u2);
