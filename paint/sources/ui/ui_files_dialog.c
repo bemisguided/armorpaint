@@ -206,9 +206,9 @@ static void ui_files_dialog_draw() {
 	if (_ui_files_dialog_entries != NULL) {
 		i32 total_rows = math_floor(math_ceil(_ui_files_dialog_entries->length / (float)num));
 		for (i32 row = 0; row < total_rows; ++row) {
-			f32_array_t *ar = f32_array_create_from_raw((f32[]){}, 0);
+			f32_array_t *ar = f32_array_create_from_raw_tmp(NULL, num * 2);
 			for (i32 i = 0; i < num * 2; ++i) {
-				f32_array_push(ar, 1 / (float)num);
+				ar->buffer[i] = 1 / (float)num;
 			}
 			ui_row(ar);
 			if (row > 0) {
