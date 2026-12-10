@@ -669,6 +669,12 @@ i32 iron_sys_command(char *cmd) {
 	return result;
 }
 
+static bool iron_file_dialog_error = false;
+
+bool iron_file_dialog_failed(void) {
+	return iron_file_dialog_error;
+}
+
 #ifdef WITH_NFD
 
 #include <nfd.h>
@@ -676,7 +682,8 @@ i32 iron_sys_command(char *cmd) {
 string_array_t *iron_open_dialog(char *filter_list, char *default_path, bool open_multiple) {
 	nfdpathset_t out_paths;
 	nfdchar_t   *out_path;
-	nfdresult_t  result = open_multiple ? NFD_OpenDialogMultiple(filter_list, default_path, &out_paths) : NFD_OpenDialog(filter_list, default_path, &out_path);
+	nfdresult_t  result    = open_multiple ? NFD_OpenDialogMultiple(filter_list, default_path, &out_paths) : NFD_OpenDialog(filter_list, default_path, &out_path);
+	iron_file_dialog_error = (result == NFD_ERROR);
 
 	if (result == NFD_OKAY) {
 		int             path_count = open_multiple ? (int)NFD_PathSet_GetCount(&out_paths) : 1;
@@ -701,8 +708,9 @@ string_array_t *iron_open_dialog(char *filter_list, char *default_path, bool ope
 static char iron_save_dialog_path[512];
 
 char *iron_save_dialog(char *filter_list, char *default_path) {
-	nfdchar_t  *out_path = NULL;
-	nfdresult_t result   = NFD_SaveDialog(filter_list, default_path, &out_path);
+	nfdchar_t  *out_path   = NULL;
+	nfdresult_t result     = NFD_SaveDialog(filter_list, default_path, &out_path);
+	iron_file_dialog_error = (result == NFD_ERROR);
 	if (result == NFD_OKAY) {
 		strcpy(iron_save_dialog_path, out_path);
 		free(out_path);
