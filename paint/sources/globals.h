@@ -8,7 +8,7 @@
 char *manifest_title           = MANIFEST_TITLE;
 char *manifest_version         = "1.2alpha";
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
-char *manifest_version_config  = "5";
+char *manifest_version_config  = "6";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
 char *manifest_url_ios         = "https://apps.apple.com/app/armorpaint/id1533967534";
