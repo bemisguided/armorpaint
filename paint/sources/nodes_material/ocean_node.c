@@ -63,7 +63,7 @@ static char *ocean_node_write(ui_node_t *node) {
 		char *detail_str   = parser_material_parse_value_input(node->inputs->buffer[5], false);
 		char *detail_scale = parser_material_parse_value_input(node->inputs->buffer[6], false);
 
-		char *uv_src = parser_material_atlas_uv ? "tex_coord_atlas" : "tex_coord";
+		char *uv_src = "tex_coord";
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_uv = float2(frac(%s.x), 1.0 - frac(%s.y));", store, uv_src, uv_src));
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_half = float2(0.5, 0.5) / max(constants.texocean_shade_size, float2(1.0, 1.0));", store));
 		parser_material_write(parser_material_kong, string_tmp("float2 %s_suv = clamp(%s_uv, %s_half, float2(1.0, 1.0) - %s_half);", store, store, store, store));
