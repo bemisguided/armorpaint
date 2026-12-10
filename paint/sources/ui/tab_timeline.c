@@ -644,7 +644,7 @@ static void tab_timeline_mesh_moved() {
 }
 
 static void tab_timeline_save_mesh_to_keyframes(i32 frame) {
-	for (i32 mi = TAB_TIMELINE_CAMERA; mi < g_project->_->paint_objects->length; mi++) {
+	for (i32 mi = TAB_TIMELINE_CAMERA; mi < (i32)g_project->_->paint_objects->length; mi++) {
 		if (!tab_timeline_mesh_in_edit(mi) || (mi == TAB_TIMELINE_CAMERA && !tab_timeline_camera_enabled()) || tab_timeline_mesh_dynamic(mi))
 			continue;
 		i32 kfi = tab_timeline_find_mesh_keyframe(frame, mi);
@@ -672,7 +672,7 @@ static void tab_timeline_load_mesh_keyframes(float frame_f, bool camera_only, f6
 	if (!camera_only) {
 		last_frame = frame_f;
 	}
-	for (i32 mi = TAB_TIMELINE_CAMERA; mi < (camera_only ? 0 : g_project->_->paint_objects->length); mi++) {
+	for (i32 mi = TAB_TIMELINE_CAMERA; mi < (camera_only ? 0 : (i32)g_project->_->paint_objects->length); mi++) {
 		if (!tab_timeline_mesh_in_edit(mi) || tab_timeline_skip_mesh(mi)) {
 			continue;
 		}
@@ -901,7 +901,7 @@ static void tab_timeline_remove_keyframe_on_next_frame(void *_) {
 }
 
 static void tab_timeline_add_mesh_keyframe_at(i32 fr, i32 mi, mat4_t transform, bool scripted) {
-	if (fr < 0 || mi < TAB_TIMELINE_CAMERA || mi >= g_project->_->paint_objects->length || !tab_timeline_mesh_in_edit(mi)) {
+	if (fr < 0 || mi < TAB_TIMELINE_CAMERA || mi >= (i32)g_project->_->paint_objects->length || !tab_timeline_mesh_in_edit(mi)) {
 		return;
 	}
 	i32                           kfi = tab_timeline_find_mesh_keyframe(fr, mi);
@@ -1776,7 +1776,12 @@ void tab_timeline_update() {
 	if (tab_timeline_capturing && (!tab_timeline_playing || !viewport_recording)) {
 		tab_timeline_capture_end();
 	}
+	static bool was_playing = false;
 	if (!tab_timeline_playing) {
+		if (was_playing) {
+			was_playing = false;
+			ui_dock_redraw(TAB_AREA_SIDEBAR0);
+		}
 		project_reskin_pending();
 		if (tab_timeline_mesh_refresh_pending) {
 			tab_timeline_mesh_refresh_pending = false;
@@ -1787,6 +1792,7 @@ void tab_timeline_update() {
 		nodes_mesh_refresh(); // Meshes made from skinned meshes
 		return;
 	}
+	was_playing = true;
 	iron_delay_idle_sleep();
 
 	// Keep nested clips continuous when the main timeline wraps
