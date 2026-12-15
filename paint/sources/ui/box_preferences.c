@@ -18,11 +18,9 @@ char            *box_preferences_new_plugin     = "new_plugin";
 void box_preferences_set_scale() {
 	f32 scale = g_config->window_scale;
 	ui_set_scale(scale);
-	ui_header_h = math_floor(ui_header_default_h * scale);
-	ui_dock_set_size(DOCK_ROLE_STATUS, math_floor(ui_statusbar_default_h * scale));
+	ui_header_h  = math_floor(ui_header_default_h * scale);
 	ui_menubar_w = math_floor(ui_menubar_default_w * scale);
 	ui_base_set_icon_scale();
-	ui_dock_set_size(DOCK_ROLE_SIDEBAR, math_floor(ui_base_sidebar_default_w(g_config->large_asset_previews) * scale));
 	base_resize();
 }
 
@@ -49,6 +47,29 @@ static void box_preferences_section(char *title) {
 
 void box_preferences_interface_tab_reset_layout_menu() {
 	if (ui_menu_button(tr("Confirm"), "", ICON_CHECK)) {
+		if (config_on_create_default != NULL) {
+			config_t tmp    = *g_config;
+			tmp.window_w    = iron_window_width();
+			tmp.window_h    = iron_window_height();
+			tmp.layout_tabs = NULL;
+			config_on_create_default(&tmp);
+			if (tmp.layout_tabs != NULL && tmp.layout_tabs->length > 0) {
+				if (g_config->layout_tabs != NULL) {
+					g_config->layout_tabs->length = 0;
+					for (i32 i = 0; i < tmp.layout_tabs->length; ++i) {
+						i32_array_push(g_config->layout_tabs, tmp.layout_tabs->buffer[i]);
+					}
+					array_delete(tmp.layout_tabs);
+				}
+				else {
+					g_config->layout_tabs = tmp.layout_tabs;
+				}
+				g_config->header_pinned = tmp.header_pinned;
+				base_set_workspace(WORKSPACE_PRESET_NONE);
+				config_save();
+				return;
+			}
+		}
 		base_set_workspace(WORKSPACE_PRESET_VIEW_3D);
 	}
 }
@@ -128,7 +149,12 @@ void box_preferences_interface_tab() {
 		if (box_preferences_scale > 4.0) {
 			box_preferences_scale = 4.0;
 		}
+		f32 old_scale          = g_config->window_scale;
 		g_config->window_scale = box_preferences_scale;
+		f32 scale              = g_config->window_scale;
+		f32 status_h           = ui_dock_get_size(DOCK_ROLE_STATUS);
+		ui_dock_set_size(DOCK_ROLE_STATUS, status_h <= ui_statusbar_default_h * old_scale ? math_floor(ui_statusbar_default_h * scale) : ui_dock_status_expanded_h(g_config->large_asset_previews));
+		ui_dock_set_size(DOCK_ROLE_SIDEBAR, math_floor(ui_base_sidebar_default_w(g_config->large_asset_previews) * scale));
 		box_preferences_set_scale();
 	}
 	if (scale_changed) {
@@ -175,6 +201,7 @@ void box_preferences_interface_tab() {
 	if (ui_item_changed()) {
 		ui_touch_control = g_config->touch_ui;
 		config_load_theme(g_config->theme, true);
+		ui_dock_set_size(DOCK_ROLE_SIDEBAR, math_floor(ui_base_sidebar_default_w(g_config->large_asset_previews) * g_config->window_scale));
 		box_preferences_set_scale();
 		base_redraw_ui();
 		g_context->hscale_was_changed = true;
