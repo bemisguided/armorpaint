@@ -99,6 +99,9 @@ void project_cleanup() {
 	}
 
 	if (g_project->_->paint_objects != NULL) {
+		if (g_project->_->materials != NULL && g_project->_->materials->length > 0) {
+			tab_meshes_reset_overrides();
+		}
 		for (i32 i = 0; i < g_project->_->paint_objects->length; ++i) {
 			mesh_object_t *p = g_project->_->paint_objects->buffer[i];
 			object_set_parent(p->base, NULL);
@@ -155,10 +158,11 @@ void project_new(bool reset_layers) {
 		project_cleanup();
 		g_project->_->filepath = "";
 	}
-	g_project->stages          = NULL;
-	g_project->_->translucency = false;
+	g_project->stages                 = NULL;
+	g_project->_->translucency        = false;
 	ops_udim_set_tiles(NULL); // {1001}
-	project_scripts_trusted    = true;
+	project_scripts_trusted           = true;
+	render_path_raytrace_focus_object = NULL;
 
 	if (g_project->_->layers->length == 0) {
 		any_array_push(g_project->_->layers, slot_layer_create("", LAYER_SLOT_TYPE_LAYER, NULL));
@@ -261,6 +265,15 @@ void project_new(bool reset_layers) {
 		while (g_project->_->layers->length > 0) {
 			slot_layer_unload(array_pop(g_project->_->layers));
 		}
+		if (import_arm_has_project_blob()) {
+			project_t *fresh     = calloc(1, sizeof(project_t));
+			fresh->_             = g_project->_;
+			fresh->mesh_assets   = g_project->mesh_assets;
+			fresh->packed_assets = g_project->packed_assets;
+			fresh->swatches      = g_project->swatches;
+			g_project            = fresh;
+		}
+		import_arm_free_blobs();
 		slot_layer_t *layer = slot_layer_create("", LAYER_SLOT_TYPE_LAYER, NULL);
 		any_array_push(g_project->_->layers, layer);
 		context_set_layer(layer);
@@ -284,6 +297,7 @@ void project_new(bool reset_layers) {
 	viewport_reset();
 	viewport_scale_to_bounds(1.8);
 	render_path_raytrace_ready = false;
+	tab_scripts_text           = "";
 	tab_scripts_minimap_dirty  = true;
 
 	sys_notify_on_next_frame(&project_new_on_next_frame, NULL);
@@ -572,6 +586,7 @@ void project_reimport_textures() {
 
 void project_reimport_texture_load_on_next_frame(void *_) {
 	make_material_parse_paint_material(true);
+	tab_meshes_refresh_all_overrides();
 	ops_render_make_material_preview();
 	ui_dock_redraw(TAB_AREA_SIDEBAR1);
 }
