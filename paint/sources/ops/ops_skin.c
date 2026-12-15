@@ -14,6 +14,8 @@
 #define OPS_SKIN_VERSION 1
 #define OPS_SKIN_BONES   0x454e4f42 // "BONE"
 #define OPS_SKIN_NAMES   0x454d414e // "NAME"
+#define OPS_SKIN_LINK    0x4b4e494c // "LINK"
+#define OPS_SKIN_RIG     0x32474952 // "RIG2"
 
 static u32 ops_skin_pad4(u32 n) {
 	return (n + 3) & ~3u;
@@ -71,6 +73,47 @@ bool ops_skin_view(buffer_t *blob, ops_skin_view_t *v) {
 		}
 	}
 	return true;
+}
+
+bool ops_skin_blob_is_link(buffer_t *blob, u32 *out_source) {
+	if (blob == NULL || blob->length != 8 || *(u32 *)blob->buffer != OPS_SKIN_LINK) {
+		return false;
+	}
+	if (out_source != NULL) {
+		*out_source = ((u32 *)blob->buffer)[1];
+	}
+	return true;
+}
+
+buffer_t *ops_skin_blob_make_link(u32 source) {
+	buffer_t *b           = buffer_create(8);
+	((u32 *)b->buffer)[0] = OPS_SKIN_LINK;
+	((u32 *)b->buffer)[1] = source;
+	return b;
+}
+
+bool ops_skin_blob_same(buffer_t *a, buffer_t *b) {
+	if (a == b) {
+		return true;
+	}
+	if (a == NULL || b == NULL || a->length != b->length) {
+		return false;
+	}
+	if (a->length == 0) {
+		return true;
+	}
+	// Rig-bound blobs overwrite their single pose frame on evaluation; compare everything outside mats
+	ops_skin_view_t va, vb;
+	if (ops_skin_view(a, &va) && ops_skin_view(b, &vb) && va.h->frame_count == 1 && vb.h->frame_count == 1 && va.h->joint_count == vb.h->joint_count &&
+	    a->length >= 8 && *(u32 *)(a->buffer + a->length - 8) == OPS_SKIN_RIG && *(u32 *)(b->buffer + b->length - 8) == OPS_SKIN_RIG) {
+		size_t mats_off = (size_t)((u8 *)va.mats - a->buffer);
+		size_t mats_len = (size_t)va.h->joint_count * 12 * sizeof(f32);
+		if (mats_off == (size_t)((u8 *)vb.mats - b->buffer) && mats_off + mats_len <= a->length) {
+			return memcmp(a->buffer, b->buffer, mats_off) == 0 &&
+			       memcmp(a->buffer + mats_off + mats_len, b->buffer + mats_off + mats_len, a->length - mats_off - mats_len) == 0;
+		}
+	}
+	return memcmp(a->buffer, b->buffer, a->length) == 0;
 }
 
 i32 ops_skin_frame_count(buffer_t *blob) {
@@ -201,36 +244,139 @@ static void ops_skin_vertex(ops_skin_view_t *v, f32 *fm, i32 i, f32 *op, f32 *on
 	}
 }
 
-static f32 *ops_skin_tmp     = NULL;
-static u32  ops_skin_tmp_cap = 0;
+#define OPS_SKIN_MAX_THREADS 16
+
+typedef struct {
+	const ops_skin_view_t *v;
+	const f32             *fm;
+	i16                   *posa;
+	i16                   *nora;
+	f32                    inv;
+	u32                    start;
+	u32                    end;
+	f32                    mx;
+} ops_skin_job_t;
+
+static void ops_skin_pack_worker(void *param) {
+	ops_skin_job_t *job    = (ops_skin_job_t *)param;
+	const f32      *pos    = job->v->pos;
+	const f32      *nor    = job->v->nor;
+	const f32      *weights = job->v->weights;
+	const u16      *joints = job->v->joints;
+	const f32      *fm     = job->fm;
+	u32             jc     = job->v->h->joint_count;
+	i16            *posa   = job->posa;
+	i16            *nora   = job->nora;
+	f32             inv    = job->inv;
+	f32             mx     = 0.0f;
+
+	for (u32 i = job->start; i < job->end; ++i) {
+		const f32 *p  = pos + i * 3;
+		const f32 *n  = nor + i * 3;
+		const f32 *ws = weights + i * 4;
+		const u16 *js = joints + i * 4;
+		f32        px = p[0], py = p[1], pz = p[2];
+		f32        nx = n[0], ny = n[1], nz = n[2];
+		f32        op0, op1, op2, on0, on1, on2;
+
+		f32 w0 = ws[0], w1 = ws[1], w2 = ws[2], w3 = ws[3];
+		u32 j0 = js[0];
+		if (w1 == 0.0f && w2 == 0.0f && w3 == 0.0f && w0 != 0.0f && j0 < jc) {
+			const f32 *m = fm + j0 * 12;
+			op0          = w0 * (m[0] * px + m[1] * py + m[2] * pz + m[3]);
+			op1          = w0 * (m[4] * px + m[5] * py + m[6] * pz + m[7]);
+			op2          = w0 * (m[8] * px + m[9] * py + m[10] * pz + m[11]);
+			on0          = w0 * (m[0] * nx + m[1] * ny + m[2] * nz);
+			on1          = w0 * (m[4] * nx + m[5] * ny + m[6] * nz);
+			on2          = w0 * (m[8] * nx + m[9] * ny + m[10] * nz);
+		}
+		else {
+			f32 sum = 0.0f;
+			op0 = op1 = op2 = 0.0f;
+			on0 = on1 = on2 = 0.0f;
+			for (i32 k = 0; k < 4; ++k) {
+				f32 w = ws[k];
+				u32 j = js[k];
+				if (w == 0.0f || j >= jc) {
+					continue;
+				}
+				const f32 *m = fm + j * 12;
+				op0 += w * (m[0] * px + m[1] * py + m[2] * pz + m[3]);
+				op1 += w * (m[4] * px + m[5] * py + m[6] * pz + m[7]);
+				op2 += w * (m[8] * px + m[9] * py + m[10] * pz + m[11]);
+				on0 += w * (m[0] * nx + m[1] * ny + m[2] * nz);
+				on1 += w * (m[4] * nx + m[5] * ny + m[6] * nz);
+				on2 += w * (m[8] * nx + m[9] * ny + m[10] * nz);
+				sum += w;
+			}
+			if (sum == 0.0f) {
+				op0 = px;
+				op1 = py;
+				op2 = pz;
+				on0 = nx;
+				on1 = ny;
+				on2 = nz;
+			}
+		}
+
+		f32 l2 = on0 * on0 + on1 * on1 + on2 * on2;
+		f32 ns = l2 > 1e-12f ? (32767.0f / sqrtf(l2)) : 32767.0f;
+		f32 ax = fabsf(op0), ay = fabsf(op1), az = fabsf(op2);
+		f32 vm = ax > ay ? ax : ay;
+		if (az > vm) {
+			vm = az;
+		}
+		if (vm > mx) {
+			mx = vm;
+		}
+		posa[i * 4]     = (i16)(op0 * inv);
+		posa[i * 4 + 1] = (i16)(op1 * inv);
+		posa[i * 4 + 2] = (i16)(op2 * inv);
+		posa[i * 4 + 3] = (i16)(on2 * ns);
+		nora[i * 2]     = (i16)(on0 * ns);
+		nora[i * 2 + 1] = (i16)(on1 * ns);
+	}
+	job->mx = mx;
+}
+
+static f32 ops_skin_pack_pass(ops_skin_view_t *v, f32 *fm, i16 *posa, i16 *nora, f32 inv) {
+	u32 vc      = v->h->vertex_count;
+	i32 threads = vc >= 32768 ? iron_hardware_threads() : 1;
+	if (threads > OPS_SKIN_MAX_THREADS) {
+		threads = OPS_SKIN_MAX_THREADS;
+	}
+	if (threads <= 1) {
+		ops_skin_job_t job = {v, fm, posa, nora, inv, 0, vc, 0.0f};
+		ops_skin_pack_worker(&job);
+		return job.mx;
+	}
+	ops_skin_job_t jobs[OPS_SKIN_MAX_THREADS];
+	iron_thread_t  workers[OPS_SKIN_MAX_THREADS];
+	for (i32 ti = 0; ti < threads; ++ti) {
+		u32 s    = (u32)((u64)vc * (u64)ti / (u64)threads);
+		u32 e    = (u32)((u64)vc * (u64)(ti + 1) / (u64)threads);
+		jobs[ti] = (ops_skin_job_t){v, fm, posa, nora, inv, s, e, 0.0f};
+		if (ti > 0) {
+			iron_thread_init(&workers[ti], ops_skin_pack_worker, &jobs[ti]);
+		}
+	}
+	ops_skin_pack_worker(&jobs[0]);
+	f32 mx = jobs[0].mx;
+	for (i32 ti = 1; ti < threads; ++ti) {
+		iron_thread_wait_and_destroy(&workers[ti]);
+		if (jobs[ti].mx > mx) {
+			mx = jobs[ti].mx;
+		}
+	}
+	return mx;
+}
 
 static void ops_skin_pack(ops_skin_view_t *v, f32 *fm, i16 *posa, i16 *nora) {
-	u32 vc = v->h->vertex_count;
-	if (ops_skin_tmp_cap < vc) {
-		free(ops_skin_tmp);
-		ops_skin_tmp     = malloc(sizeof(f32) * 6 * vc);
-		ops_skin_tmp_cap = vc;
-	}
-	f32 mx = 0.0f;
-	for (u32 i = 0; i < vc; ++i) {
-		f32 *p = &ops_skin_tmp[i * 6];
-		ops_skin_vertex(v, fm, i, p, p + 3);
-		mx = fmaxf(mx, fmaxf(fabsf(p[0]), fmaxf(fabsf(p[1]), fabsf(p[2]))));
-	}
-	// Posed out of the packed range (rig poses are not known ahead), grow it
+	f32 mx = ops_skin_pack_pass(v, fm, posa, nora, 32767.0f / v->h->scale_pos);
+	// Posed out of the packed range (rig poses are not known ahead), grow and repack
 	if (mx > v->h->scale_pos) {
 		v->h->scale_pos = mx * 1.25f;
-	}
-	f32 inv = 32767.0f / v->h->scale_pos;
-	for (u32 i = 0; i < vc; ++i) {
-		f32 *p          = &ops_skin_tmp[i * 6];
-		f32 *n          = p + 3;
-		posa[i * 4]     = (i16)(p[0] * inv);
-		posa[i * 4 + 1] = (i16)(p[1] * inv);
-		posa[i * 4 + 2] = (i16)(p[2] * inv);
-		posa[i * 4 + 3] = (i16)(n[2] * 32767.0f);
-		nora[i * 2]     = (i16)(n[0] * 32767.0f);
-		nora[i * 2 + 1] = (i16)(n[1] * 32767.0f);
+		ops_skin_pack_pass(v, fm, posa, nora, 32767.0f / v->h->scale_pos);
 	}
 }
 
