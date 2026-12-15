@@ -5,7 +5,11 @@
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
 
+#ifdef IS_EDITOR
+#define GPU_RAYTRACE_MAX_OBJECTS 256
+#else
 #define GPU_RAYTRACE_MAX_OBJECTS 64
+#endif
 
 typedef struct gpu_pipeline_impl {
 	VkPipeline       pipeline;
@@ -31,6 +35,8 @@ typedef struct {
 	VkDeviceMemory mem;
 	VkBuffer       cpu_buf;
 	VkDeviceMemory cpu_mem;
+	VkDeviceSize   staging_off;
+	VkDeviceSize   alloc_size;
 } gpu_buffer_impl_t;
 
 typedef struct {
