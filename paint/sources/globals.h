@@ -5,17 +5,21 @@
 #include "types.h"
 #include <iron.h>
 
-char *manifest_title           = MANIFEST_TITLE;
-char *manifest_version         = "1.2alpha";
+char *manifest_title = MANIFEST_TITLE;
+#ifdef IS_EDITOR
+char *manifest_version = "0.2alpha";
+#else
+char *manifest_version = "1.2alpha";
+#endif
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
 char *manifest_version_config  = "6";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
 char *manifest_url_ios         = "https://apps.apple.com/app/armorpaint/id1533967534";
 
-context_t   *g_context;
-project_t   *g_project;
-config_t    *g_config;
+context_t *g_context;
+project_t *g_project;
+config_t  *g_config;
 void (*config_on_create_default)(config_t *) = NULL;
 any_map_t   *g_keymap;
 ui_t        *g_ui;
