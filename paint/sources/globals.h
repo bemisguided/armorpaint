@@ -5,17 +5,21 @@
 #include "types.h"
 #include <iron.h>
 
-char *manifest_title           = MANIFEST_TITLE;
-char *manifest_version         = "1.2alpha";
+char *manifest_title = MANIFEST_TITLE;
+#ifdef IS_EDITOR
+char *manifest_version = "0.2alpha";
+#else
+char *manifest_version = "1.2alpha";
+#endif
 char *manifest_version_project = "24";
 char *manifest_version_config  = "6";
 char *manifest_url             = "https://armorpaint.org";
 char *manifest_url_android     = "https://play.google.com/store/apps/details?id=org.armorpaint";
 char *manifest_url_ios         = "https://apps.apple.com/app/armorpaint/id1533967534";
 
-context_t   *g_context;
-project_t   *g_project;
-config_t    *g_config;
+context_t *g_context;
+project_t *g_project;
+config_t  *g_config;
 void (*config_on_create_default)(config_t *) = NULL;
 any_map_t   *g_keymap;
 ui_t        *g_ui;
@@ -382,10 +386,10 @@ slot_layer_t   *render_path_paint_live_layer        = NULL;
 i32             render_path_paint_live_layer_drawn  = 0;
 bool            render_path_paint_live_layer_locked = false;
 bool            render_path_paint_push_undo_last;
-bool            render_path_paint_baking       = false;
-bool            render_path_paint_fill_pick    = false;
-bool            render_gizmo_rect_undo_pushed  = false;
-bool            ui_box_show                 = false;
+bool            render_path_paint_baking      = false;
+bool            render_path_paint_fill_pick   = false;
+bool            render_gizmo_rect_undo_pushed = false;
+bool            ui_box_show                   = false;
 ui_window_t    *ui_box_hwnd;
 bool            ui_box_click_to_hide  = true;
 i32             ui_box_modalw         = 400;
