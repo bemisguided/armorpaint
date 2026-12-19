@@ -547,7 +547,7 @@ static u32 import_arm_layer_bytes(i32 res, u32 bytes_per_channel) {
 
 // A missing blob or an invalid size leaves the texture empty
 static void import_arm_add_layer_job(import_arm_layer_job_t *jobs, i32 *count, u32 *max_size, buffer_t *compressed, gpu_texture_t *target, i32 res, u32 size,
-                                     gpu_texture_format_t format, bool check_alpha, bool is_sculpt, char *layer_name, char *what) {
+                                     gpu_texture_format_t format, bool check_alpha, char *layer_name, char *what) {
 	if (compressed == NULL || size == 0) {
 		console_error(string("Could not read the %s texture of layer %s.", what, layer_name));
 		return;
@@ -558,7 +558,6 @@ static void import_arm_add_layer_job(import_arm_layer_job_t *jobs, i32 *count, u
 	                                            .size        = size,
 	                                            .format      = format,
 	                                            .check_alpha = check_alpha,
-	                                            .is_sculpt   = is_sculpt,
 	                                            .layer_name  = layer_name,
 	                                            .what        = what};
 	if (size > *max_size) {
@@ -1682,16 +1681,16 @@ void import_arm_run_project(char *path) {
 		if (!is_group) {
 			if (is_mask) {
 				u32 sz = import_arm_layer_bytes(ld->res, 1);
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, GPU_TEXTURE_FORMAT_RGBA32, false, false,
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, GPU_TEXTURE_FORMAT_RGBA32, false,
 				                         l->name, "mask");
 			}
 			else { // Layer
 				u32 sz = import_arm_layer_bytes(ld->res, bytes_per_pixel);
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, false, l->name,
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint, l->texpaint, ld->res, sz, format, i == 0, l->name,
 				                         "base color");
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, sz, format, false, false, l->name,
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_nor, l->texpaint_nor, ld->res, sz, format, false, l->name,
 				                         "normal");
-				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, sz, format, false, false, l->name,
+				import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_pack, l->texpaint_pack, ld->res, sz, format, false, l->name,
 				                         "packed");
 
 				if (ld->texpaint_sculpt != NULL) {
@@ -1706,7 +1705,7 @@ void import_arm_run_project(char *path) {
 
 					u32 ssz            = import_arm_layer_bytes(sculpt_res, 4);
 					import_arm_add_layer_job(layer_jobs, &job_count, &max_size, ld->texpaint_sculpt, l->texpaint_sculpt, sculpt_res, ssz,
-					                         GPU_TEXTURE_FORMAT_RGBA128, false, true, l->name, "sculpt");
+					                         GPU_TEXTURE_FORMAT_RGBA128, false, l->name, "sculpt");
 				}
 			}
 
