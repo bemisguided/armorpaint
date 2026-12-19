@@ -621,7 +621,7 @@ static void import_arm_upload_layer_job(import_arm_layer_job_t *job, uint8_t *pi
 	                     : g_project->is_bgra                                ? pipes_copy_bgra
 	                                                                         : pipes_copy;
 	draw_set_pipeline(pipe);
-	if (job->is_sculpt) {
+	if (job->target->format == GPU_TEXTURE_FORMAT_RGBA128) { // Sculpt layer, full resolution
 		draw_image(temp, 0, 0);
 	}
 	else {
