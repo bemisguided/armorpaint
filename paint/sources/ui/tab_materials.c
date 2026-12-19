@@ -476,7 +476,7 @@ void tab_materials_draw_edit() {
 }
 
 void tab_materials_draw_full(i32 *htab) {
-	if (ui_tab(htab, tr("Materials"), false, -1, false)) {
+	if (ui_tab(htab, tr("Materials"), false, -1, false) && g_ui->_window_h > ui_statusbar_default_h * UI_SCALE()) {
 		ui_begin_sticky();
 		ui_row(ui_asset_tags_tray_row(META_CATEGORY_MATERIAL, 3, -64, 0, false));
 
