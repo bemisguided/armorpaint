@@ -67,7 +67,7 @@ void import_arm_run_project_on_next_frame(void *_) {
 	scene_world->strength       = g_project->envmap_strength;
 	g_context->envmap_angle     = g_project->envmap_angle;
 	g_context->show_envmap_blur = g_project->envmap_blur;
-	if (g_context->show_envmap_blur) {
+	if (g_context->show_envmap && g_context->show_envmap_blur) {
 		scene_world->_->envmap = scene_world->_->radiance_mipmaps->buffer[0];
 	}
 }
@@ -1086,7 +1086,8 @@ static bool import_arm_run_mesh_append_from_project(project_t *project, char *pa
 			continue;
 		}
 		mesh_data_t   *md     = mesh_datas->buffer[i];
-		mesh_object_t *object = scene_add_mesh_object(md, g_context->paint_object->material, NULL);
+		shader_data_t *mat    = g_project->_->materials->length > 0 ? g_project->_->materials->buffer[0]->data : g_context->paint_object->material;
+		mesh_object_t *object = scene_add_mesh_object(md, mat, NULL);
 		object->base->name    = mesh_names->buffer[i];
 		if (array_index_of(imported, md) < 0) {
 			any_array_push(imported, md);
@@ -1110,15 +1111,21 @@ static bool import_arm_run_mesh_append_from_project(project_t *project, char *pa
 			first = object;
 		}
 
+		bool has_override = false;
 		if (src_to_dest_mat != NULL) {
 			i32 src_mat = import_arm_mesh_material_index(project, i);
 			if (src_mat >= 0 && src_mat < src_to_dest_mat->length) {
 				i32 dest_mat = src_to_dest_mat->buffer[src_mat];
 				if (dest_mat >= 0) {
 					tab_meshes_set_override(object, dest_mat);
-					assigned = true;
+					has_override = true;
+					assigned     = true;
 				}
 			}
+		}
+		if (!has_override && g_config->tools == TOOLS_OBJECT && g_project->_->materials->length > 0 && md->index_array->length > 0) {
+			tab_meshes_set_override_data(object, 0, tab_meshes_find_override_data(0));
+			assigned = true;
 		}
 	}
 
@@ -1528,7 +1535,8 @@ void import_arm_run_project(char *path) {
 		images[i].abs = abs;
 	}
 
-	i32 decoded_end = 0;
+	bool envmap_found = false;
+	i32  decoded_end  = 0;
 	for (i32 i = 0; i < image_count; ++i) {
 		if (i == decoded_end) {
 			decoded_end = import_arm_decode_images(images, i, image_count);
@@ -1552,8 +1560,12 @@ void import_arm_run_project(char *path) {
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
 		}
-		bool hdr_as_envmap = path_has_ext(abs, "hdr") && g_project->envmap != NULL && string_equals(g_project->envmap, path_normalize(abs));
-		i32  assets_before = g_project->_->assets->length;
+		bool missing       = !im->decoded && !iron_file_exists(abs);
+		bool hdr_as_envmap = !missing && path_has_ext(abs, "hdr") && g_project->envmap != NULL && string_equals(g_project->envmap, path_normalize(abs));
+		if (hdr_as_envmap) {
+			envmap_found = true;
+		}
+		i32 assets_before = g_project->_->assets->length;
 		import_texture_run(abs, hdr_as_envmap);
 		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(g_project, META_CATEGORY_TEXTURE, i);
@@ -1562,6 +1574,10 @@ void import_arm_run_project(char *path) {
 		ui_header_draw_progress(0.1 + 0.7 * (0.8 * import_arm_progress_unpacked / (f32)progress_bytes + 0.2 * progress_loaded / (f32)progress_assets));
 	}
 	free(images);
+	bool envmap_missing = g_project->envmap != NULL && !envmap_found;
+	if (envmap_missing) {
+		g_project->envmap = NULL;
+	}
 
 	if (g_project->font_assets != NULL) {
 		for (i32 i = 0; i < g_project->font_assets->length; ++i) {
@@ -1930,7 +1946,9 @@ void import_arm_run_project(char *path) {
 	}
 
 	ui_header_draw_progress(1.0);
-	sys_notify_on_next_frame(&import_arm_run_project_on_next_frame, NULL);
+	if (!envmap_missing) {
+		sys_notify_on_next_frame(&import_arm_run_project_on_next_frame, NULL);
+	}
 
 	base_update_tools();
 	ui_dock_redraw(TAB_AREA_SIDEBAR0);
@@ -2005,11 +2023,13 @@ void import_arm_run_brush_from_project(project_t *project, char *path) {
 			abs = string_copy(path_normalize(abs));
 			import_arm_unpack_asset(project, abs, file, true);
 		}
+		bool missing = false;
 		if (any_map_get(data_cached_textures, abs) == NULL && !iron_file_exists(abs)) {
 			import_arm_make_pink(abs);
+			missing = true;
 		}
 		i32 assets_before = g_project->_->assets->length;
-		import_texture_run(abs, true);
+		import_texture_run(abs, !missing);
 		if (g_project->_->assets->length > assets_before) { // Skipped when already imported
 			g_project->_->assets->buffer[assets_before]->meta = project_format_load_meta(project, META_CATEGORY_TEXTURE, i);
 		}
