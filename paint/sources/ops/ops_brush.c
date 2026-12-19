@@ -57,7 +57,7 @@ void ops_brush_update() {
 						g_context->last_paint_vec_y = g_context->last_paint_y;
 					}
 
-					history_push_undo = g_context->tool < TOOL_TYPE_PLUGIN; // Plugin tools do not paint layers
+					history_push_undo = g_context->tool < TOOL_TYPE_PLUGIN && g_context->tool != TOOL_TYPE_CURSOR; // Plugin and cursor tools do not paint layers
 					if (history_push_undo && layers_paint_blocked()) {
 						layer_coverage_empty_t empty = layer_coverage_empty_reason(g_context->layer);
 						console_info(empty == LAYER_COVERAGE_NO_OBJECT_TILE ? tr("Layer's objects are not on its tiles")

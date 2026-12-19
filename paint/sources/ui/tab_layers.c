@@ -1467,7 +1467,7 @@ static void tab_layers_scroll_to_layer(slot_layer_t *l, bool compact) {
 	}
 }
 
-void tab_layers_draw_edit() {
+void tab_layers_draw_resolution() {
 	ui_menu_align();
 	string_array_t *ar = any_array_create_from_raw_tmp(
 	    (void *[]){
@@ -1507,6 +1507,16 @@ void tab_layers_draw_edit() {
 			res_was_changed = true;
 		}
 	}
+}
+
+void tab_layers_draw_edit() {
+	if (ui_menu_button(tr("Atlases"), "", ICON_LAYERS)) {
+		box_export_tab = 2;
+		box_export_show_textures();
+	}
+	ui_menu_separator();
+
+	tab_layers_draw_resolution();
 
 	if (ops_udim_count() > 1) {
 		any_map_t *vars;
@@ -1568,7 +1578,7 @@ void tab_layers_draw_edit() {
 }
 
 void tab_layers_draw_full(i32 *htab) {
-	if (ui_tab(htab, tr("Layers"), false, -1, false)) {
+	if (ui_tab(htab, tr("Layers"), false, -1, false) && g_ui->_window_h > ui_statusbar_default_h * UI_SCALE()) {
 		bool in_window = ui_input_in_rect(g_ui->_window_x, g_ui->_window_y, g_ui->_window_w, g_ui->_window_h);
 
 		if (in_window && g_ui->is_ctrl_down && g_ui->is_key_pressed && g_ui->key_code == KEY_CODE_F) {
