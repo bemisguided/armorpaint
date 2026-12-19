@@ -180,6 +180,7 @@ project_t *main() {
 		add_define(project, "WITH_PHYSICS");
 		add_shader(project, "shaders/compute/gpu_sim.shader", "gpu_sim", graphics == GRAPHICS_WEBGPU ? "_QUEUE_AHEAD" : "");
 		add_shader(project, "shaders/compute/gpu_fracture.shader", "gpu_fracture", "");
+		add_shader(project, "shaders/compute/gpu_hair.shader", "gpu_hair", "");
 		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_h0", "_H0");
 		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_spectrum", "_SPECTRUM");
 		add_shader(project, "shaders/compute/gpu_ocean.shader", "ocean_fft", "_FFT");
@@ -193,7 +194,13 @@ project_t *main() {
 		add_assets(project, "assets/raytrace/*", "data/{name}", 0);
 		char *low = graphics == GRAPHICS_VULKAN ? "" : "_LOW_SAMPLES";
 		add_shader(project, "shaders/raytrace/raytrace_brute.shader", "raytrace_brute_core", low);
-		add_shader(project, "shaders/raytrace/raytrace_brute.shader", "raytrace_brute_full", string("%s _FULL", low));
+		if (flags->with_kong) {
+			add_assets(project, "shaders/raytrace/raytrace_brute.shader", "data/{name}", ASSET_NOPROCESSING);
+		}
+		else {
+			add_shader(project, "shaders/raytrace/raytrace_brute.shader", "raytrace_brute_full",
+			           string("%s _FULL _EMISSION _SUBSURFACE _TRANSLUCENCY _HAIR _GRAINS _VOLUMES _FOG _DOF", low));
+		}
 		add_shader(project, "shaders/raytrace/raytrace_bake_ao.shader", "raytrace_bake_ao", low);
 		add_shader(project, "shaders/raytrace/raytrace_bake_light.shader", "raytrace_bake_light", low);
 		add_shader(project, "shaders/raytrace/raytrace_bake_bent.shader", "raytrace_bake_bent", low);
