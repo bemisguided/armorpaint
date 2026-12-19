@@ -71,37 +71,37 @@ void nodes_mesh_init() {
 	nodes_mesh_node_vectors = any_map_create();
 
 	nodes_mesh_input = any_array_create(0);
-	mesh_input_node_init();
-	mesh_shape_node_init();
-	mesh_object_node_init();
 	mesh_image_node_init();
 	mesh_layer_mask_node_init();
+	mesh_object_node_init();
+	mesh_input_node_init();
+	mesh_shape_node_init();
 
 	nodes_mesh_modifier = any_array_create(0);
-	mesh_transform_node_init();
 	mesh_array_node_init();
-	mesh_scatter_node_init();
-	mesh_mirror_node_init();
-	mesh_subdivide_node_init();
-	mesh_smooth_node_init();
-	mesh_decimate_node_init();
 	mesh_bevel_node_init();
-	mesh_displace_node_init();
-	mesh_fluid_node_init();
 	mesh_cloth_node_init();
-	mesh_fracture_node_init();
-	mesh_smoke_node_init();
+	mesh_decimate_node_init();
+	mesh_displace_node_init();
 	mesh_fire_node_init();
+	mesh_fluid_node_init();
+	mesh_fracture_node_init();
+	mesh_mirror_node_init();
 	mesh_ocean_node_init();
+	mesh_scatter_node_init();
 	mesh_script_node_init();
+	mesh_smoke_node_init();
+	mesh_smooth_node_init();
+	mesh_subdivide_node_init();
+	mesh_transform_node_init();
 
 	nodes_mesh_combine = any_array_create(0);
-	mesh_join_node_init();
 	mesh_boolean_node_init();
+	mesh_join_node_init();
 
 	nodes_mesh_utilities = any_array_create(0);
-	mesh_value_node_init();
 	mesh_math_node_init();
+	mesh_value_node_init();
 	mesh_vector_node_init();
 
 	nodes_mesh_group = any_array_create(0);
@@ -1373,7 +1373,7 @@ static bool nodes_mesh_canvas_has_side_effects(ui_node_canvas_t *c, i32 depth) {
 	return false;
 }
 
-static bool nodes_mesh_is_referenced_visible(mesh_object_t *target) {
+bool nodes_mesh_is_referenced_visible(mesh_object_t *target) {
 	for (i32 i = 0; nodes_mesh_slots != NULL && i < nodes_mesh_slots->length; ++i) {
 		mesh_nodes_t  *slot = nodes_mesh_slots->buffer[i];
 		mesh_object_t *o    = nodes_mesh_object(slot->uid);
@@ -1382,6 +1382,25 @@ static bool nodes_mesh_is_referenced_visible(mesh_object_t *target) {
 		}
 	}
 	return false;
+}
+
+void nodes_mesh_dirty_volumes() {
+	if (nodes_mesh_slots == NULL) {
+		return;
+	}
+	bool any = false;
+	for (i32 i = 0; i < nodes_mesh_slots->length; ++i) {
+		mesh_nodes_t  *slot = nodes_mesh_slots->buffer[i];
+		mesh_object_t *o    = nodes_mesh_object(slot->uid);
+		if (o != NULL && nodes_mesh_is_volume(o)) {
+			slot->dirty = true;
+			any         = true;
+		}
+	}
+	if (any) {
+		nodes_mesh_request_refresh();
+		nodes_mesh_refresh();
+	}
 }
 
 void nodes_mesh_refresh() {
@@ -1439,6 +1458,26 @@ static void nodes_mesh_frame_update_slot(mesh_nodes_t *slot, i32 depth) {
 	}
 	nodes_mesh_frame_update_deps(slot->canvas, slot, depth);
 	nodes_mesh_update(o, false);
+}
+
+ui_node_t *nodes_mesh_output_fracture_node(mesh_object_t *o) {
+	mesh_nodes_t *slot = nodes_mesh_get(o, false);
+	if (slot == NULL || slot->canvas == NULL) {
+		return NULL;
+	}
+	ui_node_t *output = NULL;
+	for (i32 i = 0; i < slot->canvas->nodes->length; ++i) {
+		ui_node_t *n = slot->canvas->nodes->buffer[i];
+		if (string_equals(n->type, "MESH_OUTPUT")) {
+			output = n;
+			break;
+		}
+	}
+	if (output == NULL) {
+		return NULL;
+	}
+	ui_node_t *from = nodes_mesh_linked_node(slot->canvas, output, 0);
+	return (from != NULL && string_equals(from->type, "MESH_FRACTURE")) ? from : NULL;
 }
 
 // Rebuilds meshes whose scripts read the timeline frame
