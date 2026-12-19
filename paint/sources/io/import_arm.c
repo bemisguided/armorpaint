@@ -521,7 +521,6 @@ typedef struct import_arm_layer_job {
 	u32                  size;
 	gpu_texture_format_t format;
 	bool                 check_alpha;
-	bool                 is_sculpt;
 	bool                 has_alpha;
 } import_arm_layer_job_t;
 
@@ -570,7 +569,12 @@ static void import_arm_upload_layer_job(import_arm_layer_job_t *job, uint8_t *pi
 	buffer_t       b    = {.buffer = pixels, .length = job->size, .capacity = job->size};
 	gpu_texture_t *temp = gpu_create_texture_from_bytes_raw(&b, job->res, job->res, job->format);
 	draw_begin(job->target, false, 0);
-	draw_set_pipeline(job->is_sculpt ? pipes_copy128 : g_project->is_bgra ? pipes_copy_bgra : pipes_copy);
+	gpu_pipeline_t *pipe = job->target->format == GPU_TEXTURE_FORMAT_RGBA128 ? pipes_copy128
+	                     : job->target->format == GPU_TEXTURE_FORMAT_RGBA64  ? pipes_copy64
+	                     : job->target->format == GPU_TEXTURE_FORMAT_R8      ? pipes_copy8
+	                     : g_project->is_bgra                                ? pipes_copy_bgra
+	                                                                         : pipes_copy;
+	draw_set_pipeline(pipe);
 	if (job->is_sculpt) {
 		draw_image(temp, 0, 0);
 	}
