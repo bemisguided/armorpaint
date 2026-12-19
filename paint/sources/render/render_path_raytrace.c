@@ -1069,7 +1069,6 @@ void render_path_raytrace_commands(bool use_live_layer) {
 	}
 	bool rebuilt = !render_path_raytrace_ready || render_path_raytrace_is_bake;
 	if (rebuilt) {
-		render_path_raytrace_ready = true;
 		if (render_path_raytrace_is_bake) {
 			render_path_raytrace_is_bake     = false;
 			render_path_raytrace_init_shader = true;
@@ -1077,6 +1076,7 @@ void render_path_raytrace_commands(bool use_live_layer) {
 		bool need_shader = render_path_raytrace_init_shader;
 		char *mode       = config_is_raytrace_fast() ? "core" : "full";
 		render_path_raytrace_raytrace_init(string("raytrace_brute_%s%s", mode, render_path_raytrace_ext), true);
+		render_path_raytrace_ready = true;
 		if (need_shader) {
 			render_path_raytrace_last_envmap = NULL;
 		}
@@ -1090,19 +1090,28 @@ void render_path_raytrace_commands(bool use_live_layer) {
 	world_data_t  *probe        = scene_world;
 	gpu_texture_t *saved_envmap = g_context->show_envmap_blur ? probe->_->radiance_mipmaps->buffer[0] : g_context->saved_envmap;
 
+	static gpu_texture_t *render_path_raytrace_last_expa = NULL;
+	bool                  envmap_changed                 = render_path_raytrace_last_envmap != saved_envmap;
+	slot_layer_t         *l0                             = g_project->_->layers->length > 0 ? g_project->_->layers->buffer[0] : NULL;
+	bool                  exp_stale                      = layers_expa == NULL || layers_expa != render_path_raytrace_last_expa ||
+	                                  (l0 != NULL && l0->texpaint != NULL &&
+	                                   (layers_expa->width != l0->texpaint->width || layers_expa->height != l0->texpaint->height ||
+	                                    layers_expa->format != l0->texpaint->format));
+
 	////
-	if (render_path_raytrace_last_envmap != saved_envmap) {
+	if (envmap_changed || exp_stale) {
 		render_path_raytrace_last_envmap = saved_envmap;
 
 		gpu_texture_t *bnoise_sobol    = data_get_texture("bnoise_sobol.k");
 		gpu_texture_t *bnoise_scramble = data_get_texture("bnoise_scramble.k");
 		gpu_texture_t *bnoise_rank     = data_get_texture("bnoise_rank.k");
 
-		if (scene_world->envmap != NULL) {
+		if (envmap_changed && scene_world->envmap != NULL) {
 			render_path_raytrace_build_env_cdf(scene_world->envmap);
 		}
 
-		slot_layer_t *l = layers_flatten(true, NULL);
+		slot_layer_t *l                = layers_flatten(true, NULL);
+		render_path_raytrace_last_expa = l->texpaint;
 		gpu_raytrace_set_textures(l->texpaint, l->texpaint_nor, l->texpaint_pack, saved_envmap, bnoise_sobol, bnoise_scramble, bnoise_rank,
 		                          render_path_raytrace_env_cdf);
 	}
@@ -1125,7 +1134,16 @@ void render_path_raytrace_commands(bool use_live_layer) {
 				layer->texpaint_pack = render_path_paint_live_layer->texpaint_pack;
 			}
 		}
-		layers_flatten(true, NULL);
+		slot_layer_t *flat = layers_flatten(true, NULL);
+		if (flat->texpaint != render_path_raytrace_last_expa || render_path_raytrace_last_envmap != saved_envmap) {
+			render_path_raytrace_last_envmap = saved_envmap;
+			render_path_raytrace_last_expa   = flat->texpaint;
+			gpu_texture_t *bnoise_sobol      = data_get_texture("bnoise_sobol.k");
+			gpu_texture_t *bnoise_scramble   = data_get_texture("bnoise_scramble.k");
+			gpu_texture_t *bnoise_rank       = data_get_texture("bnoise_rank.k");
+			gpu_raytrace_set_textures(flat->texpaint, flat->texpaint_nor, flat->texpaint_pack, saved_envmap, bnoise_sobol, bnoise_scramble, bnoise_rank,
+			                          render_path_raytrace_env_cdf);
+		}
 		if (is_live) {
 			layer->texpaint      = _texpaint;
 			layer->texpaint_nor  = _texpaint_nor;
@@ -1245,7 +1263,8 @@ void render_path_raytrace_commands(bool use_live_layer) {
 		render_path_base_swap_buf("buf");
 	}
 
-	if (render_path_raytrace_frame < g_config->pathtrace_frames) {
+	i32 max_frames = (tab_timeline_playing && !viewport_recording && render_path_raytrace_volume_count > 0) ? 1 : g_config->pathtrace_frames;
+	if (render_path_raytrace_frame < max_frames) {
 		render_target_t *framebuffer = any_map_get(render_path_render_targets, "buf");
 		_gpu_raytrace_dispatch_rays(framebuffer->_image, render_path_raytrace_f32a);
 		render_path_raytrace_frame++;
