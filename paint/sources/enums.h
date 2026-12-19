@@ -223,7 +223,8 @@ typedef enum {
 typedef enum {
 	MESH_FORMAT_OBJ = 0,
 	MESH_FORMAT_ARM = 1,
-	MESH_FORMAT_GLB = 2,
+	MESH_FORMAT_ABC = 2,
+	MESH_FORMAT_GLB = 3,
 } mesh_format_t;
 
 typedef enum {
@@ -620,6 +621,7 @@ typedef enum {
 	HISTORY_ACTION_OBJECT_TRANSFORM,
 	HISTORY_ACTION_RENAME_ASSET,
 	HISTORY_ACTION_EDIT_META,
+	HISTORY_ACTION_OBJECT_SELECT,
 	HISTORY_ACTION_EDIT_MESH,
 } history_action_t;
 
