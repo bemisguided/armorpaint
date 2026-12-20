@@ -98,9 +98,9 @@ typedef struct mesh_data_runtime {
 	i32                    skin_frame;         // Frame the vertices are posed at, -1 = unknown
 	i32                    skin_pending_frame; // Frame to pose at once back in view
 	bool                   skin_pending;
-	bool                   skin_dirty;         // Re-skin even if skin_frame is unchanged
+	bool                   skin_dirty; // Re-skin even if skin_frame is unchanged
 	i32                    skin_rot_count;
-	skin_bone_rot_t        skin_rots[8];       // Procedural bone rotation overrides
+	skin_bone_rot_t        skin_rots[8]; // Procedural bone rotation overrides
 	bool                   owns_arrays;
 	i16_array_t           *udim_tex;     // Tile-local uvs (same encoding as tex), NULL = no udim tile data
 	i16_array_t           *udim_tile;    // Udim tile index per vertex (id - 1001), NULL = no udim tile data
