@@ -688,7 +688,19 @@ extern void (*ui_nodes_on_dot_label_double_click)(ui_node_t *);
 extern void (*ui_nodes_on_dot_label_edited)(ui_node_t *, char *);
 extern void (*ui_nodes_on_paste)(ui_node_canvas_t *, ui_node_t **, int);
 
+extern gpu_texture_t ui_socket_image;
+
 void       ui_nodes_dot_edit_label(ui_node_t *node);
+bool       ui_is_selected(ui_node_t *node);
+float      UI_DOT_SIZE();
+float      UI_DOT_STEM();
+void       ui_dot_begin_frame(ui_node_canvas_t *canvas);
+bool       ui_dot_label_was_pressed();
+bool       ui_dot_hit(ui_node_t *node);
+bool       ui_mouse_over_regular_node(ui_node_canvas_t *canvas);
+void       ui_node_draw_order(ui_node_t **nodes, int length, int *order);
+void       ui_node_draw_dot(ui_node_canvas_t *canvas, ui_node_t *node, bool overlay_pass);
+bool       ui_node_culled(ui_node_canvas_t *canvas, ui_node_t *node);
 void       ui_node_dot_center(ui_node_t *node, float *x, float *y);
 ui_node_t *ui_node_at_input(ui_node_canvas_t *canvas);
 void       ui_draw_link_dotted(float x1, float y1, float x2, float y2, uint32_t color);
