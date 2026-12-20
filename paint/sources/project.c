@@ -301,8 +301,8 @@ void project_new(bool reset_layers) {
 	viewport_scale_to_bounds(1.8);
 	render_path_raytrace_ready       = false;
 	render_path_raytrace_last_envmap = NULL;
-	tab_scripts_text           = "";
-	tab_scripts_minimap_dirty  = true;
+	tab_scripts_text                 = "";
+	tab_scripts_minimap_dirty        = true;
 
 	sys_notify_on_next_frame(&project_new_on_next_frame, NULL);
 }
@@ -493,7 +493,7 @@ void project_reskin_finish() {
 			sculpt_bake_to_mesh();
 		}
 	}
-	g_context->ddirty          = 4;
+	g_context->ddirty                = 4;
 	render_path_raytrace_ready       = false;
 	render_path_raytrace_last_envmap = NULL;
 }
