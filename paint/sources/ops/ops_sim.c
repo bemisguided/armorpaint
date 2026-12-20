@@ -281,7 +281,10 @@ static void sim_cache_frame() {
 				f32 *src = &p->spark[k * SIM_SPARK_FLOATS];
 				f32 *dst = &f->part[i][1 + k * SIM_SPARK_SHOWN];
 				memcpy(dst, src, sizeof(f32) * 6);
-				dst[6] = 1.0f - src[6] / src[7];
+				f32 age_norm = fminf(fmaxf(src[6] / fmaxf(src[7], 1e-4f), 0.0f), 1.0f);
+				f32 flicker  = 0.85f + 0.15f * sinf(src[6] * 26.0f + (f32)k * 2.1f);
+				// Fresh sparks glow bright golden-yellow, cooling through vivid orange to deep red embers
+				dst[6] = (0.14f + 0.78f * powf(1.0f - age_norm, 0.85f)) * flicker;
 			}
 		}
 	}
@@ -596,30 +599,30 @@ static void sim_world_reset() {
 			sim_input_end();
 			continue;
 		}
-		f32            mn[3], mx[3];
-		mesh_geo_t    *g = sim_input(o, node, mn, mx);
+		f32         mn[3], mx[3];
+		mesh_geo_t *g = sim_input(o, node, mn, mx);
 		if (g->index_count > 0) {
 			if (p->type == SIM_CLOTH) {
 				sim_add_cloth(p, g, math_max(0.0, math_min(1.0, nodes_mesh_value(node, 1))));
 			}
 			else if (p->type == SIM_OCEAN) {
-				f32 sx = fmaxf(mx[0] - mn[0], 0.1f);
-				f32 sy = fmaxf(mx[1] - mn[1], 0.1f);
-				f32 bz = (mn[2] + mx[2]) * 0.5f;
-				i32 res = (i32)math_floor(nodes_mesh_value(node, 1) + 0.5f);
-				physics_ocean_t *oc = physics_ocean_create(res, mn[0], mn[1], sx, sy, bz);
-				f32 scale           = fmaxf(nodes_mesh_value(node, 2), 0.1f);
-				f32 angle           = nodes_mesh_value(node, 5) * math_pi() / 180.0f;
-				oc->patch_size      = fmaxf(sx, sy) / scale;
-				oc->amplitude       = fmaxf(nodes_mesh_value(node, 3), 0.0f);
-				oc->wind_speed      = fmaxf(nodes_mesh_value(node, 4), 0.1f);
-				oc->wind_dir_x      = cosf(angle);
-				oc->wind_dir_y      = sinf(angle);
-				oc->choppiness      = fmaxf(nodes_mesh_value(node, 6), 0.0f);
-				oc->alignment       = fmaxf(nodes_mesh_value(node, 7), 0.5f);
-				oc->foam_scale      = fmaxf(nodes_mesh_value(node, 8), 0.0f);
-				oc->buoyancy        = fmaxf(nodes_mesh_value(node, 9), 0.0f);
-				oc->seed            = (u32)math_max(0, math_floor(nodes_mesh_value(node, 10)));
+				f32              sx    = fmaxf(mx[0] - mn[0], 0.1f);
+				f32              sy    = fmaxf(mx[1] - mn[1], 0.1f);
+				f32              bz    = (mn[2] + mx[2]) * 0.5f;
+				i32              res   = (i32)math_floor(nodes_mesh_value(node, 1) + 0.5f);
+				physics_ocean_t *oc    = physics_ocean_create(res, mn[0], mn[1], sx, sy, bz);
+				f32              scale = fmaxf(nodes_mesh_value(node, 2), 0.1f);
+				f32              angle = nodes_mesh_value(node, 5) * math_pi() / 180.0f;
+				oc->patch_size         = fmaxf(sx, sy) / scale;
+				oc->amplitude          = fmaxf(nodes_mesh_value(node, 3), 0.0f);
+				oc->wind_speed         = fmaxf(nodes_mesh_value(node, 4), 0.1f);
+				oc->wind_dir_x         = cosf(angle);
+				oc->wind_dir_y         = sinf(angle);
+				oc->choppiness         = fmaxf(nodes_mesh_value(node, 6), 0.0f);
+				oc->alignment          = fmaxf(nodes_mesh_value(node, 7), 0.5f);
+				oc->foam_scale         = fmaxf(nodes_mesh_value(node, 8), 0.0f);
+				oc->buoyancy           = fmaxf(nodes_mesh_value(node, 9), 0.0f);
+				oc->seed               = (u32)math_max(0, math_floor(nodes_mesh_value(node, 10)));
 				physics_ocean_reset_bodies(oc);
 				physics_ocean_step(oc, 0.0f, 0.0f);
 				p->ocean             = oc;
@@ -700,11 +703,11 @@ static void sim_sparks_step(sim_part_t *p, f32 dt, bool emit) {
 			k[0]   = s->min[0] + (ci + sim_spark_random(p)) * s->cell;
 			k[1]   = s->min[1] + (cj + sim_spark_random(p)) * s->cell;
 			k[2]   = s->min[2] + (ck + sim_spark_random(p)) * s->cell;
-			k[3]   = (sim_spark_random(p) - 0.5f) * size * 2.0f;
-			k[4]   = (sim_spark_random(p) - 0.5f) * size * 2.0f;
-			k[5]   = (0.5f + sim_spark_random(p)) * size * 2.0f;
+			k[3]   = (sim_spark_random(p) - 0.5f) * size * 3.2f;
+			k[4]   = (sim_spark_random(p) - 0.5f) * size * 3.2f;
+			k[5]   = (1.4f + sim_spark_random(p) * 2.8f) * size;
 			k[6]   = 0.0f;
-			k[7]   = p->spark_life * (0.5f + sim_spark_random(p));
+			k[7]   = p->spark_life * (0.45f + sim_spark_random(p) * 1.1f);
 		}
 		p->spark_carry = fminf(p->spark_carry, 1.0f);
 	}
@@ -712,7 +715,7 @@ static void sim_sparks_step(sim_part_t *p, f32 dt, bool emit) {
 	f32       max[3]  = {s->min[0] + s->nx * s->cell, s->min[1] + s->ny * s->cell, s->min[2] + s->nz * s->cell};
 	const int steps   = 4;
 	f32       h       = dt / steps;
-	f32       drag    = fminf(4.0f * h, 1.0f);
+	f32       drag    = fminf(3.0f * h, 1.0f);
 	for (i32 i = 0; i < p->spark_count;) {
 		f32 *k   = &p->spark[i * SIM_SPARK_FLOATS];
 		bool out = false;
@@ -722,9 +725,19 @@ static void sim_sparks_step(sim_part_t *p, f32 dt, bool emit) {
 			physics_sim_sample(s, (vec4_t){k[0], k[1], k[2], 1.0f}, &air, &liquid);
 			f32 a[3] = {air.x, air.y, air.z};
 			f32 g[3] = {gravity.x, gravity.y, gravity.z};
+			// Coherent swirling thermal turbulence + air draft entrainment
+			f32 inv_s    = 3.5f / fmaxf(size, 0.05f);
+			f32 px       = k[0] * inv_s;
+			f32 py       = k[1] * inv_s;
+			f32 pz       = k[2] * inv_s - k[6] * 4.0f;
+			f32 swirl[3] = {
+			    sinf(py * 1.3f + pz * 0.9f) * cosf(px * 0.7f + k[6] * 3.1f),
+			    cosf(px * 1.3f - pz * 0.8f) * sinf(py * 0.7f + k[6] * 2.7f),
+			    0.35f + 0.5f * sinf(px * 1.1f + py * 1.1f - pz * 0.6f),
+			};
 			for (i32 d = 0; d < 3; ++d) {
-				// Light embers: the air drags them along, gravity barely shows until they leave the plume
-				k[3 + d] += (a[d] - k[3 + d]) * drag + g[d] * 0.15f * h + (sim_spark_random(p) - 0.5f) * size * 6.0f * h;
+				// Light embers: carried by hot plume + coherent swirling eddies, gentle gravity
+				k[3 + d] += (a[d] - k[3 + d]) * drag + g[d] * 0.10f * h + swirl[d] * size * 4.5f * h + (sim_spark_random(p) - 0.5f) * size * 3.0f * h;
 				k[d] += k[3 + d] * h;
 				out |= k[d] < s->min[d] || k[d] >= max[d];
 			}
@@ -837,11 +850,11 @@ static void sim_world_step() {
 		mesh_geo_t   *local_g = NULL;
 		mesh_nodes_t *slot    = nodes_mesh_get(o, false);
 		if (slot != NULL && slot->input != NULL && slot->input->_->skin_blob != NULL) {
-			mesh_data_t *md     = slot->input;
-			i32          frames = ops_skin_frame_count(md->_->skin_blob);
-			i32          mf     = frames > 0 ? frame % frames : frame;
-			vertex_array_t *pa  = mesh_data_get_vertex_array(md, "pos");
-			vertex_array_t *na  = mesh_data_get_vertex_array(md, "nor");
+			mesh_data_t    *md     = slot->input;
+			i32             frames = ops_skin_frame_count(md->_->skin_blob);
+			i32             mf     = frames > 0 ? frame % frames : frame;
+			vertex_array_t *pa     = mesh_data_get_vertex_array(md, "pos");
+			vertex_array_t *na     = mesh_data_get_vertex_array(md, "nor");
 			if (ops_skin_apply_posed(md->_->skin_blob, mf, md->_->skin_rots, md->_->skin_rot_count, pa->values, na->values, &md->scale_pos)) {
 				ui_node_t *node = ui_get_node(slot->canvas->nodes, sim_parts[i].node_id);
 				if (node != NULL) {
