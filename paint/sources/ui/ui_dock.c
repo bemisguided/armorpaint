@@ -887,7 +887,11 @@ bool ui_dock_status_minimized() {
 }
 
 i32 ui_dock_status_expanded_h(bool large) {
+#ifdef IS_EDITOR
+	return math_floor((large ? 283 : 243) * g_config->window_scale);
+#else
 	return math_floor((large ? 280 : 240) * g_config->window_scale);
+#endif
 }
 
 void ui_base_toggle_browser() {
@@ -930,8 +934,8 @@ static void ui_dock_render_leaf(dock_node_t *l) {
 	dock_node_t *status       = status_split != NULL ? dock_first_visible_leaf(status_split->b) : NULL;
 	dock_node_t *sidebar      = dock_find_role(ui_dock_root, DOCK_ROLE_SIDEBAR);
 	dock_node_t *sidebar_top  = sidebar != NULL ? dock_first_visible_leaf(sidebar->b) : NULL;
-	bool         mini        = l->w <= ui_sidebar_w_mini;
-	i32          count       = dock_leaf_open_count(l);
+	bool         mini         = l->w <= ui_sidebar_w_mini;
+	i32          count        = dock_leaf_open_count(l);
 
 	i32 _SCROLL_W = g_theme->SCROLL_W;
 	if (mini) {
