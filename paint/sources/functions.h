@@ -1915,7 +1915,7 @@ bool              sender_receiver_is_sender(ui_node_t *n);
 void              sender_receiver_on_create(ui_node_t_array_t *nodes, ui_node_t *node);
 i32               sender_receiver_followed_receivers(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links, ui_node_t *sender, i32 **indices);
 ui_node_link_t   *sender_receiver_resolve_link(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links, ui_node_link_t *l);
-ui_node_link_t_array_t *sender_receiver_resolved_links(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links);
+void              sender_receiver_resolved_links(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links, ui_node_link_t_array_t *out);
 void              sender_receiver_init();
 void              vector_math2_node_init();
 void              vector_rotate_node_init();

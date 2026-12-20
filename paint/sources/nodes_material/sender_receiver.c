@@ -176,9 +176,8 @@ static ui_node_link_t *sender_receiver_made_links = NULL; // Replaced by the nex
 
 // The links of a canvas as if Senders and Receivers were not there (the brush parser wires nodes to each other)
 
-ui_node_link_t_array_t *sender_receiver_resolved_links(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links) {
-	ui_node_link_t_array_t *res  = any_array_create_from_raw((void *[]){}, 0);
-	i32                     made = 0;
+void sender_receiver_resolved_links(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links, ui_node_link_t_array_t *out) {
+	i32 made = 0;
 	free(sender_receiver_made_links);
 	sender_receiver_made_links = links->length > 0 ? malloc(sizeof(ui_node_link_t) * links->length) : NULL;
 	for (i32 i = 0; i < links->length; ++i) {
@@ -189,17 +188,16 @@ ui_node_link_t_array_t *sender_receiver_resolved_links(ui_node_t_array_t *nodes,
 		}
 		ui_node_t *from = ui_get_node(nodes, l->from_id);
 		if (from == NULL || !sender_receiver_is_receiver(from)) {
-			any_array_push(res, l);
+			any_array_push(out, l);
 			continue;
 		}
 		ui_node_link_t *up = sender_receiver_resolve_link(nodes, links, l);
 		if (up != NULL) {
 			ui_node_link_t *r = &sender_receiver_made_links[made++];
 			*r = (ui_node_link_t){.id = l->id, .from_id = up->from_id, .from_socket = up->from_socket, .to_id = l->to_id, .to_socket = l->to_socket};
-			any_array_push(res, r);
+			any_array_push(out, r);
 		}
 	}
-	return res;
 }
 
 static bool sender_receiver_pick(ui_node_t_array_t *nodes, ui_node_link_t_array_t *links, ui_node_t *receiver, char *name) {
