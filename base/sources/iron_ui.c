@@ -358,7 +358,6 @@ void ui_rect_round(float x, float y, float w, float h, uint32_t color, float str
 	draw_set_color(0xffffffff);
 }
 
-// The corner images go through the image pipeline, which darkens a translucent color, so translucent corners are built from rects
 static void ui_draw_corner_rects(int x, int y, int w, int h, int ro, int ri) {
 	uint32_t color = draw_get_color();
 	uint32_t rgb   = color & 0x00ffffff;
