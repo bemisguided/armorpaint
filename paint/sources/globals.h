@@ -12,7 +12,7 @@ char *manifest_version = "0.2alpha";
 char *manifest_version = "1.2alpha";
 #endif
 char *manifest_version_project = "99"; // Fork save format, see io/project_format.c
-char *manifest_version_config  = "6";
+char *manifest_version_config  = "7";
 #ifdef IS_EDITOR
 char *manifest_url = "https://armory3d.com";
 #else
@@ -399,6 +399,7 @@ bool            render_path_paint_fill_pick      = false;
 bool            render_path_paint_cover_pick     = false; // Check the object under the cursor at stroke start, see render_path_paint_stroke_start
 bool            render_path_paint_stroke_skipped = false; // The stroke started on an object the layer does not cover
 bool            render_gizmo_rect_undo_pushed    = false;
+i32             render_gizmo_picked_uid          = -1;
 bool            ui_box_show                      = false;
 ui_window_t    *ui_box_hwnd;
 bool            ui_box_click_to_hide  = true;
