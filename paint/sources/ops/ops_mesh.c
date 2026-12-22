@@ -211,7 +211,6 @@ mesh_data_t *ops_mesh_data_duplicate(mesh_data_t *source) {
 	mesh_data_t *md    = mesh_data_create(raw);
 	md->_->owns_arrays = true;
 	md->_->skin_blob   = source->_->skin_blob;
-	md->_->skin_frame  = -1;
 	ops_udim_copy(md, source);
 	return md;
 }
@@ -3243,7 +3242,6 @@ void ops_mesh_split(mesh_object_t *o) {
 	raws[0]->name      = string_copy(o->base->name);
 	mesh_data_t *md    = mesh_data_create(raws[0]);
 	md->_->owns_arrays = true;
-	md->_->skin_frame  = -1;
 	if (udim) {
 		md->_->udim_tex  = utex[0];
 		md->_->udim_tile = utile[0];
@@ -3265,7 +3263,6 @@ void ops_mesh_split(mesh_object_t *o) {
 		raws[c]->name      = string_copy(name);
 		md                 = mesh_data_create(raws[c]);
 		md->_->owns_arrays = true;
-		md->_->skin_frame  = -1;
 		if (udim) {
 			md->_->udim_tex  = utex[c];
 			md->_->udim_tile = utile[c];
