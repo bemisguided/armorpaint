@@ -5,7 +5,7 @@
 //
 // Version: manifest_version_project is "99" (defined in globals.h, it has to exist before every unity included file).
 // Upstream compares versions by exact string and has converters for 0..22 only, so "99" files cleanly fail to load there.
-// Upstream "25" files load through import_arm_from_version_25 below, older ones chain into it from import_legacy.c.
+// Upstream "27" files load through import_arm_from_version_27 below, older ones chain into it from import_legacy.c.
 // Projects decode by field position (armpack), so these types.h fields must stay in the order written here:
 // - project_t: metas, next_object_id, mesh_ids, udim_tiles, mesh_tiles, tile_res_x, tile_res_y (after mesh_groups, before _)
 // - meta_t:    category, index, tags, bool_keys, bool_values, i32_keys, i32_values, i32_array_keys,
@@ -576,9 +576,9 @@ void project_format_load_tile_layers(project_t *raw) {
 	project_format_reset_tile_layers();
 }
 
-// Upstream "25": layer object masks and atlas groups become object id sets in metas, every layer covers all tiles.
+// Upstream "27": layer object masks and atlas groups become object id sets in metas, every layer covers all tiles.
 // Name based udim projects get tile data from their object names (project_format_migrate_udim_names).
-project_t *import_arm_from_version_25(any_map_t *old) {
+project_t *import_arm_from_version_27(any_map_t *old) {
 	project_format_reset_tile_layers();
 	project_t *project = import_arm_from_map_to_arm(old);
 	project_format_set_defaults(project);

@@ -116,8 +116,10 @@ Kameratextur
 Kamera Zoomgeschwindigkeit
 Abbrechen
 Hintergrund aufnehmen
+
 Ausgabe aufnehmen
 Bildschirmfoto aufnehmen
+
 
 Video aufnehmen
 

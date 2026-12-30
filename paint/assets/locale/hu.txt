@@ -116,8 +116,10 @@ Kamera textúra
 Kamera nagyítási sebesség
 Mégse
 Háttér rögzítése
+
 Kimenet rögzítése
 Képernyőkép rögzítése
+
 
 Videó rögzítése
 

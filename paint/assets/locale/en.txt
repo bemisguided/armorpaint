@@ -116,9 +116,11 @@ Camera Texture
 Camera Zoom Speed
 Cancel
 Capture Background
+Capture Movie
 Capture Output
 Capture Screenshot
 Capture Size
+Capture Stage
 Capture Video
 Cavity
 Ceil

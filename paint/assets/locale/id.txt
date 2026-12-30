@@ -116,8 +116,10 @@ Tekstur Kamera
 Kecepatan Zoom Kamera
 Batal
 Tangkap Latar
+
 Tangkap Keluaran
 Tangkap Cuplikan Layar
+
 
 Tangkap Video
 

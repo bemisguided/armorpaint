@@ -194,6 +194,7 @@ bool                    tab_scripts_minimap_dirty = true;
 bool                    tab_swatches_pbr          = false;
 extern int              tab_stages_selected;
 extern bool             tab_timeline_playing;
+extern bool             tab_timeline_capturing;
 extern i32              tab_timeline_selected_frame;
 any_map_t              *import_mesh_importers;
 i32                     ui_menubar_default_w = 395;

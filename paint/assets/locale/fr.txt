@@ -116,8 +116,10 @@ Texture caméra
 Vitesse du zoom caméra
 Annuler
 Capturer l'arrière-plan
+
 Capturer sortie
 Capturer capture d'écran
+
 
 Capturer une vidéo
 

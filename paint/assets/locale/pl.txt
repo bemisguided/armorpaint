@@ -116,8 +116,10 @@ Tekstura kamery
 Prędkość zoomu kamery
 Anuluj
 Przechwyć tło
+
 Przechwyć wyjście
 Przechwyć zrzut ekranu
+
 
 Przechwyć wideo
 

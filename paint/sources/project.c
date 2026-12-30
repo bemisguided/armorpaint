@@ -341,7 +341,11 @@ void project_set_default_envmap() {
 	scene_world->strength            = 1.0;
 	g_context->envmap_angle          = 0.0;
 	g_context->show_envmap_blur      = false;
-	g_project->envmap                = NULL;
+	render_path_raytrace_last_envmap = NULL;
+	stage_t *stage                   = tab_stages_get_stage();
+	stage->envmap                    = NULL;
+	stage->envmap_angle              = 0.0;
+	stage->envmap_strength           = 1.0;
 }
 
 void project_import_material_on_file_picked(char *path) {
@@ -488,9 +492,8 @@ void project_reskin_finish() {
 			sculpt_bake_to_mesh();
 		}
 	}
-	g_context->ddirty                = 4;
-	render_path_raytrace_ready       = false;
-	render_path_raytrace_last_envmap = NULL;
+	g_context->ddirty          = 4;
+	render_path_raytrace_ready = false;
 }
 
 static mesh_object_t_array_t *project_unwrap_objects = NULL;
